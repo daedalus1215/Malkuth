@@ -1,0 +1,11 @@
+{
+ "kind": "scenery",
+ "w": 44,
+ "h": 36,
+ "ax": 22,
+ "ay": 25,
+ "frames": [
+  "hedge0",
+  "hedge1"
+ ]
+}
