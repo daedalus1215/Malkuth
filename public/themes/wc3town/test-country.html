@@ -1,0 +1,128 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's suburbs and country (spec §14.4, §14.5) as the sheet draws them
+  (country.js baked through Warcraft Town's bake cache, country-plan.js's lit windows over it), in one palette or all
+  three, the night laid over as one multiply in the palette's tint, the lights on top (overNight).
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-country.html
+  Back to front:
+    the four cottage kinds, each fenced all round, then with each far side shared (next door's fence)
+    pines and oaks at City's three tree sizes
+    the farmstead; sheep and cattle facing either way
+    a strip of country running out to the rim, its stands of trees thickening toward it (country-plan.js standAt)
+    the gold mine in its outcrop
+  Query:
+    palette=A|B|C|all  which (all: the three, left to right; A by default)
+    zoom=z             the view's zoom (1)
+    at=x,y             the map point in the middle of the view (12,3)
+    dark=d             how dark (0–1)
+    dusk=s             once everything's baked, dusk falls over s seconds, then dawn: nothing should re-bake
+    zoomto=z2          once everything's baked, the view zooms smoothly to z2 over 2 s, holds, and back: bakes only once settled
+    stand=1            the stand-ins only (no WebGL)
+  window.__country: { ready, baked, done, frames: [{ t, dark, zoom, bakes, shades, bakeMs, drawMs, baked? }], stats() }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the suburbs and country (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #222; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as M3D from './js/country.js';
+import { bakeStats, bakedKeys } from './js/bakery.js';
+import { PALETTES } from './js/palettes.js';
+import * as CP from './js/country-plan.js';
+import { inkZoom } from '../../fieldguide/ink.js';
+import { setDarkness, setTint, drawNight, nightColour } from '../../fieldguide/dim.js';
+import { iso, rgb } from '../../draw.js';
+
+const q = new URLSearchParams(location.search);
+let zoom = +q.get('zoom') || 1, dark = +q.get('dark') || 0;
+const dusk = +q.get('dusk') || 0, zoomTo = +q.get('zoomto') || 0, stand = q.get('stand') === '1';
+const which = (q.get('palette') || 'A') === 'all' ? ['A', 'B', 'C'] : [q.get('palette') || 'A'];
+const dpr = Math.min(devicePixelRatio || 1, 2);
+const GROUND = { A: ['#86c34b', '#cdb98f'], B: ['#4b7a2d', '#8a7048'], C: ['#5d7a55', '#7d7560'] }; // (lawn, farmyard: City's as the palette has them)
+
+const things = [];
+const put = (kind, gx, gy, o = {}, label = '') => things.push({ kind, gx, gy, o, label });
+CP.COTTAGES.forEach((c, i) => [[true, true], [false, true], [true, false], [false, false]].forEach(([fx, fy], j) => put('cottage', i, j, { kind: c, fx, fy, lit: true }, j ? '' : c.id)));
+[0.8, 1, 1.2].forEach((k, i) => { put('pine', 5.5 + i, 0.5, { k, seed: i % 2 }); put('oak', 5.5 + i, 2, { k, seed: i % 2 }); });
+put('farmstead', 10.5, 2, { lit: true }, 'farmstead');
+[0, 1].forEach((turn) => { put('sheep', 9 + turn * 0.5, 4.2, { turn }); put('cow', 10.5 + turn * 0.6, 4.4, { turn }); });
+const RIM = { minX: -20, maxX: 30, minY: -20, maxY: 30 }; // (the rim just past the strip's far end: the trees thicken toward it)
+for (let x = 14; x <= 29; x++) for (let y = 5; y <= 8; y++) { const d = CP.standAt(x, y, RIM); for (const s of d ? [d].flat() : []) put('tree', x + s.dx, y + s.dy, { s: s.s }); }
+put('goldmine', 15.5, 1.5, {}, 'gold mine');
+things.sort((a, b) => a.gx + a.gy - (b.gx + b.gy));
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__country = { ready: false, baked: false, done: false, frames, stats: bakeStats };
+const mix = (a, b, k) => { const A = Array.isArray(a) ? a : rgb(a), B = rgb(b); return A.map((v, i) => v + (B[i] - v) * k); };
+const quad = (x0, y0, x1, y1, fill) => { C.beginPath(); for (const p of [iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)]) C.lineTo(...p); C.closePath(); C.fillStyle = fill; C.fill(); };
+function draw(e, id, t) {
+  let { kind, gx, gy, o } = e;
+  if (kind === 'tree') { const tr = CP.treeAt(gx, gy, o.s); kind = tr.kind; o = tr; }
+  CP.drawShadow(C, gx, gy, kind === 'farmstead' ? 0 : kind === 'cottage' ? 16 : kind === 'goldmine' ? 0 : kind === 'sheep' || kind === 'cow' ? 5 : 12 * (o.k || 1));
+  if (stand || M3D.drawCountry(C, kind, gx, gy, { o, palette: id }) === false) CP.drawMass(C, gx, gy, CP.massOf(kind, o), id);
+  if (kind === 'cottage') CP.drawCottageLights(C, gx, gy, o.kind, o.lit, id);
+  if (kind === 'farmstead') CP.drawFarmLights(C, gx, gy, o.lit, id);
+  if (kind === 'goldmine') CP.drawMineLights(C, gx, gy, t, id);
+}
+
+function scene(id, x0, w, H, t) {
+  const P = PALETTES[id], [lawn, yard] = GROUND[id];
+  setTint(P.night, P.dusk, 'multiply'); setDarkness(dark, 0);
+  C.save();
+  C.beginPath(); C.rect(x0, 0, w, H); C.clip();
+  const f = P.night.map((n) => 1 - (1 - n) * dark), sky = mix(P.sky.day[1], P.sky.night[1], dark);
+  C.setTransform(1, 0, 0, 1, 0, 0);
+  C.fillStyle = `rgb(${sky.map((v, i) => Math.min(255, v / Math.max(f[i], 1e-3))).join(',')})`; C.fillRect(x0, 0, w, H);
+  const k = zoom * dpr, mid = iso(...(q.get('at') || '12,3').split(',').map(Number));
+  C.setTransform(k, 0, 0, k, x0 + w / 2 - mid[0] * k, H / 2 - mid[1] * k);
+  inkZoom(zoom);
+  quad(-1, -1, 30, 9, lawn);
+  quad(8.5, 0, 12.5, 4, yard);
+  for (const e of things) draw(e, id, t);
+  drawNight(C);
+  C.restore();
+  C.setTransform(1, 0, 0, 1, 0, 0);
+  C.font = `600 ${13 * dpr}px system-ui`; C.textAlign = 'center'; C.fillStyle = '#fff';
+  C.fillText(`${id} · ${P.name} · night ${nightColour() ?? 'none'}`, x0 + w / 2, H - 14 * dpr);
+}
+
+let after = null;
+const KNOWN = new Set();
+function frame(ms) {
+  const t = ms / 1000;
+  if (window.__country.baked) {
+    after ??= t; window.__country.after = after;
+    const u = t - after;
+    if (dusk) { const s = u / dusk; dark = s < 1 ? s : Math.max(0, 2 - s); window.__country.done = s >= 2; }
+    if (zoomTo) { const z0 = +q.get('zoom') || 1, s = u < 2 ? u / 2 : u < 4 ? 1 : u < 6 ? 1 - (u - 4) / 2 : 0; zoom = z0 + (zoomTo - z0) * s; window.__country.done = u >= 8; }
+  }
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (map.width !== W || map.height !== H) { map.width = W; map.height = H; }
+  const t0 = performance.now();
+  which.forEach((id, i) => scene(id, Math.round((i * W) / which.length), Math.round(W / which.length), H, t));
+  const drawMs = performance.now() - t0;
+  const s = bakeStats();
+  if (s) { const f = { t, dark, zoom, bakes: s.bakes, shades: s.shades, bakeMs: s.bakeMs, drawMs }; if (frames.length && s.bakes !== frames.at(-1).bakes) f.baked = bakedKeys().filter((k) => !KNOWN.has(k)); bakedKeys().forEach((k) => KNOWN.add(k)); frames.push(f); }
+  if (frames.length > 20000) frames.splice(0, 10000);
+  window.__country.baked ||= stand || (!!s && frames.length > 30 && s.queued === 0 && frames.at(-1).bakes === frames.at(-20).bakes);
+  if (!dusk && !zoomTo) window.__country.done = window.__country.baked;
+  hud.textContent = s ? `zoom ${zoom.toFixed(2)} dpr ${dpr} dark ${dark.toFixed(2)}
+bakes ${s.bakes} · shades ${s.shades} · this frame ${s.bakeMs.toFixed(2)} ms bake, ${drawMs.toFixed(1)} ms draw · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB · queued ${s.queued}` : 'stand-in (no WebGL yet)';
+  window.__country.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
