@@ -1,0 +1,26 @@
+{
+ "kind": "scenery",
+ "w": 42,
+ "h": 43,
+ "ax": 21,
+ "ay": 36,
+ "frames": [
+  "car0",
+  "car1",
+  "car2",
+  "car3",
+  "carempty0",
+  "carempty1",
+  "carempty2",
+  "carempty3",
+  "carhalf0",
+  "carhalf1",
+  "carhalf2",
+  "carhalf3",
+  "engine0",
+  "engine1",
+  "engine2",
+  "engine3"
+ ],
+ "snow": true
+}
