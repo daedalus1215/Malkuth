@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: the shared bake cache (public/solid/bake.js) baking the prototype's castle (about
+  520 solids, baked in parts) and a crowded lot (twelve scout towers, each its own look, with four arcane crystals turning
+  as 24 baked phases) while the view zooms; or an industrial block's fifteen works (the five, each at 380K, at 700K
+  with its first annex and at 2M with its second, works.js's solids, each its own look as the sheet keys it). Serve public/ statically on a scratch port, never the live 4747, and open
+  /themes/wc3town/test-bake.html?scene=both&sweep=1
+    scene=castle|lot|both|works   what's on the map; scene=landmarks: Human's landmarks, each ground one per
+                             palette × three castle colours, a crown on each keep, the six charges of the arms
+    zoom=z                   a fixed zoom (0.5–3); sweep=1 zooms 0.5 → 3 → 0.5 instead, holding each zoom hold=n frames
+    gpu=1                    times each frame's bake steps on the GPU too (a timer query): __bake.bk.gpuTimes()
+    cachemb=n                the cache's cap (64)
+    season=winter            the turn of a season: everything baked in summer first, at the first zoom, then
+                             winter comes (bk.season: only winter's images kept; each look's parts carry the season,
+                             its colours the snow) and the sweep runs from there; __bake.turnedAt: the frame it turned
+  window.__bake: { ready, done, turnedAt, frames: [{ dt, bakeMs, steps, solids, drawMs, mb, images, evictions, baked, step, silhouette }], stats() }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: bake cache test (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b2f36; color: #e8e4dc; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(20, 22, 26, 0.8); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import { solids } from '../../solid/solid.js';
+import { bakery } from '../../solid/bake.js';
+import { materials, scoutTower, towerTop, castle, CASTLE, CASTLE_MASS, crystal, CRYSTAL } from './dev-models.js';
+import { inkZoom, box } from '../../fieldguide/ink.js';
+import { iso, faceCols } from '../../draw.js';
+import { putWorks } from './js/works.js';
+import { WORKS, stageOf, geomOf, coloursOf as worksColours, lookName as worksLook, massOf as worksMass, SQUARE as WORKS_SQ } from './js/works-plan.js';
+import * as LMM from './js/landmarks.js';
+import * as LM from './js/landmarks-plan.js';
+import { variantOf, specOf, geomOf as castleGeom } from './js/castle-plan.js';
+import { BARE } from './js/bakery.js';
+
+const q = new URLSearchParams(location.search);
+const scene = q.get('scene') || 'both', hold = +q.get('hold') || 90;
+const dpr = Math.min(devicePixelRatio || 1, 2);
+const S = solids();
+if (!S) { document.getElementById('hud').textContent = 'no WebGL'; throw new Error('no WebGL'); }
+materials(S);
+const bk = bakery(S, { dpr, gpuTiming: q.get('gpu') === '1', maxBytes: (+q.get('cachemb') || 64) * 2 ** 20 });
+const prepareMs = bk.prepare({ B: CASTLE.B });
+S.bare(BARE); // (team colours and the rest never take snow: as Warcraft Town's bakery has them)
+const WINTER = q.get('season') === 'winter', SNOW = '#f4f7fa'; // (palette A's snow)
+let SEASON = ''; // ('' till winter comes: bakedSeason's)
+const sp = (parts) => (SEASON ? { ...parts, season: SEASON } : parts); // (a look's parts in the season)
+const sc = (colours) => (SEASON ? { ...colours, snow: SNOW } : colours); // (and its colours, the snow on it)
+const KB = new WeakMap(); // (each thing's keys, a season's at a time: bk.keys of its parts in the season)
+const kOf = (o) => { let by = KB.get(o); if (!by) KB.set(o, (by = {})); return (by[SEASON] ??= bk.keys(sp(o.parts))); };
+
+// what's on the map: the castle at (0, 0), the lot's twelve towers east of it, crystals on four of them
+const TEAMS = ['#e01f1f', '#2a5cff', '#1ce6b9', '#f6c843'];
+const things = [];
+if (scene === 'landmarks') { // (each look's parts made once, its keys through bk.keys: as landmarks.js has them)
+  for (const [m, h] of Object.entries(LM.COLOURS)) if (!S.has(m)) S.material(m, h);
+  const look = (o, parts, put, at, mass) => { const colours = { ...LM.coloursIn(o.pal || 'A'), team: o.team }; things.push({ ...o, parts, put, at, colours, mass: mass.map((m) => ({ ...m, hex: colours[m.material] })) }); };
+  ['A', 'B', 'C'].forEach((pal, r) => ['#e01f1f', '#2a5cff', '#1ce6b9'].forEach((team, c) => {
+    ['statue', 'arch', 'fountain'].forEach((kind, i) => look({ kind: 'lm', pal, team, gx: c * 6 + i * 1.8 - 6, gy: r * 4 - 4 }, LMM.partsOf(kind, kind === 'fountain' ? '' : team, pal), (f) => ({ statue: LMM.putStatue, arch: LMM.putArch, fountain: LMM.putFountain })[kind](S, f), LM.SQUARES[kind], LM.massOf(kind)));
+    const v = variantOf(null, (r + c) % 3), o = specOf('whole', 120, v), g = castleGeom(o);
+    look({ kind: 'lm', pal, team, gx: c * 6 - 0.5, gy: r * 4 - 4 }, LMM.partsOf('crown', team, `${pal}.${LM.crownName(o)}`), (f) => LMM.putCrown(S, f, g), LM.crownSquare(g), LM.massOf('crown', g));
+  }));
+  LM.CHARGES.forEach((charge, i) => look({ kind: 'lm', team: ['#e01f1f', '#2a5cff', '#1ce6b9'][i % 3], gx: i * 1.5 - 6, gy: 9 }, LMM.partsOf('arms', ['#e01f1f', '#2a5cff', '#1ce6b9'][i % 3], charge), (f) => LMM.putArms(S, f, charge), LM.SQUARES.arms, LM.massOf('arms')));
+}
+if (scene !== 'lot' && scene !== 'works' && scene !== 'landmarks') things.push({ kind: 'castle', gx: 0, gy: 0, team: '#2a5cff' });
+if (scene !== 'castle' && scene !== 'works' && scene !== 'landmarks') for (let i = 0; i < 12; i++) {
+  const gx = 4.5 + (i % 4) * 1.5, gy = -2.2 + Math.floor(i / 4) * 1.5, storeys = 3 + (i % 5), tier = i % 3 === 2 ? 1 : 0;
+  things.push({ kind: 'tower', gx, gy, team: TEAMS[i % 4], storeys, tier });
+  if (i % 3 === 0) things.push({ kind: 'crystal', gx, gy, z: towerTop(storeys) + 4, team: TEAMS[i % 4], off: i * 5 });
+}
+if (scene === 'works') for (let i = 0; i < 15; i++) { // (the five works, at 380K, 700K and 2M: each look keyed as the sheet keys it)
+  const w = WORKS[i % 5], tokens = [380e3, 700e3, 2e6][Math.floor(i / 5)], team = TEAMS[i % 4], st = stageOf(tokens, w), g = geomOf(st), colours = worksColours('A', team);
+  for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h);
+  things.push({ kind: 'works', gx: (i % 5) * 1.9, gy: -1.9 + Math.floor(i / 5) * 1.9, team, st, g, colours, parts: { subject: 'works', band: team, stage: worksLook(st), phase: 0 }, mass: worksMass(st, g).map((m) => ({ ...m, hex: colours[m.material] })) });
+}
+things.sort((a, b) => a.gx + a.gy - (b.gx + b.gy) || (a.z || 0) - (b.z || 0));
+const focus = scene === 'castle' ? [0, 0] : scene === 'lot' ? [6.75, -0.7] : scene === 'works' ? [3.8, 0] : scene === 'landmarks' ? [0, 1] : [3.5, -0.5];
+
+// the zoom: fixed, or swept 0.5 → 3 → 0.5
+const SWEEP = [0.5, 0.8, 1, 1.3, 1.6, 2, 2.2, 2.6, 3, 2.6, 2.2, 2, 1.6, 1.3, 1, 0.8, 0.5];
+const sweep = q.get('sweep') === '1';
+let zoom = +q.get('zoom') || 1, n = 0;
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__bake = { ready: false, done: false, turnedAt: null, frames, bk, S, stats: () => bk.stats(), prepareMs, things: things.length, setZoom: (z) => { zoom = z; } };
+let n0 = 0; // (the frame the sweep counts from: the turn, under season=winter)
+
+let last = performance.now();
+function frame(t) {
+  const dt = t - last; last = t;
+  if (WINTER && !SEASON) { // (summer first: once all's baked at the first zoom, winter comes)
+    zoom = sweep ? SWEEP[0] : zoom;
+    const f = frames[frames.length - 1];
+    if (n > 30 && f && f.queued === 0 && f.silhouette === 0 && f.step === 0) { SEASON = 'winter'; bk.season('winter'); n0 = n; window.__bake.turnedAt = frames.length; }
+  } else if (sweep) { const i = Math.floor((n - n0) / hold); if (i >= SWEEP.length) { window.__bake.done = true; } else zoom = SWEEP[i]; }
+  n++;
+  const st = bk.run(), bakeMs = st.bakeMs; // (the frame before's baking, whole: its steps and its recording)
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (map.width !== W || map.height !== H) { map.width = W; map.height = H; }
+  const d0 = performance.now();
+  const k = zoom * dpr, [fx, fy] = iso(...focus);
+  C.setTransform(1, 0, 0, 1, 0, 0); C.fillStyle = '#86c34b'; C.fillRect(0, 0, W, H);
+  C.setTransform(k, 0, 0, k, W / 2 - fx * k, H / 2 - fy * k);
+  inkZoom(zoom);
+  const view = [fx - W / 2 / k, fy - H / 2 / k, fx + W / 2 / k, fy + H / 2 / k];
+  const seen = (gx, gy, z, B, cy) => { const g = iso(gx, gy, z); return g[0] + B > view[0] && g[0] - B < view[2] && g[1] + cy + B > view[1] && g[1] + cy - B < view[3]; };
+  const how = { baked: 0, step: 0, silhouette: 0 };
+  for (const o of things) { // (the ground first: the yards and the lot's squares)
+    if (o.kind === 'castle') box(C, o.gx - 2.1, o.gy - 2.1, 4.2, 4.2, 0, faceCols('#d9cba8'));
+    else if (o.kind === 'tower') box(C, o.gx - 0.7, o.gy - 0.7, 1.4, 1.4, 0, faceCols('#cfe39e'));
+    else if (o.kind === 'works') box(C, o.gx - 0.9, o.gy - 0.9, 1.8, 1.8, 0, faceCols('#a8977b'));
+  }
+  for (const o of things) {
+    if (o.kind === 'castle') {
+      if (!seen(o.gx, o.gy, 0, CASTLE.B, CASTLE.cy)) continue;
+      how[bk.look(C, sp({ subject: 'castle', band: o.team }), { wx: o.gx, wy: o.gy, ...CASTLE, zoom, put: (f) => castle(S, f), colours: sc({ team: o.team }), mass: CASTLE_MASS })]++;
+    } else if (o.kind === 'works') {
+      if (!seen(o.gx, o.gy, 0, WORKS_SQ.B, WORKS_SQ.cy)) continue;
+      how[bk.look(C, kOf(o), { wx: o.gx, wy: o.gy, ...WORKS_SQ, zoom, put: (f) => putWorks(S, f, o.st, o.g), colours: sc(o.colours), mass: o.mass })]++;
+    } else if (o.kind === 'tower') {
+      if (!seen(o.gx, o.gy, 0, 100, -70)) continue;
+      how[bk.look(C, sp({ subject: 'scout', band: o.team, stage: `${o.tier}-${o.storeys}` }), { wx: o.gx, wy: o.gy, B: 100, cy: -70, zoom, put: (f) => scoutTower(S, f, o), colours: sc({ team: o.team }) })]++;
+    } else if (o.kind === 'lm') {
+      if (!seen(o.gx, o.gy, 0, o.at.B, o.at.cy)) continue;
+      how[bk.look(C, kOf(o), { wx: o.gx, wy: o.gy, ...o.at, zoom, put: o.put, colours: sc(o.colours), mass: o.mass })]++;
+    } else {
+      if (!seen(o.gx, o.gy, o.z, CRYSTAL.B, CRYSTAL.cy)) continue;
+      const phase = Math.floor((t / 1000) * 0.7 / (2 * Math.PI) * CRYSTAL.period + o.off) % CRYSTAL.period;
+      how[bk.look(C, { subject: 'crystal', phase }, { wx: o.gx, wy: o.gy, z: o.z, B: CRYSTAL.B, cy: CRYSTAL.cy, zoom, period: CRYSTAL.period, put: (f) => crystal(S, f, phase) })]++;
+    }
+  }
+  const drawMs = performance.now() - d0, s = bk.stats();
+  frames.push({ n, zoom, season: SEASON, dt, bakeMs, recordMs: st.recordMs, steps: st.steps, solids: st.solids, drawMs, mb: s.bytes / 2 ** 20, images: s.images, evictions: s.evictions, queued: s.queued, ...how });
+  if (frames.length > 20000) frames.splice(0, 10000);
+  hud.textContent = `zoom ${zoom} (step ${[0.5, 1, 2, 3].find((x) => x >= zoom - 1e-6) ?? 3}), dpr ${dpr}, prepared in ${prepareMs.toFixed(0)} ms
+frame ${dt.toFixed(1)} ms · bake ${bakeMs.toFixed(2)} ms (${st.steps} steps, ${st.solids} solids) · draw ${drawMs.toFixed(2)} ms
+cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images (peak ${(s.peak / 2 ** 20).toFixed(1)}) · evicted ${s.evictions} · queued ${s.queued}
+drawn: ${how.baked} baked, ${how.step} at another step, ${how.silhouette} silhouettes`;
+  window.__bake.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
