@@ -1,0 +1,10 @@
+{
+ "kind": "scenery",
+ "w": 40,
+ "h": 45,
+ "ax": 20,
+ "ay": 35,
+ "frames": [
+  "fireworks"
+ ]
+}
