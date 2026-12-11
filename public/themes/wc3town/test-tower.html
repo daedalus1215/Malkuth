@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's agent towers (spec §5) as the sheet draws them (tower-plan.js
+  drawAgentTower: wc3town/js/tower.js baked through Warcraft Town's bake cache, its live parts and signs over it; the
+  upgrade moment by momentOf, as the sheet plays it).
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-tower.html
+  Rows, back to front:
+    the ladder: every step (0, 10K, 20K, 40K, 59K, 60K, 140K, 220K, 380K, 540K, 620K, 700K, 2M cannon, 2M arcane)
+    the state signs on a cannon tower: thinking, tool, blocked, error, done, asleep, idle (and an arcane one asleep)
+    the upgrade moment, looping: scout → guard at 700K, guard → cannon and guard → arcane at 2M, and a jump to 2M
+  Query:
+    zoom=z         the view's zoom (1)
+    dark=d         how dark (0–1)
+    palette=A|B|C  the Palette setting (§11)
+    dusk=s         once everything's baked, dusk falls over s seconds, then dawn: nothing should re-bake
+    zoomto=z2      once everything's baked, the view zooms smoothly to z2 over 2 s, holds, and back: bakes only once settled
+    rows=ladder,signs,moment   which rows
+  window.__tower: { ready, baked, done, frames: [{ t, bakes, shades, bakeMs, zoom, dark }], stats() }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the towers (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #86c0ea; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as M3D from './js/tower.js';
+import { bakeStats, bakedKeys } from './js/bakery.js';
+import { inkZoom, box } from '../../fieldguide/ink.js';
+import { setDarkness } from '../../fieldguide/dim.js';
+import { iso, faceCols } from '../../draw.js';
+import { GUARD, TOP, drawAgentTower, drawShadow, drawSigns, geomOf, stageOf, momentOf, tierOf } from './js/tower-plan.js';
+
+const q = new URLSearchParams(location.search);
+let zoom = +q.get('zoom') || 1, dark = +q.get('dark') || 0;
+const dusk = +q.get('dusk') || 0, zoomTo = +q.get('zoomto') || 0, palette = q.get('palette') || 'A';
+const rows = (q.get('rows') || 'ladder,signs,moment').split(',');
+setDarkness(dark);
+const dpr = Math.min(devicePixelRatio || 1, 2);
+const SEEN = new Map(); // (each tower's tier as last seen: its upgrade moment, as the sheet keeps it)
+
+// the agents: each a tower at (cx, cy)
+const ents = [];
+const S = 2.1;
+function agent(row, i, tokens, kind, vs, label, loop = null) {
+  const cx = i * S + row * 8, cy = -i * S + row * 8;
+  ents.push({ id: `${row}-${i}`, tokens, kind, vs, label, loop, cx, cy });
+}
+const K = 1e3;
+if (rows.includes('ladder')) [[0], [10 * K], [20 * K], [40 * K], [59 * K], [60 * K], [140 * K], [220 * K], [380 * K], [540 * K], [620 * K], [GUARD], [TOP, 'cannon'], [TOP, 'arcane']]
+  .forEach(([t, k], i) => agent(0, i, t, k || 'cannon', 'idle', `${t >= 1e6 ? t / 1e6 + 'M' : t / K + 'K'}${k ? ' ' + k : ''}`));
+if (rows.includes('signs')) [['thinking', 'cannon'], ['tool', 'cannon'], ['blocked', 'cannon'], ['error', 'cannon'], ['done', 'cannon'], ['asleep', 'cannon'], ['idle', 'cannon'], ['asleep', 'arcane'], ['error', 'arcane'], ['tool', 'arcane']]
+  .forEach(([vs, k], i) => agent(1, i + 2, vs === 'tool' && k === 'arcane' ? 300 * K : TOP, k, vs, `${vs} · ${k}`));
+if (rows.includes('moment')) [[GUARD, 'cannon', 'scout → guard'], [TOP, 'cannon', 'guard → cannon'], [TOP, 'arcane', 'guard → arcane'], [TOP, 'arcane', '600K → 2M (a jump)', 600 * K]]
+  .forEach(([at, k, lab, from], i) => agent(2, i + 4, at - 1, k, 'tool', lab, { at, from: from ?? at - 1 }));
+ents.sort((a, b) => a.cx + a.cy - (b.cx + b.cy));
+const xs = ents.map((e) => iso(e.cx, e.cy)), mid = [(Math.min(...xs.map((p) => p[0])) + Math.max(...xs.map((p) => p[0]))) / 2, (Math.min(...xs.map((p) => p[1])) + Math.max(...xs.map((p) => p[1]))) / 2 - 70];
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__tower = { ready: false, baked: false, done: false, frames, stats: bakeStats, n: ents.length };
+
+const KNOWN = new Set(); // (keys baked so far: each frame names what it baked)
+let after = null; // (when everything first stood baked)
+function frame(ms) {
+  const t = ms / 1000;
+  if (window.__tower.baked) {
+    after ??= t;
+    const u = t - after;
+    if (dusk) { const k = u / dusk; dark = k < 1 ? k : Math.max(0, 2 - k); setDarkness(dark); window.__tower.done = k >= 2; }
+    if (zoomTo) { const z0 = +q.get('zoom') || 1, k = u < 2 ? u / 2 : u < 4 ? 1 : u < 6 ? 1 - (u - 4) / 2 : 0; zoom = z0 + (zoomTo - z0) * k; window.__tower.done = u >= 8; }
+  }
+  for (const e of ents) if (e.loop) { const c = (t + e.cx) % 12; e.tokens = c < 4 ? e.loop.from : e.loop.at + 1; }
+  const W = Math.round(innerWidth * dpr), Hh = Math.round(innerHeight * dpr);
+  if (map.width !== W || map.height !== Hh) { map.width = W; map.height = Hh; }
+  const k = zoom * dpr;
+  C.setTransform(1, 0, 0, 1, 0, 0); C.fillStyle = '#86c0ea'; C.fillRect(0, 0, W, Hh);
+  C.setTransform(k, 0, 0, k, W / 2 - mid[0] * k, Hh / 2 - mid[1] * k);
+  inkZoom(zoom);
+  for (const e of ents) box(C, e.cx - 1, e.cy - 1, 2, 2, 0, faceCols('#b9d38a'));
+  for (const e of ents) drawShadow(C, e.cx, e.cy, geomOf(stageOf(e.tokens, e.kind)));
+  for (const e of ents) {
+    const moment = momentOf(SEEN, e.id, tierOf(e.tokens), t, true);
+    e.drawn = drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id, moment }, M3D);
+  }
+  for (const e of ents) {
+    drawSigns(C, e.vs, iso(e.cx, e.cy)[0], e.drawn.top, t, 0, e.drawn.spark);
+    const [lx, ly] = iso(e.cx + 1, e.cy + 1);
+    C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 26);
+  }
+  const s = bakeStats();
+  if (s) { const f = { t, dark, zoom, bakes: s.bakes, shades: s.shades, bakeMs: s.bakeMs, steps: s.steps, queued: s.queued }; if (frames.length && s.bakes !== frames.at(-1).bakes) f.baked = bakedKeys().filter((k) => !KNOWN.has(k)); bakedKeys().forEach((k) => KNOWN.add(k)); frames.push(f); }
+  if (frames.length > 20000) frames.splice(0, 10000);
+  window.__tower.baked ||= !!s && frames.length > 30 && s.queued === 0 && frames.at(-1).bakes === frames.at(-20).bakes;
+  if (!dusk && !zoomTo) window.__tower.done = window.__tower.baked;
+  hud.textContent = s ? `zoom ${zoom.toFixed(2)} dpr ${dpr} dark ${dark.toFixed(2)} palette ${palette}
+bakes ${s.bakes} · this frame ${s.bakeMs.toFixed(2)} ms (${s.steps} steps) · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images · queued ${s.queued}` : 'stand-in (no WebGL yet)';
+  window.__tower.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
