@@ -1,0 +1,11 @@
+{
+ "kind": "scenery",
+ "w": 46,
+ "h": 54,
+ "ax": 23,
+ "ay": 52,
+ "frames": [
+  "oak",
+  "pine"
+ ]
+}
