@@ -1,0 +1,30 @@
+{
+ "kind": "scenery",
+ "keep": [
+  "#f3dba5",
+  "#fafabc"
+ ],
+ "fps": 6,
+ "run": 12,
+ "colors": 48,
+ "w": 128,
+ "h": 146,
+ "ax": 64,
+ "ay": 114,
+ "frames": [
+  "gate0",
+  "gate1",
+  "gate2",
+  "gate3",
+  "gate4",
+  "gate5",
+  "gate6",
+  "gate7",
+  "gate8",
+  "gate9",
+  "gate10",
+  "gate11"
+ ],
+ "snow": true,
+ "lit": true
+}
