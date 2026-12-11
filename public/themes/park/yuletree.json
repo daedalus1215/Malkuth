@@ -1,0 +1,22 @@
+{
+ "kind": "scenery",
+ "keep": [
+  "#fd806a",
+  "#f6e07e",
+  "#77a8e1",
+  "#8bef9a"
+ ],
+ "fps": 2,
+ "w": 110,
+ "h": 116,
+ "ax": 55,
+ "ay": 89,
+ "frames": [
+  "lit0",
+  "lit1",
+  "lit2",
+  "lit3"
+ ],
+ "snow": true,
+ "lit": true
+}
