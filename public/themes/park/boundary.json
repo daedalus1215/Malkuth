@@ -1,0 +1,15 @@
+{
+ "kind": "scenery",
+ "w": 40,
+ "h": 41,
+ "ax": 20,
+ "ay": 32,
+ "frames": [
+  "pier",
+  "rail0",
+  "rail1",
+  "wall0",
+  "wall1"
+ ],
+ "snow": true
+}
