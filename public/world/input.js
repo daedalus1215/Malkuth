@@ -1,0 +1,128 @@
+// Input: the pointer and the wheel; hovering, clicking, the right-click menu; the lot picked out by its hall.
+// (World's methods, moved out of world.js as they were: world.js puts them on World.prototype.)
+import { clamp } from '../draw.js';
+import { theme } from '../world.js';
+
+const input = {
+  bindInput() {
+    const cv = this.cv;
+    let down = null;
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'wheel']) cv.addEventListener(ev, () => this.wake(), { passive: true });
+    cv.addEventListener('pointerdown', (e) => {
+      // a left drag: a box to select every agent in it, as the game's does (dragMode 'select'); right or middle drag
+      // moves the map. Shift swaps the left button's two. With dragMode 'pan' a plain left drag moves the map instead.
+      // A finger always moves the map.
+      if (e.button === 1) e.preventDefault(); // no autoscroll
+      // placing a building: a drag moves the map
+      const leftBoxes = (this.dragMode !== 'pan') !== e.shiftKey && !this.placing;
+      // (but something of a theme's that's laid, a park's walkway: a left drag lays a run of it, a square at a time)
+      const lay = e.button === 0 && e.pointerType !== 'touch' && !!this.placing?.item && !!theme.laysItem?.(this.placing.item);
+      down = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false, box: e.button === 0 && e.pointerType !== 'touch' && leftBoxes && !lay, lay };
+      cv.setPointerCapture(e.pointerId);
+      if (lay) this.layFrom(e.clientX, e.clientY, e.ctrlKey || e.metaKey); // (Ctrl: taking it up instead)
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (down?.lay) { this.layTo(e.clientX, e.clientY); return; }
+      if (down) {
+        const dx = e.clientX - down.x;
+        const dy = e.clientY - down.y;
+        if (!down.moved && Math.hypot(dx, dy) > 4) down.moved = true;
+        if (down.moved && down.box) {
+          this.box = { x0: down.x, y0: down.y, x1: e.clientX, y1: e.clientY };
+          this.hooks.onHover?.(null);
+        } else if (down.moved) {
+          this.cam.x = down.cx - dx / this.cam.z;
+          this.cam.y = down.cy - dy / this.cam.z;
+          this.goal = null;
+          this.userMoved = true;
+          cv.dataset.cursor = 'grabbing'; // the stylesheet says what each looks like (a theme can have its own)
+          this.hooks.onHover?.(null);
+        }
+        return;
+      }
+      this.updateHover(e.clientX, e.clientY);
+      if (this.placing) this.aim(e.clientX, e.clientY);
+    });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerup', (e) => {
+      if (down?.lay) {
+        if (e.button === 0) this.layDone(e.clientX, e.clientY);
+      } else if (down && !down.moved && this.placing) {
+        if (e.button === 2) this.cancelPlacing();
+        else if (e.button === 0) this.place(e.clientX, e.clientY, e.shiftKey);
+      } else if (down && !down.moved) {
+        if (e.button === 2) this.menuAt(e.clientX, e.clientY);
+        else this.click(e.clientX, e.clientY, e.shiftKey);
+      } else if (down?.box && this.box) {
+        this.hooks.onSelectBox?.(this.idsInBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1));
+      }
+      this.box = null;
+      down = null;
+      cv.dataset.cursor = this.placing ? 'place' : this.hovered ? 'pointer' : 'default';
+    });
+    cv.addEventListener('pointerleave', () => {
+      if (!down) {
+        this.hovered = null;
+        this.hooks.onHover?.(null);
+      }
+    });
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const [wx, wy] = this.screenToWorld(e.clientX, e.clientY);
+      const z = clamp(this.cam.z * Math.exp(-e.deltaY * 0.0015), 0.15, 2.6);
+      this.cam = { x: wx - (e.clientX - this.W / 2) / z, y: wy - (e.clientY - this.H / 2) / z, z };
+      this.goal = null;
+      this.userMoved = true;
+    }, { passive: false });
+  },
+
+  hitAt(sx, sy) {
+    const [wx, wy] = this.screenToWorld(sx, sy);
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const h = this.hits[i];
+      if (wx >= h.x0 && wx <= h.x1 && wy >= h.y0 && wy <= h.y1) return h;
+    }
+    return null;
+  },
+
+  updateHover(sx, sy) {
+    const h = this.hitAt(sx, sy);
+    const id = h?.id || null;
+    this.hovered = id;
+    this.cv.dataset.cursor = this.placing ? 'place' : h ? 'pointer' : 'default';
+    this.hooks.onHover?.(id, sx, sy, h?.plot || null, h?.item || null);
+  },
+
+  /** Right-click: the options for the lot under the pointer (or under the agent there). */
+  menuAt(sx, sy) {
+    const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
+    const plot = h?.plot || (h?.id && this.ents.get(h.id)?.plot) || null;
+    if (h?.item) this.hooks.onItem?.(h.item, sx, sy);
+    else if (plot) this.hooks.onPlotMenu?.(plot, sx, sy);
+  },
+
+  /** What a theme's laid flat on the ground at (sx, sy), with nothing standing over it there (a park's walkway). */
+  groundHit(sx, sy) {
+    const item = theme.groundItem?.(this.screenToGrid(sx, sy));
+    return item ? { item } : null;
+  },
+
+  /** A click at (sx, sy). shift: add to the selection (or take out of it), as the game's shift-click does. */
+  click(sx, sy, shift = false) {
+    const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
+    if (!h) return;
+    if (h.id && shift) this.hooks.onToggle?.([h.id]);
+    else if (h.id) this.hooks.onSelect?.(h.id);
+    else if (h.plot && shift) this.hooks.onToggle?.(h.plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => e.id)); // (its agents: not those done with)
+    else if (h.item) this.hooks.onItem?.(h.item, sx, sy); // (something you built: its own menu, never a chat)
+    else if (h.plot) this.hooks.onSelectPlot?.(h.plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => e.id), h.plot, sx, sy);
+  },
+
+  /** The lot whose hall is picked out (its key), or none (a theme whose console has lotCommands: the park's): a ring round its hall. */
+  pickOutLot(key) {
+    this.pickedLot = key ?? null;
+    this.wake();
+  },
+};
+
+export { input };
