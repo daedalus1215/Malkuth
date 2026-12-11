@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's quarters (quarters-plan.js) as the sheet draws them:
+  each kind baked through Warcraft Town's bake cache (quarters.js), the live motion, its banner and signs over it, with a
+  guard tower beside them for scale and the line under which every one stays (the guard tower's apex plus the margin).
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-quarters.html
+  (or open it from disk with Chromium's --allow-file-access-from-files).
+  Rows, back to front, one row per kind of the set: the ladder 0, 30K, 60K, 220K, 540K, 700K, 2M (at work where it says),
+  then its signs (error, asleep).
+  Query:
+    set=homes      which quarter (homes, trade, harbour, civic)
+    flat=1         its stand-in, drawn flat (no WebGL)
+    zoom=z  dark=d  palette=A|B|C  busy=0
+  window.__quarters: { ready, baked, apexes: [{ kind, tokens, apex }] }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the quarters (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #86c0ea; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as T3D from './js/tower.js';
+import { bakeStats } from './js/bakery.js';
+import { inkZoom, box } from '../../fieldguide/ink.js';
+import { setDarkness } from '../../fieldguide/dim.js';
+import { iso, faceCols } from '../../draw.js';
+import { GUARD, TOP, drawAgentTower, drawSigns } from './js/tower-plan.js';
+import { APEX_CAP } from './js/quarters-plan.js';
+const q = new URLSearchParams(location.search);
+const SETS = { homes: () => import('./js/homes-plan.js'), trade: () => import('./js/trade-plan.js'), harbour: () => import('./js/harbour-plan.js'), civic: () => import('./js/civic-plan.js') };
+const set = (await (SETS[q.get('set')] || SETS.homes)()).default;
+const Q3D = q.get('flat') === '1' ? null : await import('./js/quarters.js');
+const zoom = +q.get('zoom') || 1, palette = q.get('palette') || 'A', busyAll = q.get('busy') !== '0';
+setDarkness(+q.get('dark') || 0);
+const dpr = Math.min(devicePixelRatio || 1, 2);
+const K = 1e3, S = 2.1, ents = [];
+const put = (r, i, o) => ents.push({ id: `${r}-${i}-${o.kind}`, cx: i * S + r * 4.2, cy: -i * S + r * 4.2, ...o });
+const LADDER = [0, 30 * K, 60 * K, 220 * K, 540 * K, GUARD, TOP];
+const lab = (t) => (t >= 1e6 ? t / 1e6 + 'M' : t / K + 'K');
+set.NAMES.forEach((kind, r) => {
+  let i = 0;
+  for (const t of LADDER) put(r, i++, { kind, tokens: t, vs: busyAll && (t === 30 * K || t >= GUARD) ? 'tool' : 'idle', label: `${kind} ${lab(t)}` });
+  for (const vs of ['error', 'asleep']) put(r, i++, { kind, tokens: TOP, vs, label: `${kind} ${vs}` });
+});
+put(-1, 0, { tower: true, kind: 'cannon', tokens: GUARD, vs: 'idle', label: `guard tower (cap ${APEX_CAP})` });
+ents.sort((a, b) => a.cx + a.cy - (b.cx + b.cy));
+const xs = ents.map((e) => iso(e.cx, e.cy)), mid = [(Math.min(...xs.map((p) => p[0])) + Math.max(...xs.map((p) => p[0]))) / 2, (Math.min(...xs.map((p) => p[1])) + Math.max(...xs.map((p) => p[1]))) / 2 - 60];
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__quarters = { ready: false, baked: false, apexes: [] };
+function frame(ms) {
+  const t = ms / 1000;
+  const Wd = Math.round(innerWidth * dpr), Hh = Math.round(innerHeight * dpr);
+  if (map.width !== Wd || map.height !== Hh) { map.width = Wd; map.height = Hh; }
+  const k = zoom * dpr;
+  C.setTransform(1, 0, 0, 1, 0, 0); C.fillStyle = '#86c0ea'; C.fillRect(0, 0, Wd, Hh);
+  C.setTransform(k, 0, 0, k, Wd / 2 - mid[0] * k, Hh / 2 - mid[1] * k);
+  inkZoom(zoom);
+  for (const e of ents) box(C, e.cx - 0.95, e.cy - 0.95, 1.9, 1.9, 0, faceCols('#c9b893'));
+  for (const e of ents) if (!e.tower) set.drawShadow(C, e.cx, e.cy, set.geomOf(set.stageOf(e.tokens, e.kind)));
+  const apexes = [];
+  for (const e of ents) {
+    e.drawn = e.tower
+      ? drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: '#2a5cff', kind: e.kind, palette, place: e.id }, T3D)
+      : set.drawAgent(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id }, Q3D);
+    apexes.push({ kind: e.kind, tokens: e.tokens, apex: e.drawn.g.apex });
+  }
+  for (const e of ents) {
+    const [x] = iso(e.cx, e.cy);
+    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark);
+    const [lx, ly] = iso(e.cx + 1, e.cy + 1);
+    C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 22);
+  }
+  window.__quarters.apexes = apexes;
+  const s = bakeStats();
+  if (s) frames.push(s.bakes);
+  window.__quarters.baked ||= !!s && frames.length > 30 && s.queued === 0 && frames.at(-1) === frames.at(-20);
+  hud.textContent = s ? `${set.id} · zoom ${zoom} · palette ${palette} · bakes ${s.bakes} · queued ${s.queued}` : `${set.id} · stand-in (flat)`;
+  window.__quarters.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
