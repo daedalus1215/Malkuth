@@ -1,0 +1,11 @@
+{
+ "kind": "scenery",
+ "w": 55,
+ "h": 48,
+ "ax": 27,
+ "ay": 35,
+ "frames": [
+  "restrooms"
+ ],
+ "snow": true
+}
