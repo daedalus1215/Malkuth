@@ -1,0 +1,11 @@
+{
+ "kind": "decor",
+ "w": 100,
+ "h": 119,
+ "ax": 50,
+ "ay": 94,
+ "frames": [
+  "arch"
+ ],
+ "snow": true
+}
