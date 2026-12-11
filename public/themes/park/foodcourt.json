@@ -1,0 +1,11 @@
+{
+ "kind": "scenery",
+ "w": 122,
+ "h": 74,
+ "ax": 61,
+ "ay": 44,
+ "frames": [
+  "foodcourt"
+ ],
+ "snow": true
+}
