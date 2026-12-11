@@ -1,0 +1,11 @@
+{
+ "kind": "scenery",
+ "w": 90,
+ "h": 91,
+ "ax": 45,
+ "ay": 71,
+ "frames": [
+  "bandstand"
+ ],
+ "snow": true
+}
