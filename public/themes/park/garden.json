@@ -1,0 +1,10 @@
+{
+ "kind": "scenery",
+ "w": 124,
+ "h": 74,
+ "ax": 62,
+ "ay": 44,
+ "frames": [
+  "garden"
+ ]
+}
