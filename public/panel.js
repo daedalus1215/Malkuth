@@ -1,0 +1,1543 @@
+// Roster list, agent detail panel and the live transcript feed.
+import { STATE, BUSY, HARNESS, TOOL_ICON, drawSprite, modelColor } from './world.js';
+import { ansiToHtml } from './ansi.js';
+import { PromptHistory } from './history.js';
+import { SlashMenu } from './slash.js';
+import { trackDrag } from './drag.js';
+
+const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
+const FONT_MIN = 0.7; // feed text scale, A− / A+
+const FONT_MAX = 1.8;
+
+/** The page not in view (another tab, a minimised window): its polls wait longer, as there's no one to show. */
+const hidden = () => typeof document !== 'undefined' && document.hidden;
+// back in view: poll at once rather than finish a long wait
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) window.malkuth?.wake?.(); });
+
+export const postJson = async (url, body) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let j = {};
+  try { j = await r.json(); } catch { /* empty */ }
+  return { ok: r.ok && j.ok !== false, ...j };
+};
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export function shortModel(m) {
+  if (!m) return 'unknown model';
+  return m.split('/').pop().replace(/^claude-/, '').replace(/-GGUF.*$/i, '').replace(/:.*$/, '').replace(/-\d{8}$/, '');
+}
+
+export function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h}h ${m % 60}m`;
+  return `${Math.floor(h / 24)}d`;
+}
+
+const fmtTok = (n) => (n == null ? '—' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const tildify = (p) => String(p ?? '').replace(/^([^/:]+:)?\/home\/[^/]+/, '$1~'); // an outpost's folders are `box:/home/…`
+const clock = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
+const harnessLabel = (h) => HARNESS[h]?.label || h;
+
+const TERM_HISTORY = 2000; // scrollback lines the terminal tab shows above the screen
+const PRIORITY = { blocked: 0, done: 1, error: 2, tool: 3, thinking: 3, responding: 3, idle: 4, asleep: 6 };
+export function rosterOrder(agents) {
+  return [...agents].sort((a, b) => (PRIORITY[a.vs] ?? 5) - (PRIORITY[b.vs] ?? 5) || (b.stateSince || 0) - (a.stateSince || 0));
+}
+
+// Each row's group bits (app/groups.js): { cls, attrs, style, chip }, or null.
+let rowHook = () => null;
+export function setRowHook(fn) { rowHook = fn; }
+
+export function rowHtml(a, { selected, now, kbd = null, extra = '', noHost = false }) {
+  const hk = rowHook(a) || {};
+  const H = HARNESS[a.harness] || HARNESS.claude;
+  const st = STATE[a.vs] || STATE.idle;
+  const sub = [harnessLabel(a.harness), shortModel(a.model), a.project].filter(Boolean).map(esc).join(' · ');
+  const minions = (a.subagents?.length ? ` <span class="minions" title="active subagents">+${a.subagents.length}</span>` : '')
+    + (a.host && !noHost ? ` <span class="host${a.lost ? ' lost' : ''}" style="--bh:${boxHue(a.host)}" title="${a.lost ? `Lost contact with ${esc(a.host)}` : `On ${esc(a.host)}`}">${esc(a.host)}</span>` : '')
+    + (a.control ? ' <span class="ctl" title="In tmux: you can message it from here">⌨</span>' : '')
+    + (a.stuck ? ` <span class="warn" title="Looks stuck: ${esc(a.stuck.text)}">⚠</span>` : '')
+    + (a.conflicts?.some((c) => c.kind === 'file') ? ` <span class="warn" title="Editing the same files as another agent">⚡</span>` : '')
+    + (a.orders?.length ? ` <span class="minions" title="${a.orders.length} queued order${a.orders.length === 1 ? '' : 's'}">☰${a.orders.length}</span>` : '')
+    + extra;
+  const act = a.vs === 'done' && !a.question ? `Finished: ${a.activity}` : a.activity;
+  return `<li class="agent-row${a.id === selected ? ' sel' : ''}${hk.cls || ''}"${hk.attrs || ''} data-id="${esc(a.id)}" data-vs="${a.vs}" style="--st:${st.color};--hb:${H.body}${hk.style || ''}">
+      <span class="badge" title="${esc(H.label)}">${H.glyph}</span>
+      <div class="meta">
+        <div class="r1"><span class="nm">${esc(a.title || a.name)}</span>${minions}<span class="since">${kbd ? `<kbd>${kbd}</kbd>` : ''}${ago(now - (a.stateSince || now))}</span></div>
+        <div class="r2"><span class="dot"></span><span class="act">${esc(act)}</span></div>
+        <div class="r3">${hk.chip || ''}${sub}</div>
+      </div>
+    </li>`;
+}
+
+/** A box's own colour (a hue), the same everywhere it shows: its chip, its section, its button on the rail. */
+export function boxHue(name) {
+  if (!name) return 210; // this box
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return (h % 300) + 30; // clear of this box's blue at either end
+}
+
+/** "3 · 1 needs you": what a box's agents are up to, for its section and its rail button. */
+export function boxCounts(agents) {
+  const c = summarize(agents);
+  return { ...c, total: agents.length };
+}
+
+/**
+ * The agent list as one section per box: this one, then each outpost, with how it's doing and whether it's
+ * reachable. A closed section shows only its header. `groups`: [{ box, label, state, error, agents, sleepers }]
+ */
+export function renderRosterBoxes(el, groups, closed, selected, now) {
+  let n = 0;
+  let html = '';
+  for (const g of groups) {
+    const c = boxCounts(g.agents);
+    const shut = !!closed[g.box];
+    const down = g.state && g.state !== 'up';
+    const tally = [
+      `${c.total} agent${c.total === 1 ? '' : 's'}`,
+      c.needs ? `<span class="b-needs">${c.needs} need${c.needs === 1 ? 's' : ''} you</span>` : '',
+      c.working ? `<span class="b-work">${c.working} working</span>` : '',
+    ].filter(Boolean).join(' · ');
+    const why = down ? `${g.state}${g.error ? `: ${g.error}` : ''}` : g.box ? `Reached over ssh` : 'This machine';
+    html += `<li class="box-head${shut ? ' shut' : ''}${down ? ' down' : ''}" data-box="${esc(g.box)}" style="--bh:${boxHue(g.box)}" title="${esc(why)} · click to ${shut ? 'open' : 'fold'}">
+        <span class="b-caret">${shut ? '▸' : '▾'}</span><span class="b-name">${esc(g.label)}</span>${down ? `<span class="b-down">${esc(g.state === 'down' ? 'unreachable' : g.state)}</span>` : ''}<button type="button" class="b-new" data-new-box="${esc(g.box)}" title="New agent on ${esc(g.label)}" aria-label="New agent on ${esc(g.label)}">+</button><span class="b-tally">${tally}</span>
+      </li>`;
+    if (shut) continue;
+    if (!g.agents.length && !g.sleepers.length) {
+      html += `<li class="box-empty">${down ? `Can't reach ${esc(g.label)}${g.error ? `: ${esc(g.error)}` : ''}` : 'No agents here'}</li>`;
+      continue;
+    }
+    html += g.agents.map((a) => rowHtml(a, { selected, now, kbd: n < 9 ? ++n : (n++, null), noHost: true })).join('');
+    if (g.sleepers.length) {
+      html += `<li class="section">Asleep · ${g.sleepers.length}</li>`;
+      html += g.sleepers.map((a) => rowHtml(a, { selected, now, noHost: true })).join('');
+    }
+  }
+  el.innerHTML = html;
+}
+
+export function renderRoster(el, ordered, sleepers, selected, now, empty = null) {
+  const noHost = !!empty; // one box picked on the rail: its name on every row says nothing
+  let html = ordered.map((a, i) => rowHtml(a, { selected, now, kbd: i < 9 ? i + 1 : null, noHost })).join('');
+  if (!ordered.length && empty) html = `<li class="empty">${empty}</li>`; // one box picked on the rail: why it's empty
+  else if (!ordered.length) {
+    html = `<li class="empty">No agents running${sleepers.length ? '' : ' yet'}.<br>Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal.</li>`;
+  }
+  if (sleepers.length) {
+    html += `<li class="section">Asleep · ${sleepers.length}</li>`;
+    html += sleepers.map((a) => rowHtml(a, { selected, now, noHost })).join('');
+  }
+  el.innerHTML = html;
+}
+
+const OUTCOME = {
+  'mid-task': ['stopped mid-task', '#ff8a3d'], asked: ['asked you', '#ffd34d'], blocked: ['was waiting on you', '#ff8a3d'],
+  finished: ['finished', '#7ee2a0'], interrupted: ['interrupted', '#8a93a6'], error: ['error', '#ff5f6d'],
+};
+
+export function renderHistory(el, list, filter, selected, now) {
+  const q = filter.trim().toLowerCase();
+  const rows = q ? list.filter((r) => [r.title, r.name, r.project, r.cwd, r.model, r.harness, r.lastPrompt, r.activity]
+    .some((v) => v && String(v).toLowerCase().includes(q))) : list;
+  if (!rows.length) {
+    el.innerHTML = `<li class="empty">${list.length ? 'Nothing matches.' : 'No sessions in the last 7 days.'}</li>`;
+    return;
+  }
+  el.innerHTML = rows.map((r) => {
+    const [label, color] = OUTCOME[r.outcome] || ['', '#8a93a6'];
+    const tag = r.liveId ? '<span class="live-tag">running</span>' : `<span class="oc" style="--oc:${color}">${label}</span>`;
+    return rowHtml({ ...r, vs: r.liveId ? 'idle' : 'asleep', id: r.liveId || r.id, stateSince: r.lastActivityAt }, { selected, now, extra: ` ${tag}` });
+  }).join('');
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const hhmm = (ms) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+export function duration(ms) {
+  const m = Math.round((ms || 0) / 60e3);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
+}
+
+/** A session from the Day view, in the shape the panel shows for a past session. */
+export function dayRecord(s) {
+  const last = s.turns?.[s.turns.length - 1];
+  return {
+    id: `sleep:${s.key}`, key: s.key, asleep: true, state: 'asleep', vs: 'asleep', reason: 'history', outcome: 'finished',
+    harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, cwd: s.cwd, project: s.project,
+    name: s.name, title: s.title, ownTitle: s.ownTitle, renamed: s.renamed, model: s.model, branch: s.branch,
+    lastPrompt: [...(s.turns || [])].reverse().find((t) => t.prompt)?.prompt || null,
+    activity: last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
+    lastActivityAt: s.last, stateSince: s.last, subagents: [], control: null, window: null,
+  };
+}
+
+/** The Day tab: per project, agent time and the sessions that worked there. */
+export function renderDay(el, sumEl, day, selected, now) {
+  if (!day) { el.innerHTML = '<li class="empty">Reading your session logs…</li>'; sumEl.innerHTML = ''; return; }
+  if (day.error) { el.innerHTML = `<li class="empty">${esc(day.error)}</li>`; sumEl.innerHTML = ''; return; }
+  const t = day.totals;
+  sumEl.innerHTML = t.sessions
+    ? `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${t.projects} project${t.projects === 1 ? '' : 's'}`
+    : '';
+  if (!t.sessions) { el.innerHTML = '<li class="empty">No agent sessions that day.</li>'; return; }
+  const byKey = new Map(day.sessions.map((s) => [s.key, s]));
+  el.innerHTML = day.projects.map((p) => {
+    const head = `<li class="section" title="${esc(p.cwd)}"><span>${esc(p.project)}</span><span class="d-t" title="Agent time (wall ${duration(p.wallMs)})">${duration(p.agentMs)}</span></li>`;
+    return head + p.sessions.map((k) => byKey.get(k)).filter(Boolean).map((s) => {
+      const prompts = s.turns.filter((x) => x.prompt).length;
+      const a = {
+        ...dayRecord(s), id: s.liveId || `sleep:${s.key}`, vs: s.liveId ? 'idle' : 'asleep',
+        activity: `${hhmm(s.first)}–${hhmm(s.last)} · ${duration(s.activeMs)} working · ${prompts} prompt${prompts === 1 ? '' : 's'}`,
+      };
+      return rowHtml(a, { selected, now, extra: s.liveId ? ' <span class="live-tag">running</span>' : s.kept ? ' <span class="oc" title="Its log is gone; kept by malkuth">kept</span>' : '' });
+    }).join('');
+  }).join('');
+}
+
+const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+export const shortDay = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** The Day tab's Week view: agent time per project, a bar per day (click one to open that day). */
+export function renderWeek(el, sumEl, week) {
+  if (!week) { el.innerHTML = '<li class="empty">Reading your session logs…</li>'; sumEl.innerHTML = ''; return; }
+  if (week.error) { el.innerHTML = `<li class="empty">${esc(week.error)}</li>`; sumEl.innerHTML = ''; return; }
+  const t = week.totals;
+  sumEl.innerHTML = `${esc(shortDay(week.start))} – ${esc(shortDay(week.end))}<br>`
+    + `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${t.projects} project${t.projects === 1 ? '' : 's'}`;
+  if (!t.sessions) { el.innerHTML = '<li class="empty">No agent sessions that week.</li>'; return; }
+  const bars = (days, max) => `<div class="w-bars">${week.dates.map((d, i) => {
+    const ms = days[d] || 0;
+    const later = d > week.today;
+    const cls = `w-bar${later ? ' later' : ''}${d === week.today ? ' today' : ''}`;
+    return `<button class="${cls}" data-date="${d}" title="${esc(shortDay(d))}: ${duration(ms)}"${later ? ' disabled' : ''}>`
+      + `<span class="w-col"><i style="height:${max ? Math.round((100 * ms) / max) : 0}%"></i></span><span class="w-dow">${DOW[i]}</span></button>`;
+  }).join('')}</div>`;
+  const allMax = Math.max(1, ...Object.values(t.days));
+  const projMax = Math.max(1, ...week.projects.flatMap((p) => Object.values(p.days)));
+  el.innerHTML = `<li class="w-proj w-all"><div class="w-head"><span>All projects</span><span class="d-t">${duration(t.agentMs)}</span></div>${bars(t.days, allMax)}</li>`
+    + week.projects.map((p) => `<li class="w-proj" title="${esc(p.cwd)}"><div class="w-head"><span class="w-name">${esc(p.project)}</span>`
+      + `<span class="d-t" title="Wall ${duration(p.wallMs)} · ${p.sessions} session${p.sessions === 1 ? '' : 's'}">${duration(p.agentMs)}</span></div>${bars(p.days, projMax)}</li>`).join('');
+}
+
+// Minimal, safe markdown: escape first, then code fences, > quotes, inline code, bold and headings.
+// Code blocks and quotes (where a drafted message usually lands) carry a Copy button.
+// Line breaks outside code become <br>: a selection pasted into Outlook or Teams keeps them, where a bare
+// newline only shows as one through our white-space: pre-wrap, which the paste drops.
+const inlineMd = (p) => p
+  .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+  .replace(/^#{1,6} (.+)$/gm, '<b class="h">$1</b>')
+  .replace(/\n/g, '<br>');
+const copyable = (html) => `<div class="cpy">${html}<button type="button" class="cpy-btn" title="Copy">Copy</button></div>`;
+/** Runs of "> " lines become quote blocks; the rest stays text (escaped already, so ">" is "&gt;"). */
+function quotes(p) {
+  const out = [];
+  let run = null;
+  let text = [];
+  const flush = () => {
+    if (run) out.push(copyable(`<blockquote>${inlineMd(run.join('\n'))}</blockquote>`));
+    else if (text.length) out.push(inlineMd(text.join('\n')));
+    run = null;
+    text = [];
+  };
+  let after = false; // just closed a quote: drop the newline that would sit under the block as a blank line
+  for (const line of p.split('\n')) {
+    const m = /^ {0,3}&gt; ?(.*)$/.exec(line);
+    if (m) {
+      if (!run) { flush(); run = []; }
+      run.push(m[1]);
+      continue;
+    }
+    if (run) { flush(); after = true; }
+    if (after && line === '' && !text.length) { after = false; continue; }
+    after = false;
+    text.push(line);
+  }
+  flush();
+  return out.join('');
+}
+function md(src) {
+  const parts = esc(src).split(/```[^\n]*\n?([\s\S]*?)```/g);
+  return parts.map((p, i) => (i % 2 ? copyable(`<pre><code>${p.replace(/\n$/, '')}</code></pre>`) : quotes(p))).join('');
+}
+
+/** Copy a block's text (what's in its quote or code, without the markdown) to the clipboard. */
+async function copyBlock(btn) {
+  const src = btn.closest('.cpy')?.querySelector('blockquote, pre');
+  if (!src) return;
+  const text = src.innerText; // not textContent: that skips the <br>s
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch { // no clipboard (not a secure context): select it, for Ctrl+C
+    const r = document.createRange();
+    r.selectNodeContents(src);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    btn.textContent = 'Selected';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    return;
+  }
+  btn.textContent = 'Copied ✓';
+  btn.classList.add('done');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1500);
+}
+
+const firstLine = (s, n = 110) => {
+  const l = String(s || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
+  return l.length > n ? l.slice(0, n - 1) + '…' : l;
+};
+
+const MAX_DIFF_LINES = 8000;
+
+/** A unified diff as one collapsible block per file, its lines coloured. */
+function diffHtml(text) {
+  if (!text) return '';
+  let budget = MAX_DIFF_LINES;
+  return text.split(/^(?=diff --git )/m).filter((x) => x.trim()).map((chunk) => {
+    const lines = chunk.replace(/\n$/, '').split('\n');
+    const m = /^diff --git a\/(.*?) b\/(.*)$/.exec(lines[0]) || [];
+    const name = m[2] && m[2] !== 'dev/null' ? m[2] : m[1] || lines[0];
+    const shown = lines.slice(0, Math.max(0, budget));
+    budget -= shown.length;
+    const body = shown.map((l) => {
+      const cls = l.startsWith('@@') ? 'h' : /^(diff |index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode|\\ No newline)/.test(l) ? 'm'
+        : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : '';
+      return `<span${cls ? ` class="${cls}"` : ''}>${esc(l) || ' '}</span>`;
+    }).join('');
+    const cut = shown.length < lines.length ? `<span class="m">… ${lines.length - shown.length} more lines</span>` : '';
+    return `<details class="ch-file" data-path="${esc(name)}" open><summary>${esc(name)}</summary><pre class="ch-diff">${body}${cut}</pre></details>`;
+  }).join('');
+}
+
+export class Panel {
+  constructor(root, hooks, pinned = false) {
+    this.root = root;
+    this.hooks = hooks;
+    this.pinned = pinned; // a pinned chat: stays on screen beside the one you're looking at
+    this.feed = root.querySelector('#feed');
+    this.newPill = root.querySelector('#new-pill');
+    this.id = null;
+    this.agent = null;
+    this.epoch = '';
+    this.seq = 0;
+    this.toolEls = new Map();
+    this.timer = null;
+    this.screenTimer = null;
+    this.stick = true;
+    this.termStick = true;
+    this.tab = 'feed';
+    this.menu = null;
+    this.form = null; // pending opencode form (question tool) shown as answer buttons, answered via its service
+    this.formAnswers = {};
+    this.formBusy = false;
+    this.term = root.querySelector('#term');
+    this.screenEl = root.querySelector('#screen');
+    this.menuEl = root.querySelector('#p-menu');
+    this.text = root.querySelector('#c-text');
+    this.commandsSeen = new Map(); // agent id -> { t, list }: its skills and commands, for the "/" menu
+    this.slash = new SlashMenu(this.text, root.querySelector('#c-slash'), () => this.commands());
+    this.drafts = new Map(); // agent id -> unsent composer text, so leaving and coming back keeps it
+    this.history = new PromptHistory(); // what you've said to this agent, for ↑ and ↓ (filled from its feed)
+    this.pics = []; // pictures waiting to go with the next message: { file, url }
+    this.picDrafts = new Map(); // agent id -> those pictures, like drafts
+    this.picsEl = root.querySelector('#c-pics');
+    const fileIn = root.querySelector('#c-file');
+    root.querySelector('#c-attach').addEventListener('click', () => fileIn.click());
+    fileIn.addEventListener('change', () => { this.addPics(fileIn.files); fileIn.value = ''; });
+    this.text.addEventListener('paste', (e) => {
+      const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      if (files.length) { e.preventDefault(); this.addPics(files); }
+    });
+    const composer = root.querySelector('#composer');
+    this.composer = composer;
+    this.textH = Number(localStorage.getItem('malkuth.composerH')) || null; // a height you dragged the message box to
+    this.gripToGrow(composer.querySelector('.c-grip'));
+    composer.addEventListener('dragover', (e) => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+      e.preventDefault();
+      composer.classList.add('drop');
+    });
+    composer.addEventListener('dragleave', (e) => { if (!composer.contains(e.relatedTarget)) composer.classList.remove('drop'); });
+    composer.addEventListener('drop', (e) => {
+      composer.classList.remove('drop');
+      if (!e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      this.addPics(e.dataTransfer.files);
+    });
+    this.picsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rm]');
+      if (!b) return;
+      const [gone] = this.pics.splice(Number(b.dataset.rm), 1);
+      if (gone) URL.revokeObjectURL(gone.url);
+      this.renderPics();
+    });
+    root.querySelector('#p-close').addEventListener('click', () => hooks.onClose?.(this));
+    root.querySelector('#p-focus').addEventListener('click', () => this.agent && hooks.onFocus(this.agent.id, this));
+    // a click anywhere in it: the keys go to this chat (capture, so it's first even for the buttons in it)
+    root.addEventListener('pointerdown', () => this.hooks.onActivate?.(this), true);
+    root.addEventListener('focusin', () => this.hooks.onActivate?.(this));
+    root.querySelector('#p-light').addEventListener('click', () => this.hooks.onLook?.());
+    this.pinBtn = root.querySelector('#p-pin');
+    this.pinBtn.addEventListener('click', () => this.hooks.onPin?.(this));
+    if (pinned) this.pinBtn.setAttribute('aria-pressed', 'true');
+    root.querySelector('#p-copy').addEventListener('click', () => this.copySession());
+    root.querySelector('#p-new-here').addEventListener('click', () => hooks.onNewAgent(this.agent?.cwd));
+    root.querySelector('#p-term-here').addEventListener('click', () => this.agent?.cwd && hooks.onTerminalHere(this.agent.cwd));
+    root.querySelector('#p-files-here').addEventListener('click', () => this.agent?.cwd && hooks.onFilesHere(this.agent.cwd));
+    root.querySelector('#p-dismiss').addEventListener('click', () => this.agent && hooks.onDismiss(this.agent));
+    root.querySelector('#p-demolish').addEventListener('click', () => this.agent && hooks.onDemolish?.(this.agent));
+    root.querySelector('#p-stop').addEventListener('click', () => this.askStop());
+    root.querySelector('#ps-cancel').addEventListener('click', () => this.hideStop());
+    root.querySelector('#p-rename').addEventListener('click', () => this.askRename());
+    root.querySelector('#p-unread').addEventListener('click', () => this.agent && hooks.onUnread(this.agent.id));
+    // (a theme where you choose an agent's look: its kind, or its crown, stepped on; Shift-click, back one)
+    this.crownTitle = root.querySelector('#p-crown').title;
+    for (const [sel, part] of [['#p-look', 'kind'], ['#p-crown', 'crown']]) {
+      root.querySelector(sel).addEventListener('click', (e) => {
+        if (!this.agent) return;
+        hooks.changeLook?.(this.agent, part, { shift: e.shiftKey });
+        this.drawAvatar(this.agent);
+        this.showLooks(this.agent);
+      });
+    }
+    root.querySelector('#p-move').addEventListener('click', () => this.agent && hooks.onMoveBuilding?.(this.agent));
+    root.querySelector('#pr-cancel').addEventListener('click', () => this.hideRename());
+    root.querySelector('#pr-reset').addEventListener('click', () => this.rename(''));
+    root.querySelector('#p-rename-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.rename(root.querySelector('#pr-name').value);
+    });
+    root.querySelector('#pr-name').addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation(); // Esc here cancels the rename, not the panel
+      this.hideRename();
+    });
+    root.querySelector('#ps-go').addEventListener('click', () => this.stop());
+    const rbTerm = root.querySelector('#rb-term');
+    rbTerm.checked = localStorage.getItem('malkuth.resumeTerminal') !== '0';
+    rbTerm.addEventListener('change', () => {
+      try { localStorage.setItem('malkuth.resumeTerminal', rbTerm.checked ? '1' : '0'); } catch { /* ignore */ }
+    });
+    root.querySelector('#rb-here').addEventListener('click', async (e) => {
+      if (!this.agent?.asleep) return;
+      e.target.disabled = true;
+      await hooks.onResumeHere?.(this.agent, this);
+      e.target.disabled = false;
+    });
+    root.querySelector('#rb-resume').addEventListener('click', async (e) => {
+      if (!this.agent?.asleep) return;
+      e.target.disabled = true;
+      await hooks.onResume(this.agent, rbTerm.checked);
+      e.target.disabled = false;
+    });
+    const more = root.querySelector('#p-more');
+    more.open = localStorage.getItem('malkuth.details') ? localStorage.getItem('malkuth.details') === '1' : innerHeight > 900;
+    more.addEventListener('toggle', () => {
+      try { localStorage.setItem('malkuth.details', more.open ? '1' : '0'); } catch { /* ignore */ }
+    });
+    for (const b of root.querySelectorAll('.p-tabs [data-tab]')) b.addEventListener('click', () => this.setTab(b.dataset.tab));
+    for (const b of root.querySelectorAll('#composer [data-key]')) b.addEventListener('click', () => this.key(b.dataset.key));
+    this.menuEl.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-opt]');
+      if (opt) { this.formPick(opt); return; }
+      if (e.target.closest('[data-form-submit]')) { this.submitForm(); return; }
+      if (e.target.closest('[data-form-cancel]')) { this.cancelForm(); return; }
+      const b = e.target.closest('[data-n]');
+      if (b) this.choose(Number(b.dataset.n), b.dataset.label);
+    });
+    this.menuEl.addEventListener('input', (e) => {
+      if (e.target.closest('[data-custom]')) this.refreshFormButtons();
+    });
+    root.querySelector('#c-send').addEventListener('click', () => this.send());
+    root.querySelector('#c-queue').addEventListener('click', () => this.send({ queue: true }));
+    this.ordersEl = root.querySelector('#c-orders');
+    this.ordersSending = new Set(); // order ids with a "now" request in flight
+    this.ordersEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-act]');
+      if (b) this.order(b.dataset.act, b.dataset.id, Number(b.dataset.by || 0));
+    });
+    this.alertsEl = root.querySelector('#p-alerts');
+    this.alertsEl.addEventListener('click', (e) => {
+      const l = e.target.closest('[data-goto]');
+      if (l) { e.preventDefault(); hooks.onSelect?.(l.dataset.goto); }
+    });
+    this.changesEl = root.querySelector('#changes');
+    this.changesScope = 'mine';
+    this.changesEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-scope]');
+      if (b && !b.disabled) { this.changesScope = b.dataset.scope; this.changesKey = null; this.pollChanges(); return; }
+      if (e.target.closest('.ch-refresh')) { this.changesKey = null; this.pollChanges(); return; }
+      const f = e.target.closest('[data-file]');
+      if (f) {
+        const el = [...this.changesEl.querySelectorAll('.ch-file')].find((d) => d.dataset.path === f.dataset.file);
+        if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      }
+    });
+    this.text.addEventListener('keydown', (e) => {
+      if (this.slash.keydown(e)) return;
+      if (e.key === 'Enter' && e.altKey && !e.isComposing) { e.preventDefault(); this.send({ queue: true }); }
+      else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.text.blur(); }
+      else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) this.recall(e);
+    });
+    this.text.addEventListener('input', () => {
+      this.history.done(); // typed into: what's in the box is yours now, and the next ↑ starts from the newest
+      this.growText();
+      this.slash.refresh();
+    });
+    // the cursor moved into or out of a "/" word at the start
+    this.text.addEventListener('click', () => this.slash.refresh());
+    this.text.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) this.slash.refresh(); });
+    this.text.addEventListener('blur', () => this.slash.hide());
+    new ResizeObserver(() => this.fitScreen()).observe(this.term);
+    const thinkToggle = root.querySelector('#p-thinking');
+    thinkToggle.checked = localStorage.getItem('malkuth.thinking') !== '0';
+    root.classList.toggle('hide-thinking', !thinkToggle.checked);
+    thinkToggle.addEventListener('change', () => {
+      root.classList.toggle('hide-thinking', !thinkToggle.checked);
+      try { localStorage.setItem('malkuth.thinking', thinkToggle.checked ? '1' : '0'); } catch { /* ignore */ }
+    });
+    this.readBtn = root.querySelector('#p-read');
+    this.readBtn.addEventListener('click', () => this.toggleReading());
+    const savedView = localStorage.getItem('malkuth.reading');
+    this.setReading(savedView === '1' ? 'wide' : savedView === 'tall' ? 'tall' : 'off');
+    if (pinned) {
+      this.root.classList.add('pinned');
+      this.setReading('off'); // its own view, not the panel's (the app brings back the one it had)
+    }
+    this.fontDown = root.querySelector('#p-font-down');
+    this.fontUp = root.querySelector('#p-font-up');
+    this.fontDown.addEventListener('click', () => this.stepFont(-1));
+    this.fontUp.addEventListener('click', () => this.stepFont(1));
+    this.fontUp.parentElement.addEventListener('dblclick', () => this.setFont(1));
+    this.setFont(Number(localStorage.getItem('malkuth.feedScale')) || 1);
+    this.feed.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('.cpy-btn');
+      if (btn) copyBlock(btn);
+    });
+    this.feed.addEventListener('scroll', () => {
+      this.stick = this.feed.scrollHeight - this.feed.scrollTop - this.feed.clientHeight < 80;
+      if (this.stick) this.newPill.hidden = true;
+    });
+    this.term.addEventListener('scroll', () => {
+      const was = this.termStick;
+      this.termStick = this.term.scrollHeight - this.term.scrollTop - this.term.clientHeight < 40;
+      if (this.termStick) this.newPill.hidden = true;
+      if (this.termStick && !was) this.pollScreen(); // back at the bottom: catch up now
+    });
+    // A fullscreen agent (Claude Code's UI, say) has no tmux scrollback: pass the wheel on to it instead.
+    this.term.addEventListener('wheel', (e) => {
+      if (!this.termWheel || e.ctrlKey) return;
+      e.preventDefault();
+      this.wheelAcc = (this.wheelAcc || 0) + (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY);
+      if (!this.wheelTimer) this.wheelTimer = setTimeout(() => this.flushWheel(), 60);
+    }, { passive: false });
+    this.newPill.addEventListener('click', () => {
+      const box = this.tab === 'term' ? this.term : this.feed;
+      box.scrollTop = box.scrollHeight;
+      this.newPill.hidden = true;
+    });
+  }
+
+  get isOpen() { return this.id != null; }
+
+  open(a) {
+    if (this.id !== a.id) {
+      this.stashDraft();
+      this.id = a.id;
+      this.epoch = '';
+      this.seq = 0;
+      this.feed.innerHTML = '';
+      this.toolEls.clear();
+      this.stick = true;
+      this.newPill.hidden = true;
+      this.root.querySelector('#p-toast').textContent = '';
+      this.menu = null;
+      this.form = null;
+      this.formAnswers = {};
+      this.renderMenu(null);
+      this.screenEl.innerHTML = '';
+      this.screenHtml = '';
+      this.changesKey = null;
+      this.changesScope = 'mine';
+      this.changesEl.querySelector('.ch-head').innerHTML = '';
+      this.changesEl.querySelector('.ch-body').innerHTML = '<div class="ch-empty">Reading git…</div>';
+      this.ordersKey = null;
+      this.alertsKey = null;
+      this.termStick = true;
+      this.slash.hide();
+      this.text.value = this.drafts.get(a.id) || '';
+      this.history.clear(); // its feed fills it again
+      this.pics = this.picDrafts.get(a.id) || [];
+      this.renderPics();
+      this.growText();
+    }
+    this.root.classList.add('open');
+    this.root.classList.remove('gone');
+    this.update(a, Date.now());
+    if (!a.control && this.tab === 'term') this.setTab('feed');
+    this.poll();
+    this.pollScreen();
+    if (this.tab === 'changes') this.pollChanges();
+  }
+
+  close() {
+    this.stashDraft();
+    this.slash.hide();
+    this.id = null;
+    this.agent = null;
+    clearTimeout(this.timer);
+    clearTimeout(this.screenTimer);
+    clearTimeout(this.changesTimer);
+    this.screenTimer = null;
+    this.root.classList.remove('open', 'wide');
+  }
+
+  setTab(tab) {
+    if (tab === 'term' && !this.agent?.control) {
+      this.toast('Terminal view needs an agent running in tmux', true);
+      return;
+    }
+    this.tab = tab;
+    for (const b of this.root.querySelectorAll('.p-tabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
+    this.feed.hidden = tab !== 'feed';
+    this.term.hidden = tab !== 'term';
+    this.changesEl.hidden = tab !== 'changes';
+    this.root.querySelector('#p-thinking-wrap').hidden = tab !== 'feed';
+    this.root.querySelector('#p-font').hidden = tab !== 'feed';
+    this.newPill.hidden = true;
+    this.termStick = true;
+    this.root.classList.toggle('wide', tab === 'term' || tab === 'changes');
+    this.hooks.onLayout?.(this);
+    if (tab === 'term') this.pollScreen();
+    clearTimeout(this.changesTimer);
+    if (tab === 'changes') { this.changesKey = null; this.pollChanges(); }
+  }
+
+  toggleTab() { this.setTab(this.tab === 'term' ? 'feed' : 'term'); }
+
+  toggleChanges() { this.setTab(this.tab === 'changes' ? 'feed' : 'changes'); }
+
+  // The panel's three views: 'off' (the default), 'tall' (the default width with the header details folded away, so the
+  // feed has more height) and 'wide' (reading mode: a wide panel with bigger feed text, the details folded away too).
+  setReading(view) {
+    if (view === true) view = 'wide';
+    if (!view || !READING_VIEWS.includes(view)) view = 'off';
+    // keep the reader's place: scroll position as a fraction survives the reflow better than pixels
+    const frac = this.feed.scrollHeight ? this.feed.scrollTop / this.feed.scrollHeight : 0;
+    this.reading = view;
+    this.root.classList.toggle('tall', view === 'tall');
+    this.root.classList.toggle('reading', view === 'wide');
+    this.readBtn.classList.toggle('on', view !== 'off');
+    this.readBtn.setAttribute('aria-pressed', String(view !== 'off'));
+    const [icon, word] = { off: ['⤢', 'Taller'], tall: ['⤢', 'Expand'], wide: ['⤡', 'Shrink'] }[view];
+    this.readBtn.innerHTML = `${icon}<span class="rb-word"> ${word}</span> <kbd>E</kbd>`; // (a narrow chat shows just the icon)
+    this.readBtn.title = `${word}: ${this.readBtn.dataset.tip || (this.readBtn.dataset.tip = this.readBtn.title)}`;
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.feed.scrollTop = frac * this.feed.scrollHeight;
+    if (!this.pinned) try { localStorage.setItem('malkuth.reading', { off: '0', tall: 'tall', wide: '1' }[view]); } catch { /* ignore */ }
+  }
+
+  // Feed text size, as a scale on top of the normal or reading-mode sizes.
+  setFont(scale) {
+    const s = Math.round(Math.min(FONT_MAX, Math.max(FONT_MIN, scale)) * 10) / 10;
+    const frac = this.feed.scrollHeight ? this.feed.scrollTop / this.feed.scrollHeight : 0;
+    this.feed.style.setProperty('--feed-scale', String(s));
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.feed.scrollTop = frac * this.feed.scrollHeight;
+    this.fontDown.disabled = s <= FONT_MIN;
+    this.fontUp.disabled = s >= FONT_MAX;
+    this.fontUp.parentElement.title = `Feed text ${Math.round(s * 100)}% · double-click to reset`;
+    this.fontScale = s;
+    try { localStorage.setItem('malkuth.feedScale', String(s)); } catch { /* ignore */ }
+  }
+
+  stepFont(dir) {
+    this.setFont((this.fontScale || 1) + dir * 0.1);
+  }
+
+  // E steps through the views: default → tall → wide → default
+  toggleReading() {
+    this.setReading(READING_VIEWS[(READING_VIEWS.indexOf(this.reading) + 1) % READING_VIEWS.length]);
+    this.hooks.onLayout?.(this);
+  }
+
+  focusComposer() {
+    if (!this.agent?.control) return false;
+    this.text.focus();
+    return true;
+  }
+
+  addPics(files) {
+    const ok = [...files].filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
+    if (ok.length < files.length) this.toast('Only PNG, JPEG, GIF and WebP pictures can be attached', true);
+    for (const file of ok) {
+      if (file.size > 20 * 1024 * 1024) { this.toast(`${file.name} is over 20 MB`, true); continue; }
+      this.pics.push({ file, url: URL.createObjectURL(file) });
+    }
+    this.renderPics();
+    this.text.focus();
+  }
+
+  renderPics() {
+    this.picsEl.hidden = !this.pics.length;
+    this.picsEl.innerHTML = this.pics.map((p, i) => `<span class="c-pic" title="${esc(p.file.name || 'pasted picture')}"><img src="${p.url}" alt=""><button data-rm="${i}" title="Remove" aria-label="Remove picture">×</button></span>`).join('');
+  }
+
+  stashDraft() {
+    if (this.id == null) return;
+    if (this.pics.length) this.picDrafts.set(this.id, this.pics);
+    else this.picDrafts.delete(this.id);
+    if (this.text.value) this.drafts.set(this.id, this.text.value);
+    else this.drafts.delete(this.id);
+  }
+
+  /**
+   * ↑ in the message box brings back what you said before, and again for the one before that; ↓ steps forward, and past
+   * the newest gives back what you'd been typing. Only from an empty box, one showing a prompt brought back, or with the
+   * cursor at the very start (↓: the very end): otherwise the arrows move the cursor through what you're writing.
+   */
+  recall(e) {
+    const t = this.text;
+    const v = t.value;
+    if (t.selectionStart !== t.selectionEnd) return;
+    const up = e.key === 'ArrowUp';
+    const looking = this.history.showing(v);
+    if (!(v === '' || looking || (up ? t.selectionStart === 0 : t.selectionEnd === v.length))) return;
+    const s = up ? this.history.back(v) : this.history.forward();
+    if (s == null) return;
+    e.preventDefault();
+    t.value = s;
+    t.setSelectionRange(s.length, s.length);
+    this.growText();
+    t.scrollTop = t.scrollHeight;
+  }
+
+  growText() {
+    this.composer.classList.toggle('sized', !!this.textH);
+    if (this.textH) { this.text.style.height = `${Math.min(this.textH, this.maxTextH())}px`; return; }
+    this.text.style.height = 'auto';
+    this.text.style.height = `${Math.min(this.text.scrollHeight, 160)}px`;
+  }
+
+  /** As tall as the message box may get: the feed (or terminal) above keeps a few lines. */
+  maxTextH() {
+    const above = this.tab === 'term' ? this.term : this.tab === 'changes' ? this.root.querySelector('#changes') : this.feed;
+    const room = (above?.offsetHeight || 0) + this.text.offsetHeight - 90;
+    return Math.max(36, room);
+  }
+
+  /**
+   * The message box's top edge is a grip: dragging it up makes the box taller and the feed shorter; the height's kept,
+   * over a reload and for every chat. A double-click lets it go back to growing with what you type.
+   */
+  gripToGrow(grip) {
+    grip.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      const y0 = e.clientY;
+      const h0 = this.text.offsetHeight;
+      const max = this.maxTextH();
+      document.body.classList.add('resizing-composer');
+      const move = (ev) => {
+        this.textH = Math.max(36, Math.min(max, Math.round(h0 + y0 - ev.clientY)));
+        this.growText();
+        if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+      };
+      const up = () => {
+        document.body.classList.remove('resizing-composer');
+        try { localStorage.setItem('malkuth.composerH', String(this.textH)); } catch { /* ignore */ }
+      };
+      trackDrag(grip, e, { move, end: up });
+    });
+    grip.addEventListener('dblclick', () => {
+      this.textH = null;
+      try { localStorage.removeItem('malkuth.composerH'); } catch { /* ignore */ }
+      this.growText();
+    });
+  }
+
+  // ---------- talking to the agent ----------
+
+  /** Its skills and commands (its harness's), for the "/" menu: asked for once, then again after half a minute. */
+  commands() {
+    const a = this.agent;
+    if (!a?.control) return Promise.resolve([]);
+    const seen = this.commandsSeen.get(a.id);
+    if (seen && Date.now() - seen.t < 30e3) return seen.list;
+    const list = fetch(`/api/agents/${encodeURIComponent(a.id)}/commands`).then((r) => r.json())
+      .then((r) => (Array.isArray(r.commands) ? r.commands : [])).catch(() => []);
+    this.commandsSeen.set(a.id, { t: Date.now(), list });
+    return list;
+  }
+
+  async input(body) {
+    const a = this.agent;
+    if (!a) return { ok: false, error: 'No agent open' };
+    if (!a.control && body.action !== 'form' && body.action !== 'form-cancel') return { ok: false, error: 'Not in tmux' };
+    const r = await postJson(`/api/agents/${encodeURIComponent(a.id)}/input`, body).catch(() => ({ ok: false, error: 'Server unreachable' }));
+    if (!r.ok) this.toast(r.error || 'That did not go through', true);
+    setTimeout(() => this.pollScreen(), 250);
+    setTimeout(() => this.poll(), 600);
+    return r;
+  }
+
+  /** The others picked out with this agent that can take a message too (tmux, awake), when "to all" is ticked. */
+  groupTargets() {
+    const box = this.root.querySelector('#c-all');
+    if (!box.checked || this.root.querySelector('#c-all-wrap').hidden) return [];
+    return (this.hooks.group?.() || []).filter((g) => g && g.id !== this.agent?.id && g.control && !g.asleep);
+  }
+
+  async send({ queue = false } = {}) {
+    this.slash.hide();
+    const text = this.text.value;
+    const pics = this.pics;
+    if (!text.trim() && !pics.length) return;
+    if (this.sending) return;
+    this.sending = true;
+    const btn = this.root.querySelector('#c-send');
+    const qbtn = this.root.querySelector('#c-queue');
+    btn.disabled = true;
+    qbtn.disabled = true;
+    try {
+      // Upload first, then send the paths with the text: Claude Code turns each into an attached image.
+      const paths = [];
+      // an agent on an outpost reads the picture there, so it's saved on that box
+      const box = this.agent?.host || '';
+      const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
+      for (const p of pics) {
+        p.paths ||= {};
+        if (!p.paths[box]) {
+          const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+            .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
+          if (!r.ok) { this.toast(r.error || 'Could not attach that picture', true); return; }
+          p.paths[box] = r.path; // a retry after a failed send doesn't upload it again
+        }
+        paths.push(p.paths[box]);
+      }
+      const msg = [text.trim(), ...paths].filter(Boolean).join(' ');
+      const r = queue ? await this.postOrder(this.agent, { action: 'add', text: msg }) : await this.input({ action: 'send', text: msg });
+      // the rest of a group get it too: sent or queued the same way, each in its own terminal
+      const others = r.ok ? this.groupTargets() : [];
+      let missed = 0;
+      for (const g of others) {
+        const x = queue
+          ? await this.postOrder(g, { action: 'add', text: msg }, true)
+          : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false }));
+        if (!x.ok) missed++;
+      }
+      if (r.ok) {
+        this.history.add(text);
+        this.history.done();
+        this.text.value = '';
+        this.drafts.delete(this.id);
+        for (const p of pics) URL.revokeObjectURL(p.url);
+        this.pics = [];
+        this.picDrafts.delete(this.id);
+        this.renderPics();
+        this.growText();
+        const verb = queue ? 'Queued' : 'Sent';
+        const to = others.length ? ` to ${others.length + 1 - missed} agents${missed ? ` (${missed} refused)` : ''}` : '';
+        this.toast(`${verb}${to}${pics.length ? ` with ${pics.length} picture${pics.length === 1 ? '' : 's'}` : ''}`, missed > 0);
+        this.hooks.onSent?.();
+      }
+    } finally {
+      this.sending = false;
+      btn.disabled = false;
+      qbtn.disabled = false;
+    }
+  }
+
+  // ---------- queued orders ----------
+
+  async postOrder(a, body, quiet = false) {
+    const r = await postJson(`/api/agents/${encodeURIComponent(a.id)}/orders`, body).catch(() => ({ ok: false, error: 'Server unreachable' }));
+    if (!r.ok && !quiet) this.toast(r.error || 'That did not go through', true);
+    return r;
+  }
+
+  async order(act, id, by) {
+    const a = this.agent;
+    if (!a) return;
+    if (act === 'clear' && !confirm(`Drop all ${a.orders?.length || ''} queued orders?`)) return;
+    if (act === 'send') {
+      if (this.ordersSending.has(id)) return; // a second click while the first is on its way
+      this.ordersSending.add(id);
+      for (const b of this.ordersEl.querySelectorAll(`button[data-act="send"][data-id="${id}"]`)) b.disabled = true;
+    }
+    let r;
+    try {
+      r = await this.postOrder(a, { action: act, orderId: id, by });
+    } finally {
+      if (act === 'send') {
+        this.ordersSending.delete(id);
+        for (const b of this.ordersEl.querySelectorAll(`button[data-act="send"][data-id="${id}"]`)) b.disabled = false;
+      }
+    }
+    if (r.ok && act === 'send') { this.toast('Sent'); this.hooks.onSent?.(); setTimeout(() => this.poll(), 600); }
+    if (r.ok && this.agent?.id === a.id) this.renderOrders({ ...a, orders: r.orders?.length ? r.orders : null });
+  }
+
+  renderOrders(a) {
+    const q = a.orders || [];
+    const key = JSON.stringify([q, a.ordersStatus]);
+    if (key === this.ordersKey) return;
+    this.ordersKey = key;
+    this.ordersEl.hidden = !q.length;
+    if (!q.length) { this.ordersEl.innerHTML = ''; return; }
+    const line = (s) => firstLine(s, 200);
+    this.ordersEl.innerHTML = `<div class="co-head"><b>Queued · ${q.length}</b><span class="co-why">${esc(a.ordersStatus || '')}</span><button data-act="clear" title="Drop them all">Clear</button></div>
+      <ol class="co-list">${q.map((o, i) => `<li class="co-item" title="${esc(o.text)}"><span class="co-n">${i + 1}</span><span class="co-t">${esc(line(o.text))}</span>`
+        + `<button data-act="move" data-id="${o.id}" data-by="-1" title="Earlier"${i ? '' : ' disabled'}>↑</button>`
+        + `<button data-act="move" data-id="${o.id}" data-by="1" title="Later"${i < q.length - 1 ? '' : ' disabled'}>↓</button>`
+        + `<button data-act="send" data-id="${o.id}" title="Send it now, without waiting"${this.ordersSending.has(o.id) ? ' disabled' : ''}>now</button>`
+        + `<button data-act="remove" data-id="${o.id}" title="Drop it">✕</button></li>`).join('')}</ol>`;
+  }
+
+  // ---------- stuck, and working alongside others ----------
+
+  renderAlerts(a, now) {
+    const parts = [];
+    if (a.stuck && !a.asleep) {
+      parts.push(`<div class="al stuck">⚠ <b>Looks stuck</b> · ${esc(a.stuck.text)}${a.stuck.since ? ` <span class="al-sub">(${ago(now - a.stuck.since)})</span>` : ''}</div>`);
+    }
+    for (const c of a.conflicts || []) {
+      const who = `<a href="#" data-goto="${esc(c.id)}">${esc(c.name)}</a>`;
+      if (c.kind === 'file') {
+        const files = c.files.slice(0, 4).map((f) => `<code>${esc(f)}</code>`).join(', ') + (c.files.length > 4 ? ` and ${c.files.length - 4} more` : '');
+        parts.push(`<div class="al file">⚡ <b>Same files as ${who}</b>: ${files}<div class="al-sub">Both edited them in the last half hour. One may overwrite the other's changes; a git worktree each keeps them apart.</div></div>`);
+      } else {
+        parts.push(`<div class="al tree">⚡ Shares its work tree with ${who} <span class="al-sub">(both editing in ${esc(tildify(c.root))}: tests, builds and commits see each other's half-done changes)</span></div>`);
+      }
+    }
+    // only the minutes in "stuck for" change every second: don't rebuild for those
+    const key = JSON.stringify([a.stuck?.text, a.conflicts, a.asleep, a.stuck ? Math.floor((now - (a.stuck.since || now)) / 60e3) : 0]);
+    if (key === this.alertsKey) return;
+    this.alertsKey = key;
+    this.alertsEl.hidden = !parts.length;
+    this.alertsEl.innerHTML = parts.join('');
+  }
+
+  // ---------- what it changed ----------
+
+  async pollChanges() {
+    clearTimeout(this.changesTimer);
+    const id = this.id;
+    if (!id || this.tab !== 'changes') return;
+    const scope = this.changesScope;
+    try {
+      const r = await fetch(`/api/agents/${encodeURIComponent(id)}/changes?scope=${scope}`);
+      const j = await r.json();
+      if (id === this.id && this.tab === 'changes' && scope === this.changesScope) this.renderChanges(j);
+    } catch { /* try again shortly */ }
+    if (id === this.id && this.tab === 'changes') this.changesTimer = setTimeout(() => this.pollChanges(), 5000);
+  }
+
+  renderChanges(j) {
+    const key = JSON.stringify(j);
+    if (key === this.changesKey) return;
+    this.changesKey = key;
+    const head = this.changesEl.querySelector('.ch-head');
+    const body = this.changesEl.querySelector('.ch-body');
+    if (!j.ok) { head.innerHTML = ''; body.innerHTML = `<div class="ch-empty">${esc(j.error || 'Could not read git')}</div>`; return; }
+    if (!j.root) { head.innerHTML = ''; body.innerHTML = '<div class="ch-empty">Not in a git repository, so there is nothing to compare against.</div>'; return; }
+    const mine = j.files.filter((f) => f.mine);
+    const nums = (f) => (f.add == null && f.del == null ? '' : `<span class="n-add">+${f.add ?? '?'}</span> <span class="n-del">−${f.del ?? '?'}</span>`);
+    head.innerHTML = `<span><b>${esc(tildify(j.root))}</b>${j.branch ? ` · ${esc(j.branch)}` : ''}</span>`
+      + `<span class="ch-scope"><button data-scope="mine" class="${j.scope === 'mine' ? 'on' : ''}"${j.tracked ? '' : ' disabled title="Only known for agents running now"'}>Its edits · ${mine.length}</button>`
+      + `<button data-scope="all" class="${j.scope === 'all' ? 'on' : ''}">All uncommitted · ${j.files.length}</button></span>`
+      + '<button class="ch-refresh" title="Read git again">↻</button>';
+    const shown = j.scope === 'all' ? j.files : mine;
+    const STATUS = { '??': 'new', A: 'add', D: 'del', R: 'ren', M: 'mod' };
+    let html = '';
+    if (!shown.length) {
+      html += `<div class="ch-empty">${j.scope === 'mine'
+        ? (j.files.length ? `None of the ${j.files.length} uncommitted file${j.files.length === 1 ? '' : 's'} here came from its edit tools. Changes it made through the shell show under <b>All uncommitted</b>.` : 'Nothing uncommitted in this repository.')
+        : 'Nothing uncommitted in this repository.'}</div>`;
+    } else {
+      html += `<ul class="ch-files">${shown.map((f) => `<li data-file="${esc(f.path)}" class="${j.scope === 'all' && !f.mine && j.tracked ? 'other' : ''}" title="${esc(f.path)}">`
+        + `<span class="st">${esc(STATUS[f.status] || f.status)}</span><span class="pa">${esc(f.path)}</span>${f.mine && j.scope === 'all' ? '<span class="mine">its edit</span>' : ''}${nums(f)}</li>`).join('')}</ul>`;
+    }
+    if (j.settled?.length && j.scope === 'mine') {
+      html += `<p class="ch-note">Also edited, now committed or put back: ${j.settled.slice(0, 12).map((p) => `<code>${esc(p)}</code>`).join(', ')}${j.settled.length > 12 ? ` and ${j.settled.length - 12} more` : ''}</p>`;
+    }
+    html += diffHtml(j.diff);
+    if (j.truncated) html += '<p class="ch-note">The diff is too long to show in full; the rest is cut off.</p>';
+    // keep the place and which files are open across refreshes
+    const closed = new Set([...body.querySelectorAll('.ch-file:not([open])')].map((d) => d.dataset.path));
+    const top = this.changesEl.scrollTop;
+    body.innerHTML = html;
+    for (const d of body.querySelectorAll('.ch-file')) if (closed.has(d.dataset.path)) d.open = false;
+    this.changesEl.scrollTop = top;
+  }
+
+  // ---------- renaming ----------
+
+  /** Opens the name box for the agent, filled with what it's called now. */
+  askRename() {
+    const a = this.agent;
+    if (!a) return;
+    const $ = (s) => this.root.querySelector(s);
+    this.renameFor = a.id;
+    const input = $('#pr-name');
+    input.value = a.title || a.name || '';
+    input.placeholder = a.name || 'Name';
+    $('#pr-reset').hidden = !a.renamed && !(a.ownTitle !== undefined && a.ownTitle !== a.title);
+    $('#p-rename-form').hidden = false;
+    input.focus();
+    input.select();
+  }
+
+  hideRename() {
+    this.renameFor = null;
+    this.root.querySelector('#p-rename-form').hidden = true;
+  }
+
+  /** Names the agent (an empty name gives it back its harness's own). */
+  async rename(name) {
+    const a = this.agent;
+    if (!a || this.renameFor !== a.id) return;
+    const r = await postJson('/api/agents/rename', { id: a.id, name }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+    if (!r.ok) { this.toast(r.error || 'Could not rename it', true); return; }
+    this.hideRename();
+    this.hooks.onRenamed?.(a, r.name);
+    this.toast(r.name ? `Renamed to ${r.name}` : 'Name reset');
+    if (this.agent?.id === a.id) {
+      // show it now; the next update from the server agrees
+      this.root.querySelector('#p-title').textContent = r.name || a.ownTitle || a.name;
+    }
+  }
+
+  // ---------- stopping ----------
+
+  askStop() {
+    const a = this.agent;
+    if (!a || a.asleep) return;
+    const $ = (s) => this.root.querySelector(s);
+    const who = `<b>${esc(a.title || a.name)}</b>`;
+    let term = null;
+    let text = `Stop ${who}? Its conversation stays in History, where you can resume it.`;
+    if (a.control?.own) text = `Stop ${who}? Its tmux session closes, and so does any terminal attached to it. The conversation stays in History, where you can resume it.`;
+    else if (a.control) term = 'also close the tmux pane it ran in (the shell there)';
+    else if (a.window?.hasWindow) term = 'also close its terminal window';
+    $('#ps-text').innerHTML = text;
+    $('#ps-term-wrap').hidden = !term;
+    $('#ps-term-label').textContent = term || '';
+    $('#ps-term').checked = !!term;
+    this.stopFor = a.id;
+    $('#p-stop-confirm').hidden = false;
+    $('#ps-go').disabled = false;
+    $('#ps-go').focus();
+  }
+
+  hideStop() {
+    this.stopFor = null;
+    this.root.querySelector('#p-stop-confirm').hidden = true;
+  }
+
+  async stop() {
+    const a = this.agent;
+    if (!a || this.stopFor !== a.id) return;
+    const go = this.root.querySelector('#ps-go');
+    go.disabled = true;
+    const closeTerminal = !this.root.querySelector('#ps-term-wrap').hidden && this.root.querySelector('#ps-term').checked;
+    const r = await postJson(`/api/agents/${encodeURIComponent(a.id)}/stop`, { closeTerminal }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+    go.disabled = false;
+    if (!r.ok) { this.toast(r.error || 'Could not stop it', true); return; }
+    this.hideStop();
+    const closed = { tmux: ' and its tmux session', pane: ' and its tmux pane', window: ' and its terminal window' }[r.closed] || '';
+    this.toast(`Stopped${closed}${r.forced ? ' (it ignored SIGTERM, so it was killed)' : ''}`);
+  }
+
+  async key(key) {
+    if (key === 'C-c' && !confirm('Send Ctrl+C to this agent? Pressing it twice quits most agents.')) return;
+    const r = await this.input({ action: 'key', key });
+    if (r.ok) this.toast(`Pressed ${key === 'C-c' ? 'Ctrl+C' : key === 'BTab' ? 'Shift+Tab' : key}`);
+  }
+
+  async choose(n, label) {
+    if (this.choosing) return;
+    // The server refuses if the prompt on screen is no longer the one these buttons were drawn for.
+    const sig = this.menu?.sig || null;
+    const numbered = this.menu?.numbered !== false;
+    this.choosing = true;
+    for (const b of this.menuEl.querySelectorAll('button')) b.disabled = true;
+    try {
+      const r = await this.input({ action: 'choose', n, label, sig });
+      if (r.ok) this.toast(`Chose ${numbered ? `${n}. ` : ''}${label}`);
+    } finally {
+      // Redraw from a fresh screen, never from the menu just answered: the next prompt may look the same.
+      this.choosing = false;
+      this.menuKey = null;
+      this.pollScreen();
+    }
+  }
+
+  // ---------- live terminal mirror ----------
+
+  async pollScreen() {
+    clearTimeout(this.screenTimer);
+    this.screenTimer = null;
+    const gen = (this.screenGen = (this.screenGen || 0) + 1); // only the latest call keeps polling
+    const id = this.id;
+    if (!id || !this.agent?.control) return;
+    try {
+      // Scrollback only while the terminal tab follows the bottom. Scrolled up, the view holds
+      // still so you can read, and only the visible screen is fetched (for menus).
+      const live = this.tab === 'term' && this.termStick;
+      const r = await fetch(`/api/agents/${encodeURIComponent(id)}/screen${live ? `?history=${TERM_HISTORY}` : ''}`);
+      const j = await r.json();
+      if (id !== this.id || gen !== this.screenGen) return;
+      if (j.ok) {
+        this.cols = j.cols;
+        this.termWheel = !!(j.alt && j.wheel);
+        this.renderMenu(j.menu);
+        if (live && this.termStick) {
+          const html = ansiToHtml(j.ansi.replace(/\n+$/, ''));
+          if (html !== this.screenHtml) {
+            this.screenHtml = html;
+            this.screenEl.innerHTML = html;
+            this.fitScreen();
+          }
+          this.term.scrollTop = this.term.scrollHeight;
+          this.frozenAnsi = null;
+        } else if (this.tab === 'term') {
+          if (this.frozenAnsi != null && j.ansi !== this.frozenAnsi) this.newPill.hidden = false;
+          this.frozenAnsi = j.ansi;
+        }
+      }
+    } catch { /* try again shortly */ }
+    // the terminal tab refreshes fast; otherwise we only look for menus that need an answer
+    if (id === this.id && gen === this.screenGen) this.screenTimer = setTimeout(() => this.pollScreen(), hidden() ? 10000 : this.tab === 'term' ? 900 : 2000);
+  }
+
+  async flushWheel() {
+    this.wheelTimer = null;
+    const notches = Math.trunc(this.wheelAcc / 40); // roughly one notch of a mouse wheel
+    if (!notches) return;
+    this.wheelAcc -= notches * 40;
+    await this.input({ action: 'wheel', dir: notches < 0 ? 'up' : 'down', n: Math.abs(notches) });
+  }
+
+  fitScreen() {
+    if (!this.cols || this.term.hidden) return;
+    const w = this.term.clientWidth - 20;
+    const size = Math.max(6.5, Math.min(13, w / (this.cols * 0.602)));
+    this.screenEl.style.fontSize = `${size.toFixed(2)}px`;
+    if (this.termStick) this.term.scrollTop = this.term.scrollHeight;
+  }
+
+  // An opencode form (its question tool) rendered as one card: every field, its options with their descriptions,
+  // a typed-answer box where the form allows one, and one Submit for the whole set. A lone single-choice field
+  // submits on the click itself, like a scraped menu pick; anything else waits for Submit.
+  renderForm(form) {
+    if (!form) {
+      if (this.form) { this.form = null; this.formAnswers = {}; this.menuEl.hidden = true; this.menuEl.innerHTML = ''; this.menuKey = ''; }
+      return;
+    }
+    const same = this.form?.id === form.id;
+    this.form = form;
+    if (!same) this.formAnswers = {};
+    if (same && !this.menuEl.hidden) return; // keep the user's picks and typing across snapshot refreshes
+    this.menuEl.hidden = false;
+    this.menuEl.innerHTML = `
+      <div class="m-title">${esc(form.title || 'Questions')}</div>
+      ${form.fields.map((f) => `
+        <div class="m-field" data-field="${esc(f.key)}">
+          ${f.title ? `<div class="m-qhead">${esc(f.title)}${f.multiple ? ' · pick any' : ''}</div>` : ''}
+          ${f.description ? `<div class="m-q">${esc(f.description)}</div>` : ''}
+          <div class="m-opts">${(f.options || []).map((o) => `<button type="button" class="m-opt" data-opt data-field="${esc(f.key)}" data-value="${esc(o.value)}" data-multiple="${f.multiple ? '1' : ''}"><span class="m-opt-label">${esc(o.label)}</span>${o.description ? `<span class="m-opt-desc">${esc(o.description)}</span>` : ''}</button>`).join('')}</div>
+          ${f.custom || !(f.options || []).length ? `<input class="m-custom" data-custom="${esc(f.key)}" type="text" placeholder="Type your own answer" autocomplete="off" aria-label="Type your own answer">` : ''}
+        </div>`).join('')}
+      <div class="m-actions"><button type="button" class="m-submit" data-form-submit disabled>Submit answer${form.fields.length > 1 ? 's' : ''}</button><button type="button" class="m-dismiss" data-form-cancel>Dismiss</button></div>`;
+    this.refreshFormButtons();
+  }
+
+  collectFormAnswers(override = null) {
+    const form = this.form;
+    if (!form) return {};
+    const answers = {};
+    for (const [k, v] of Object.entries(this.formAnswers)) answers[k] = Array.isArray(v) ? [...v] : v;
+    for (const inp of this.menuEl.querySelectorAll('[data-custom]')) {
+      const v = inp.value.trim();
+      if (!v) continue;
+      const field = form.fields.find((f) => f.key === inp.dataset.custom);
+      if (field?.multiple) {
+        const cur = Array.isArray(answers[field.key]) ? answers[field.key] : [];
+        answers[field.key] = cur.includes(v) ? cur : [...cur, v];
+      } else answers[field.key] = v;
+    }
+    if (override) Object.assign(answers, override);
+    return answers;
+  }
+
+  refreshFormButtons() {
+    const form = this.form;
+    if (!form) return;
+    const answers = this.collectFormAnswers();
+    for (const b of this.menuEl.querySelectorAll('[data-opt]')) {
+      const v = answers[b.dataset.field];
+      b.classList.toggle('sel', b.dataset.multiple ? (Array.isArray(v) && v.includes(b.dataset.value)) : v === b.dataset.value);
+    }
+    const submit = this.menuEl.querySelector('[data-form-submit]');
+    if (submit) submit.disabled = this.formBusy || !form.fields.every((f) => !f.required || (Array.isArray(answers[f.key]) ? answers[f.key].length : !!answers[f.key]));
+  }
+
+  formPick(opt) {
+    const form = this.form;
+    if (!form || this.formBusy) return;
+    const key = opt.dataset.field;
+    const value = opt.dataset.value;
+    if (opt.dataset.multiple) {
+      const cur = Array.isArray(this.formAnswers[key]) ? this.formAnswers[key] : [];
+      this.formAnswers[key] = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
+      this.refreshFormButtons();
+      return;
+    }
+    if (form.fields.length === 1) { this.submitForm({ [key]: value }); return; }
+    this.formAnswers[key] = value;
+    this.refreshFormButtons();
+  }
+
+  async submitForm(override = null) {
+    const form = this.form;
+    if (!form || this.formBusy) return;
+    const answers = this.collectFormAnswers(override);
+    this.formBusy = true;
+    for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = true;
+    try {
+      const r = await this.input({ action: 'form', formID: form.id, answers });
+      if (r.ok) this.toast('Answered');
+    } finally {
+      this.formBusy = false;
+      this.menuKey = null;
+      for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = false;
+      if (this.form) this.refreshFormButtons();
+      this.pollScreen();
+    }
+  }
+
+  async cancelForm() {
+    const form = this.form;
+    if (!form || this.formBusy) return;
+    if (!confirm('Dismiss this question? The agent will be told it was cancelled.')) return;
+    this.formBusy = true;
+    for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = true;
+    try {
+      const r = await this.input({ action: 'form-cancel', formID: form.id });
+      if (r.ok) this.toast('Dismissed');
+    } finally {
+      this.formBusy = false;
+      this.menuKey = null;
+      for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = false;
+      if (this.form) this.refreshFormButtons();
+      this.pollScreen();
+    }
+  }
+
+  renderMenu(menu) {
+    if (this.form) return; // the form card owns this box while an opencode question is up
+    if (this.choosing) return; // keep the buttons disabled until the answer has landed
+    const key = menu ? JSON.stringify(menu) : '';
+    if (key === this.menuKey) return;
+    this.menuKey = key;
+    this.menu = menu;
+    this.menuEl.hidden = !menu;
+    if (!menu) { this.menuEl.innerHTML = ''; return; }
+    const tone = (l) => (/^(no|deny|reject|cancel|don't)\b/i.test(l) ? 'no' : /^(yes|allow|approve|proceed|accept|ok)\b/i.test(l) ? 'yes' : '');
+    // Show what's being approved (the command, the file): every permission prompt has the same options.
+    const ctx = (menu.context || []).slice(-6);
+    this.menuEl.innerHTML = `${ctx.length ? `<pre class="m-ctx">${esc(ctx.join('\n'))}</pre>` : ''}
+      <div class="m-title">${esc(menu.title || 'The agent is asking you to choose')}</div>
+      <div class="m-opts">${menu.options.map((o) => `<button class="m-opt ${tone(o.label)}${o.n === menu.selected ? ' sel' : ''}" data-n="${o.n}" data-label="${esc(o.label)}">${menu.numbered === false ? '' : `<kbd>${o.n}</kbd>`}<span>${esc(o.label)}</span></button>`).join('')}</div>`;
+  }
+
+  markGone() {
+    this.root.classList.add('gone');
+    this.root.querySelector('#p-state-text').textContent = 'This agent has exited.';
+  }
+
+  update(a, now) {
+    this.agent = a;
+    this.renderForm(a.form || null);
+    const $ = (s) => this.root.querySelector(s);
+    const H = HARNESS[a.harness] || HARNESS.claude;
+    const st = STATE[a.vs] || STATE.idle;
+    $('#p-title').textContent = a.title || a.name;
+    $('#p-sub').innerHTML = [
+      `<span class="chip" style="--c:${H.body}">${esc(H.glyph)} ${esc(H.label)}</span>`,
+      `<span class="chip" style="--c:${modelColor(a.model)}" title="${esc(a.provider ? `${a.provider}/${a.model}` : a.model || '')}">${esc(shortModel(a.model))}</span>`,
+      a.profile ? `<span class="chip" style="--c:#8a93a6">profile ${esc(a.profile)}</span>` : '',
+      a.thinkingLevel ? `<span class="chip" style="--c:#b892ff">think ${esc(a.thinkingLevel)}</span>` : '',
+      a.title && a.name && a.title !== a.name ? `<span class="muted">${esc(a.name)}</span>` : '',
+      ((line) => (line ? `<span class="muted p-building">${esc(line)}</span>` : ''))(this.hooks.buildingLine?.(a)), // (its building, as the theme names it)
+    ].join('');
+    const pill = $('#p-pill');
+    pill.textContent = a.question && (a.vs === 'done' || a.vs === 'idle') ? 'Asked you' : st.label;
+    pill.style.setProperty('--c', st.color);
+    $('#p-state-text').textContent = a.activity || '';
+    $('#p-state-text').title = a.activity || ''; // (the taller views keep it to one line)
+    $('#p-state-since').textContent = a.asleep
+      ? (a.lastActivityAt ? `last active ${ago(now - a.lastActivityAt)} ago` : '')
+      : `for ${ago(now - (a.stateSince || now))}`;
+    const win = a.window
+      ? [a.window.workspace ? `workspace ${a.window.workspace}` : null, a.window.tmux ? `tmux ${a.window.tmux}` : a.window.app].filter(Boolean).join(' · ')
+      : 'not found';
+    const when = (t) => (t ? new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+    const rows = a.asleep ? [
+      ['Project', `<span title="${esc(a.cwd)}">${esc(tildify(a.cwd))}</span>`],
+      a.branch ? ['Branch', esc(a.branch)] : null,
+      ['Model', esc(a.provider && a.harness !== 'claude' ? `${a.provider}/${a.model}` : a.model || '—')],
+      a.profile ? ['Profile', esc(a.profile)] : null,
+      a.tokensUsed ? ['Used', `${fmtTok(a.tokensUsed)} tokens`] : null,
+      ['Last active', esc(when(a.lastActivityAt))],
+      a.sleptAt ? ['Stopped', esc(when(a.sleptAt))] : null,
+      a.rested && a.restedAt ? ['Done with', esc(when(a.restedAt))] : null,
+      ['Session', `<span title="${esc(a.sessionId)}">${esc(String(a.sessionId || '').slice(0, 36))}</span>`],
+    ].filter(Boolean) : [
+      ['Project', `<span title="${esc(a.cwd)}">${esc(tildify(a.cwd))}</span>`],
+      a.branch ? ['Branch', esc(a.branch)] : null,
+      ['Model', esc(a.provider && a.harness !== 'claude' ? `${a.provider}/${a.model}` : a.model || '—')],
+      a.contextTokens ? ['Context', `${fmtTok(a.contextTokens)} tokens`] : a.tokens ? ['Tokens', `${fmtTok(a.tokens.input)} in · ${fmtTok(a.tokens.output)} out`] : null,
+      a.tokensUsed ? ['Used', `<span title="All told this session: new input, cache writes and output (cache reads, the same context read again each turn, left out)">${fmtTok(a.tokensUsed)} tokens</span>`] : null,
+      ['Running', a.startedAt ? `${ago(now - a.startedAt)}` : '—'],
+      ['Process', `pid ${a.pid}${a.tty ? ` · ${esc(a.tty)}` : ''}`],
+      ['Window', esc(win)],
+    ].filter(Boolean);
+    $('#p-meta').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const lp = $('#p-prompt');
+    lp.hidden = !a.lastPrompt;
+    if (a.lastPrompt) lp.querySelector('span').textContent = a.lastPrompt;
+    // what it's still keeping an eye on: its subagents, and the commands it left running in the background
+    const subs = $('#p-subagents');
+    const bg = a.background || [];
+    subs.hidden = !a.subagents?.length && !bg.length;
+    subs.innerHTML = (a.subagents?.length
+      ? `<div class="label">Subagents working</div>${a.subagents.map((s) => `<div class="sub">🤖 ${esc(s.description)}${s.type ? ` <span class="muted">${esc(s.type)}</span>` : ''}</div>`).join('')}`
+      : '') + (bg.length
+      ? `<div class="label">Running in the background</div>${bg.map((j) => `<div class="sub">⚙️ ${esc(j.description)}${j.since ? ` <span class="muted">${esc(duration(Date.now() - j.since))}</span>` : ''}</div>`).join('')}`
+      : '');
+    $('#p-dismiss').hidden = !(a.asleep && a.reason === 'stopped');
+    $('#p-demolish').hidden = !a.rested; // (done with, its building standing)
+    $('#p-stop').hidden = !!a.asleep;
+    $('#p-unread').hidden = !this.hooks.canUnread?.(a);
+    this.showLooks(a);
+    if (this.stopFor && this.stopFor !== a.id) this.hideStop();
+    if (this.renameFor && this.renameFor !== a.id) this.hideRename();
+    if (a.asleep) $('#p-stop-confirm').hidden = true;
+    $('#resume-bar').hidden = !a.asleep;
+    // ended, but the terminal it ran in is still open (lib/terminals.js): back to it, and resume there
+    const kept = a.asleep ? this.hooks.terminalOf?.(a) : null;
+    const where = kept ? [kept.workspace ? `workspace ${kept.workspace}` : null, kept.tmux ? `tmux ${kept.tmux}` : kept.app].filter(Boolean).join(' · ') : '';
+    $('#p-focus').hidden = !!a.asleep && !kept;
+    $('#rb-here').hidden = !kept;
+    if (a.asleep) {
+      const how = kept?.tmux && kept.shell ? 'types its resume command at the prompt there'
+        : kept?.tmux ? 'puts its resume command on your clipboard (something is running in it now), to paste at the prompt when it’s free'
+          : 'puts its resume command on your clipboard and takes you there, to paste at the prompt';
+      $('#rb-text').innerHTML = (a.reason === 'exited' ? '<b>This agent exited.</b> ' : '<b>Not running.</b> ')
+        + (kept ? `Its terminal is still open${where ? ` (${esc(where)})` : ''}: <b>Resume here</b> ${how}. <b>Resume</b> starts a new tmux session.`
+          : 'Resume picks the conversation back up in a new tmux session.');
+      $('#rb-here').title = kept ? `Pick it back up in the terminal it left open: ${how}` : '';
+    }
+    const focusBtn = $('#p-focus');
+    const headless = a.control && !a.window?.hasWindow;
+    if (kept) {
+      focusBtn.disabled = false;
+      focusBtn.textContent = kept.window ? 'Focus terminal' : 'Open terminal';
+      focusBtn.title = kept.window ? `Its terminal is still open${where ? ` (${where})` : ''}: jump to it (F)` : 'Its tmux pane is still open: open a terminal on it (F)';
+    } else {
+      focusBtn.disabled = !a.window?.focusable;
+      focusBtn.textContent = headless ? 'Open terminal' : 'Focus terminal';
+      focusBtn.title = headless ? 'Open a terminal window attached to its tmux session (F)'
+        : a.window?.focusable ? 'Jump to this terminal (F)' : 'No terminal window found for this agent';
+    }
+    $('#p-copy').disabled = !a.sessionId;
+    $('#p-more-sum').textContent = `Details · ${tildify(a.cwd)}${a.branch ? ` · ${a.branch}` : ''}`;
+    $('#composer').hidden = !a.control;
+    this.renderAlerts(a, now);
+    this.renderOrders(a);
+    const others = (this.hooks.group?.() || []).filter((g) => g && g.id !== a.id && g.control && !g.asleep);
+    $('#c-all-wrap').hidden = !others.length || !a.control;
+    $('#c-all-wrap span').textContent = `also to the ${others.length} other${others.length === 1 ? '' : 's'} picked out (${others.map((g) => g.title || g.name).slice(0, 3).join(', ')}${others.length > 3 ? '…' : ''})`;
+    $('#watch-only').hidden = !!a.control || !!a.asleep;
+    $('.p-tabs [data-tab="term"]').disabled = !a.control;
+    if (!a.control && this.tab === 'term') this.setTab('feed');
+    if (a.control && !this.screenTimer) this.pollScreen();
+    this.drawAvatar(a);
+  }
+
+  /** Its Change look and Change crown, in a theme with them: greyed before it has a session, and crown for what has none (a works). */
+  showLooks(a) {
+    const $ = (s) => this.root.querySelector(s);
+    const looks = !!this.hooks.canLook?.(a);
+    for (const [b, part] of [[$('#p-look'), 'kind'], [$('#p-crown'), 'crown']]) {
+      b.hidden = !looks;
+      const has = !looks || this.hooks.canLook?.(a, part);
+      b.disabled = !a.key || !has;
+      if (part === 'crown') b.title = has ? this.crownTitle : 'A works has no crown: Change look to a tower for one';
+    }
+    const move = $('#p-move'); // (a theme where an agent's building can be moved about its block)
+    move.hidden = !this.hooks.canMove?.(a);
+    move.disabled = !a.key;
+  }
+
+  drawAvatar(a) {
+    const cv = this.root.querySelector('#p-avatar');
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = 64;
+    const h = 72;
+    if (cv.width !== w * dpr) {
+      cv.width = w * dpr;
+      cv.height = h * dpr;
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    drawSprite(ctx, w / 2, h - 6, { harness: a.harness, vs: a.vs, facing: 'front', t: 0.3, seed: 0, scale: 1, band: modelColor(a.model), agent: a });
+  }
+
+  async copySession() {
+    const a = this.agent;
+    if (!a?.sessionId) return;
+    const toast = this.root.querySelector('#p-toast');
+    try {
+      await navigator.clipboard.writeText(a.sessionId);
+      toast.textContent = 'Session id copied';
+    } catch {
+      toast.textContent = a.sessionId;
+    }
+  }
+
+  toast(text, bad = false) {
+    const t = this.root.querySelector('#p-toast');
+    t.textContent = text;
+    t.classList.toggle('bad', bad);
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => { t.textContent = ''; }, bad ? 8000 : 3500);
+  }
+
+  /** Back in view: catch up now (the feed and, if it's showing, the terminal). */
+  wake() {
+    if (!this.id) return;
+    this.poll();
+    this.pollScreen();
+  }
+
+  async poll() {
+    clearTimeout(this.timer);
+    // one fetch at a time: a poll asked for while one's out (wake, or the catch-up after sending) runs when it's back.
+    // Two out at once both asked for what's after the same seq, and both appended it: what you'd sent, shown twice
+    // (and each went on to start its own round of polls, so it got likelier the longer the panel was up)
+    if (this.polling) { this.pollAgain = true; return; }
+    const id = this.id;
+    if (!id) return;
+    this.polling = true;
+    const after = this.seq;
+    const epoch = this.epoch;
+    try {
+      const r = await fetch(`/api/agents/${encodeURIComponent(id)}/feed?after=${after}&epoch=${epoch}`);
+      // (and only onto the feed it was asked from: not another agent's since, nor one cleared and refilled meanwhile)
+      if (r.ok && id === this.id && after === this.seq && epoch === this.epoch) {
+        const j = await r.json();
+        if (j.reset) {
+          this.feed.innerHTML = '';
+          this.toolEls.clear();
+          this.stick = true;
+          this.history.clear();
+        }
+        this.epoch = j.epoch;
+        this.seq = j.seq;
+        this.append(j.events);
+      }
+    } catch { /* server restarting; try again shortly */ } finally {
+      this.polling = false;
+    }
+    if (this.pollAgain || id !== this.id) {
+      this.pollAgain = false;
+      return this.poll();
+    }
+    this.timer = setTimeout(() => this.poll(), hidden() ? 10000 : this.agent?.asleep ? 6000 : 1500);
+  }
+
+  append(events) {
+    if (!events.length) return;
+    const frag = document.createDocumentFragment();
+    for (const ev of events) {
+      if (ev.kind === 'user') this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
+      const el = this.render(ev);
+      if (el) frag.appendChild(el);
+    }
+    this.feed.appendChild(frag);
+    // keep the DOM bounded on very long sessions
+    while (this.feed.childElementCount > 700) this.feed.firstElementChild.remove();
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.newPill.hidden = false;
+  }
+
+  render(ev) {
+    const div = (cls, html) => {
+      const d = document.createElement('div');
+      d.className = cls;
+      d.innerHTML = html;
+      d.title = clock(ev.t);
+      return d;
+    };
+    switch (ev.kind) {
+      case 'user':
+        return div('ev user', `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`);
+      case 'assistant':
+        return div('ev assistant', `<div class="body md">${md(ev.text)}</div>`);
+      case 'thinking': {
+        const d = document.createElement('details');
+        d.className = 'ev thinking';
+        d.innerHTML = `<summary>Thinking · ${esc(firstLine(ev.text, 90))}</summary><div class="body">${esc(ev.text)}</div>`;
+        return d;
+      }
+      case 'tool': {
+        const icon = TOOL_ICON[ev.cat] || TOOL_ICON.other;
+        const d = div(`ev tool cat-${ev.cat}`, `<div class="tl"><span class="ic">${icon}</span><span class="tn">${esc(ev.name)}</span><span class="ts">${esc(ev.summary || '')}</span></div>${ev.intent && ev.intent !== ev.summary ? `<div class="ti">${esc(ev.intent)}</div>` : ''}<details class="tr pending"><summary>running…</summary></details>`);
+        if (ev.id) this.toolEls.set(ev.id, d);
+        return d;
+      }
+      case 'result': {
+        const host = ev.ref && this.toolEls.get(ev.ref);
+        const text = ev.text || '';
+        const summary = text.trim() ? esc(firstLine(text, 100)) : '<i>no output</i>';
+        if (host) {
+          const tr = host.querySelector('.tr');
+          tr.className = `tr${ev.isError ? ' err' : ''}`;
+          tr.innerHTML = `<summary>${ev.isError ? '✕ ' : ''}${summary}</summary>${text.includes('\n') || text.length > 100 ? `<pre>${esc(text)}</pre>` : ''}`;
+          this.toolEls.delete(ev.ref);
+          return null;
+        }
+        return div(`ev result${ev.isError ? ' err' : ''}`, `<details class="tr"><summary>${summary}</summary><pre>${esc(text)}</pre></details>`);
+      }
+      case 'system':
+        return div(`ev system${ev.isError ? ' err' : ''}`, esc(ev.text));
+      default:
+        return null;
+    }
+  }
+}
+
+export function summarize(agents) {
+  const c = { working: 0, needs: 0, idle: 0, error: 0 };
+  for (const a of agents) {
+    if (BUSY.has(a.vs)) c.working++;
+    else if (a.vs === 'blocked' || a.vs === 'done') c.needs++;
+    else if (a.vs === 'error') c.error++;
+    else c.idle++;
+  }
+  return c;
+}
