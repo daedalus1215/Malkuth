@@ -1,0 +1,14 @@
+{
+ "kind": "scenery",
+ "w": 28,
+ "h": 26,
+ "ax": 14,
+ "ay": 20,
+ "frames": [
+  "bench0",
+  "bench1",
+  "bench2",
+  "bench3"
+ ],
+ "snow": true
+}
