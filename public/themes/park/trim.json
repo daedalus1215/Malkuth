@@ -1,0 +1,25 @@
+{
+ "kind": "decor",
+ "facings": 4,
+ "chase": 2,
+ "w": 68,
+ "h": 77,
+ "ax": 34,
+ "ay": 72,
+ "frames": [
+  "flagsr0",
+  "flagsr1",
+  "flagsr2",
+  "flagsr3",
+  "lights0r0",
+  "lights0r1",
+  "lights0r2",
+  "lights0r3",
+  "lights1r0",
+  "lights1r1",
+  "lights1r2",
+  "lights1r3",
+  "tower"
+ ],
+ "snow": true
+}
