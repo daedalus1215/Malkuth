@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Japan bench</title>
+  <style>
+    body { margin: 0; background: #1a1612; color: #ddd; font: 12px system-ui, sans-serif; }
+    h1 { font-size: 14px; margin: 12px 16px 4px; }
+    p { margin: 0 16px 8px; color: #a99; }
+    canvas { display: block; margin: 8px 16px 24px; }
+  </style>
+</head>
+<body>
+  <h1>Field guide · Japan's drawing toolkit</h1>
+  <p>Each part at City's zooms (0.5, 1, 2), by day and at night. Materials as named (public/fieldguide/japan.js); a palette remaps them.</p>
+  <canvas id="bench"></canvas>
+  <h1>The pagoda, at every tier, in each era's palettes (day, then night)</h1>
+  <canvas id="pagoda"></canvas>
+  <h1>Edo's machiya: every step by trade, and every crown, in each of Edo's palettes (day; crowns also at night)</h1>
+  <canvas id="machiya"></canvas>
+  <h1>Sengoku's yagura: every tier by kind, and every crown, in each of Sengoku's palettes (day; crowns also at night)</h1>
+  <canvas id="yagura"></canvas>
+  <h1>Each era's five works (palette A, day and night)</h1>
+  <canvas id="works"></canvas>
+  <h1>A ward's landmarks at 0, 10, 25, 60 and 120 hours (palette A)</h1>
+  <canvas id="landmarks"></canvas>
+  <h1>Each era's Build menu: its Buildings row (palette A, day and night)</h1>
+  <canvas id="build"></canvas>
+  <script type="module" src="/fieldguide/japan-bench.js"></script>
+</body>
+</html>
