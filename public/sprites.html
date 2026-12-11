@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Malkuth sprites</title>
+  <style>
+    body { margin: 0; background: #1a1612; color: #ddd; font: 12px system-ui, sans-serif; }
+    h1 { font-size: 14px; margin: 12px 16px 0; }
+    canvas { display: block; margin: 8px 16px 24px; }
+  </style>
+</head>
+<body>
+  <script type="module">
+    // A gallery of every theme's sprites and stations, for drawing them without a running server: /sprites.html
+    import { setTheme, getTheme, drawSprite, iso, modelColor } from './world.js';
+    import { THEMES } from './themes/index.js';
+
+    const STATES = ['thinking', 'tool', 'responding', 'blocked', 'done', 'idle', 'error', 'asleep'];
+    const BUSY = new Set(['thinking', 'tool', 'responding']);
+    const only = new URLSearchParams(location.search).get('theme');
+    const CW = 120;
+    const CH = 130;
+
+    for (const theme of Object.values(THEMES)) {
+      if (only && theme.id !== only) continue;
+      setTheme(theme.id);
+      const harnesses = Object.keys(theme.harness);
+      const rows = harnesses.length + 4; // stations, scenery, the walk and work poses
+      const h1 = document.createElement('h1');
+      h1.textContent = `${theme.label}: ${harnesses.join(', ')} × ${STATES.join(', ')}; then the stations and the scenery`;
+      document.body.append(h1);
+      const cv = document.createElement('canvas');
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const cols = STATES.length + 1; // the scenery row runs one longer
+      cv.width = CW * cols * dpr;
+      cv.height = CH * rows * dpr;
+      cv.style.width = `${CW * cols}px`;
+      cv.style.height = `${CH * rows}px`;
+      document.body.append(cv);
+      const ctx = cv.getContext('2d');
+      let t = 0.3;
+      const draw = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        harnesses.forEach((harness, r) => {
+          STATES.forEach((vs, c) => {
+            const x = c * CW + CW / 2;
+            const y = r * CH + CH - 24;
+            ctx.fillStyle = '#9a9a9a';
+            ctx.font = '10px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${harness} · ${vs}`, x, y + 16);
+            drawSprite(ctx, x, y, { harness, vs, facing: BUSY.has(vs) ? 'back' : 'front', t, seed: r * 1.7, scale: 1, band: modelColor(`${harness}-${r}`), tool: 'edit' });
+          });
+        });
+        STATES.forEach((vs, c) => {
+          // a station built as far as each column says (themes that build them read e.build)
+          const build = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1, 1][c];
+          const e = { gx: 0, gy: 0, seed: 0.4 + c, build, a: { tool: { cat: 'edit' } } };
+          const [sx, sy] = iso(e.gx + 0.5, e.gy + 0.5);
+          ctx.save();
+          ctx.translate(c * CW + CW / 2 - sx + 30, harnesses.length * CH + CH - 50 - sy);
+          getTheme().drawStation(ctx, e, { vs, t, fade: 1, band: modelColor(`claude-${['opus', 'sonnet', 'haiku', 'fable'][c % 4]}`) });
+          ctx.restore();
+          ctx.fillStyle = '#9a9a9a';
+          ctx.textAlign = 'center';
+          ctx.fillText(`station · ${vs}`, c * CW + CW / 2, harnesses.length * CH + CH - 8);
+        });
+        // scenery: the hall at its three tiers (idle and active), the sign, the centre, a brazier, the decor
+        const th = getTheme();
+        // the hall on its own patch of ground, so its shadow shows
+        const hall = (p, active, todayMs) => {
+          ctx.fillStyle = '#35603a';
+          ctx.beginPath();
+          for (const [gx, gy] of [[p.ox, p.oy], [p.ox + 6, p.oy], [p.ox + 6, p.oy + 5], [p.ox, p.oy + 5]]) ctx.lineTo(...iso(gx, gy));
+          ctx.fill();
+          th.drawPlotShadow?.(ctx, p, { todayMs });
+          th.drawBuilding(ctx, p, { active, t, todayMs });
+        };
+        const scene = [
+          ['hall', (p) => hall(p, false, 0)],
+          ['hall · active', (p) => hall(p, true, 0)],
+          ['keep (1h+)', (p) => hall(p, true, 3600e3)],
+          ['castle (4h+)', (p) => hall(p, true, 5 * 3600e3)],
+          ['sign', (p) => th.drawSign(ctx, p, { label: 'my-project', time: ' · 1h 20m', t })],
+          ['centre', () => th.drawCenter(ctx, t)],
+          ['lamp', () => th.drawLamp(ctx, { gx: 0.5, gy: 0.5 }, t)],
+          ['lot scenery', (p) => { for (const s of th.plotScenery?.({ ...p, ox: p.ox - 2, oy: p.oy - 7 }) || []) s.draw(ctx, t); }],
+          ['decor', () => { let i = 0; for (const d of [th.decorAt(1, 1, true), th.decorAt(2, 7, true), th.decorAt(5, 3, true), { type: 'rock', s: 1 }, { type: 'flowers', c: '#f2d14d' }]) { if (d) th.drawDecor(ctx, { ...d, gx: 0.2 + (i % 3) * 0.6, gy: 0.2 + Math.floor(i / 3) * 0.6 }, t); i++; } }],
+        ];
+        // walking out and carrying back, and the work at each end (themes without these poses draw them standing)
+        const poses = [
+          ['walking out', { facing: 'front', flip: true, pose: 'walk', gear: 'pick' }],
+          ['gold home', { facing: 'back', pose: 'walk', carry: 'gold' }],
+          ['lumber home', { facing: 'front', pose: 'walk', carry: 'lumber' }],
+          ['lumber away', { facing: 'back', flip: true, pose: 'walk', carry: 'lumber' }],
+          ['chopping', { facing: 'back', pose: 'chop', gear: 'axe' }],
+          ['building', { facing: 'back', flip: true, pose: 'build', gear: 'hammer' }],
+          ['mining', { facing: 'back', flip: true, pose: 'mine', gear: 'pick' }],
+          ['drop-off', { facing: 'back', pose: 'stand', gear: 'pick' }],
+        ];
+        poses.forEach(([label, o], c) => {
+          const x = c * CW + CW / 2;
+          const y = (harnesses.length + 3) * CH + CH - 24;
+          drawSprite(ctx, x, y, { harness: harnesses[0], vs: 'tool', t, seed: c, scale: 1, band: modelColor(`model-${c}`), ...o });
+          ctx.fillStyle = '#9a9a9a';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, x, y + 16);
+        });
+        scene.forEach(([label, fn], c) => {
+          const row = harnesses.length + 1;
+          const p = { ox: -1, oy: -1, slot: c, name: 'my-project', key: '/my-project', roof: '#2a7a3a', ents: [] };
+          const [sx, sy] = iso(0.5, 0.5);
+          ctx.save();
+          ctx.translate(c * CW + CW / 2 - sx, row * CH + CH * 1.6 - sy);
+          ctx.scale(0.55, 0.55);
+          fn(p);
+          ctx.restore();
+          ctx.fillStyle = '#9a9a9a';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, c * CW + CW / 2, (row + 2) * CH - 8);
+        });
+      };
+      // keep each gallery animating on its own theme: redraw with its theme selected
+      const tick = () => {
+        t += 0.033;
+        setTheme(theme.id);
+        draw();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }
+  </script>
+</body>
+</html>
