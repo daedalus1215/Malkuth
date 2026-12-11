@@ -1,0 +1,49 @@
+{
+ "kind": "ride",
+ "fps": 8,
+ "run": 16,
+ "capacity": 8,
+ "entrance": [
+  -0.6,
+  1.75
+ ],
+ "exit": [
+  0.7,
+  1.75
+ ],
+ "board_secs": 4,
+ "w": 196,
+ "h": 189,
+ "ax": 98,
+ "ay": 140,
+ "frames": [
+  "idle",
+  "loaded",
+  "run0",
+  "run1",
+  "run2",
+  "run3",
+  "run4",
+  "run5",
+  "run6",
+  "run7",
+  "run8",
+  "run9",
+  "run10",
+  "run11",
+  "run12",
+  "run13",
+  "run14",
+  "run15",
+  "stage0",
+  "stage1",
+  "stage2",
+  "stage3",
+  "stage4",
+  "stage5",
+  "stage6",
+  "stage7"
+ ],
+ "snow": true,
+ "lit": true
+}
