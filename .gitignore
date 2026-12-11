@@ -1,0 +1,10 @@
+# per-machine settings, kept out of the repo
+.env
+.omp/
+
+# the park renderer's preview output (tools/park-render/test.html reads it; the theme's sprites are public/themes/park)
+tools/park-render/out/
+__pycache__/
+
+# agents' worktrees, which Claude Code makes inside the checkout
+.claude/worktrees/
