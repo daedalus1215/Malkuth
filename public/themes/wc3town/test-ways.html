@@ -1,0 +1,148 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's ways and river (spec §14.1, §14.3) as the sheet draws them (ways.js
+  baked through Warcraft Town's bake cache, ways-plan.js's ground, quay and live parts over it), in one palette or all
+  three, the night laid over as one multiply in the palette's tint, the lights on top (overNight).
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-ways.html
+  On a patch of City's grid round one junction:
+    the cobbled roads (setts, a low stone edge, no lines), going on south as a dirt track with ruts
+    a brazier by each corner of the junction
+    the river down the patch, a stone quay in its northern half and grassy banks south, a stone arch bridge on the road
+    the market square: its cross, its well, its oaks, on flagstones
+    a pond of barges: the three cargoes, poled or under sail, in all sixteen headings
+  Query:
+    palette=A|B|C|all  which (all: the three, left to right; A by default)
+    zoom=z             the view's zoom (1)
+    dark=d             how dark (0–1)
+    dusk=s             once everything's baked, dusk falls over s seconds, then dawn: nothing should re-bake
+    zoomto=z2          once everything's baked, the view zooms smoothly to z2 over 2 s, holds, and back: bakes only once settled
+    stand=1            the stand-ins only (no WebGL)
+  window.__ways: { ready, baked, done, frames: [{ t, dark, zoom, bakes, shades, bakeMs, drawMs, baked? }], stats() }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the ways and river (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #222; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as M3D from './js/ways.js';
+import { bakeStats, bakedKeys } from './js/bakery.js';
+import { PALETTES } from './js/palettes.js';
+import * as WY from './js/ways-plan.js';
+import { inkZoom } from '../../fieldguide/ink.js';
+import { setDarkness, setTint, drawNight, nightColour } from '../../fieldguide/dim.js';
+import { iso, rgb } from '../../draw.js';
+
+const q = new URLSearchParams(location.search);
+let zoom = +q.get('zoom') || 1, dark = +q.get('dark') || 0;
+const dusk = +q.get('dusk') || 0, zoomTo = +q.get('zoomto') || 0, stand = q.get('stand') === '1';
+const which = (q.get('palette') || 'A') === 'all' ? ['A', 'B', 'C'] : [q.get('palette') || 'A'];
+const dpr = Math.min(devicePixelRatio || 1, 2);
+
+// each palette's lawn, flagstones and water (City's ground as the palette has it; written out: a dev page reads only Warcraft Town's own files)
+const GROUND = { A: ['#86c34b', '#e2d5b6', '#3e9fa8'], B: ['#4b7a2d', '#8d8a80', '#2f6f80'], C: ['#5d7a55', '#a0a8ab', '#3e6a78'] };
+const RIVER_X = 3, R = { HALF: 1, WET: 0.7, DIP: 3, centreAt: () => RIVER_X, riverIn: () => true };
+const across = (v) => v === 6 || v === 7;
+const tiles = [];
+for (let x = -8; x <= 14; x++) for (let y = 0; y <= 13; y++) tiles.push({ x, y });
+const kindOf = (t) => {
+  const { x, y } = t;
+  if (x === 2 || x === 3) return across(y) ? 'bridge' : 'water';
+  if (x < 0) return 'water'; // (the barges' pond)
+  if (across(x) && y >= 9) return 'lane'; // (south of the junction, out into the country)
+  if (across(x) || across(y)) return 'street';
+  if (x >= 9 && y <= 4) return 'plaza'; // (the market square)
+  return 'lawn';
+};
+const PAINT = WY.paintOf(tiles, kindOf);
+const MID = [10.6, 2.1]; // (where the market's middle is on the patch)
+const BRIDGE = { xa: 1.88, xb: 4.12, y0: 6, y1: 8, x: 2, lane: false };
+const BRAZIERS = [[5.6, 5.6], [8.4, 5.6], [5.6, 8.4], [8.4, 8.4]];
+const BARGES = Array.from({ length: 16 }, (_, k) => ({ n: k, at: [-7 + (k % 4) * 1.8, 1 + Math.floor(k / 4) * 3], facing: k }));
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__ways = { ready: false, baked: false, done: false, frames, stats: bakeStats };
+const mix = (a, b, k) => { const A = Array.isArray(a) ? a : rgb(a), B = rgb(b); return A.map((v, i) => v + (B[i] - v) * k); };
+const quad = (x0, y0, x1, y1, fill) => { C.beginPath(); for (const p of [iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)]) C.lineTo(...p); C.closePath(); C.fillStyle = fill; C.fill(); };
+const piece = (kind, cx, cy, id, o = {}, place = '', z = 0) => { if (stand || M3D.drawPiece(C, kind, cx, cy, { o, place, palette: id, z }) === false) WY.drawMass(C, cx, cy, WY.massOf(kind, o), id); };
+
+function scene(id, x0, w, H, t) {
+  const P = PALETTES[id], [lawn, flag, water] = GROUND[id];
+  setTint(P.night, P.dusk, 'multiply'); setDarkness(dark, 0);
+  C.save();
+  C.beginPath(); C.rect(x0, 0, w, H); C.clip();
+  const f = P.night.map((n) => 1 - (1 - n) * dark), sky = mix(P.sky.day[1], P.sky.night[1], dark);
+  C.setTransform(1, 0, 0, 1, 0, 0);
+  C.fillStyle = `rgb(${sky.map((v, i) => Math.min(255, v / Math.max(f[i], 1e-3))).join(',')})`; C.fillRect(x0, 0, w, H);
+  const k = zoom * dpr, mid = iso(3, 7);
+  C.setTransform(k, 0, 0, k, x0 + w / 2 - mid[0] * k, H / 2 - mid[1] * k);
+  inkZoom(zoom);
+  // the ground: lawn, flagstones, water, then the ways over it, then the quay
+  for (const t0 of tiles) { const kd = kindOf(t0); quad(t0.x, t0.y, t0.x + 1, t0.y + 1, kd === 'water' || kd === 'bridge' ? water : kd === 'plaza' ? flag : lawn); }
+  WY.drawWays(C, PAINT, id);
+  WY.drawQuay(C, { minX: -8, maxX: 14, minY: 0, maxY: 13 }, R, (y) => y < 9, id);
+  // the barges on the river and the pond, then the bridge's deck over them (City's drawLow: under everything that stands)
+  const boats = [...BARGES.map((b) => ({ ...b, P: { cx: b.at[0], cy: b.at[1], ux: Math.cos(WY.psiOfFacing(b.facing)), uy: Math.sin(WY.psiOfFacing(b.facing)) } })),
+    { n: 20, P: { cx: RIVER_X, cy: (t * 0.4) % 14, ux: 0, uy: 1 } }, { n: 21, P: { cx: RIVER_X + 0.3, cy: 13 - ((t * 0.3 + 5) % 14), ux: 0, uy: -1 } }];
+  for (const b of boats.sort((a, c) => a.P.cx + a.P.cy - (c.P.cx + c.P.cy))) {
+    const o = { ...WY.bargeOf(b.n), facing: WY.facingOf(b.P.ux, b.P.uy) };
+    piece('barge', b.P.cx, b.P.cy, id, o, `${id}|barge${b.n}`, -3);
+    if (!o.sail) WY.drawPole(C, b.P, t, b.n);
+    WY.drawStern(C, b.P, t, id);
+  }
+  WY.drawDeck(C, BRIDGE, id);
+  // what stands, back to front
+  const a = WY.bridgeAt(BRIDGE);
+  const all = [
+    { d: BRIDGE.xa + BRIDGE.y0, draw: () => { piece('bridgeFar', ...a.far, id); WY.drawLanterns(C, a.far, t, id, false); } },
+    { d: BRIDGE.xb + BRIDGE.y1, draw: () => { piece('bridgeNear', ...a.near, id); WY.drawLanterns(C, a.near, t, id); } },
+    ...BRAZIERS.map(([gx, gy], i) => ({ d: gx + gy, draw: () => { WY.drawShadow(C, gx, gy, 8); piece('brazier', gx, gy, id); WY.drawBrazierFire(C, gx, gy, t, i * 3, id); } })),
+    { d: MID[0] + MID[1] - 4, draw: () => { C.save(); const [ox, oy] = iso(MID[0] - 0.5, MID[1] - 0.5); C.translate(ox, oy); for (const p of WY.MARKET) { WY.drawShadow(C, p.at[0], p.at[1], p.kind === 'oak' ? 18 : 12); piece(p.kind, p.at[0], p.at[1], id, { seed: p.seed || 0 }); } C.restore(); } },
+  ].sort((p, r) => p.d - r.d);
+  for (const x of all) x.draw();
+  drawNight(C);
+  C.restore();
+  C.setTransform(1, 0, 0, 1, 0, 0);
+  C.font = `600 ${13 * dpr}px system-ui`; C.textAlign = 'center'; C.fillStyle = '#fff';
+  C.fillText(`${id} · ${P.name} · night ${nightColour() ?? 'none'}`, x0 + w / 2, H - 14 * dpr);
+}
+
+let after = null;
+const KNOWN = new Set();
+function frame(ms) {
+  const t = ms / 1000;
+  if (window.__ways.baked) {
+    after ??= t; window.__ways.after = after;
+    const u = t - after;
+    if (dusk) { const s = u / dusk; dark = s < 1 ? s : Math.max(0, 2 - s); window.__ways.done = s >= 2; }
+    if (zoomTo) { const z0 = +q.get('zoom') || 1, s = u < 2 ? u / 2 : u < 4 ? 1 : u < 6 ? 1 - (u - 4) / 2 : 0; zoom = z0 + (zoomTo - z0) * s; window.__ways.done = u >= 8; }
+  }
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (map.width !== W || map.height !== H) { map.width = W; map.height = H; }
+  const t0 = performance.now();
+  which.forEach((id, i) => scene(id, Math.round((i * W) / which.length), Math.round(W / which.length), H, t));
+  const drawMs = performance.now() - t0;
+  const s = bakeStats();
+  if (s) { const f = { t, dark, zoom, bakes: s.bakes, shades: s.shades, bakeMs: s.bakeMs, drawMs }; if (frames.length && s.bakes !== frames.at(-1).bakes) f.baked = bakedKeys().filter((k) => !KNOWN.has(k)); bakedKeys().forEach((k) => KNOWN.add(k)); frames.push(f); }
+  if (frames.length > 20000) frames.splice(0, 10000);
+  window.__ways.baked ||= stand || (!!s && frames.length > 30 && s.queued === 0 && frames.at(-1).bakes === frames.at(-20).bakes);
+  if (!dusk && !zoomTo) window.__ways.done = window.__ways.baked;
+  hud.textContent = s ? `zoom ${zoom.toFixed(2)} dpr ${dpr} dark ${dark.toFixed(2)}
+bakes ${s.bakes} · shades ${s.shades} · this frame ${s.bakeMs.toFixed(2)} ms bake, ${drawMs.toFixed(1)} ms draw · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB · queued ${s.queued}` : 'stand-in (no WebGL yet)';
+  window.__ways.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
