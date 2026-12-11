@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's Trades pieces (spec §7) as the sheet draws them (trades.js baked through
+  Warcraft Town's bake cache, trades-plan.js's live parts over it).
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-trades.html
+  Rows, back to front:
+    the banner pole turned to each side (red, blue, teal, purple)
+    the farm with one to eight stooks
+    the lumber mill facing each side (+y, +x, -y, -x), loading on the last
+    the blacksmith idle and at work
+  Query:
+    zoom=z         the view's zoom (1)
+    dark=d         how dark (0-1)
+    dusk=s         once everything's baked, dusk falls over s seconds, then dawn: nothing should re-bake
+    zoomto=z2      once everything's baked, the view zooms smoothly to z2 over 2 s, holds, and back: bakes only once settled
+    stand=1        the stand-ins only (no WebGL)
+  window.__tower: { ready, baked, done, frames: [{ t, bakes, shades, bakeMs, zoom, dark, baked? }], stats() }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the Trades pieces (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #86c0ea; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as M3D from './js/trades.js';
+import { bakeStats, bakedKeys } from './js/bakery.js';
+import { inkZoom, box } from '../../fieldguide/ink.js';
+import { setDarkness } from '../../fieldguide/dim.js';
+import { iso, faceCols } from '../../draw.js';
+import { TRADES, drawMass, drawShadow, drawLive, massOf, bannerOf } from './js/trades-plan.js';
+
+const q = new URLSearchParams(location.search);
+let zoom = +q.get('zoom') || 1, dark = +q.get('dark') || 0;
+const dusk = +q.get('dusk') || 0, zoomTo = +q.get('zoomto') || 0, stand = q.get('stand') === '1';
+setDarkness(dark);
+const dpr = Math.min(devicePixelRatio || 1, 2);
+
+// the pieces: each at its corner square (x, y), as City's build keeps them
+const ents = [];
+const piece = (kind, x, y, o = {}) => ents.push({ kind, at: [x, y], n: TRADES[kind].n, side: 0, stooks: 1, busy: false, loading: false, id: `${kind}${ents.length}`, label: '', ...o });
+[0, 1, 2, 3].forEach((s) => piece('bannerpole', s * 2, -2, { side: s, label: `side ${s}` }));
+[1, 2, 3, 4, 5, 6, 7, 8].forEach((k, i) => piece('farm', i * 3 - 4, 1, { stooks: k, label: `${k} stook${k > 1 ? 's' : ''}` }));
+[0, 1, 2, 3].forEach((s) => piece('lumbermill', s * 3, 5, { side: s, loading: s === 3, label: `faces ${['+y', '+x', '-y', '-x'][s]}${s === 3 ? ' · loading' : ''}` }));
+[false, true].forEach((b, i) => piece('blacksmith', i * 3 + 2, 9, { busy: b, label: b ? 'at work' : 'idle' }));
+ents.sort((a, b) => a.at[0] + a.at[1] - (b.at[0] + b.at[1]));
+const xs = ents.map((e) => iso(e.at[0] + e.n / 2, e.at[1] + e.n / 2)), mid = [(Math.min(...xs.map((p) => p[0])) + Math.max(...xs.map((p) => p[0]))) / 2, (Math.min(...xs.map((p) => p[1])) + Math.max(...xs.map((p) => p[1]))) / 2 - 30];
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__tower = { ready: false, baked: false, done: false, frames, stats: bakeStats, n: ents.length };
+const KNOWN = new Set();
+let after = null;
+function frame(ms) {
+  const t = ms / 1000;
+  if (window.__tower.baked) {
+    after ??= t;
+    const u = t - after;
+    if (dusk) { const k = u / dusk; dark = k < 1 ? k : Math.max(0, 2 - k); setDarkness(dark); window.__tower.done = k >= 2; }
+    if (zoomTo) { const z0 = +q.get('zoom') || 1, k = u < 2 ? u / 2 : u < 4 ? 1 : u < 6 ? 1 - (u - 4) / 2 : 0; zoom = z0 + (zoomTo - z0) * k; window.__tower.done = u >= 8; }
+  }
+  const W = Math.round(innerWidth * dpr), Hh = Math.round(innerHeight * dpr);
+  if (map.width !== W || map.height !== Hh) { map.width = W; map.height = Hh; }
+  const k = zoom * dpr;
+  C.setTransform(1, 0, 0, 1, 0, 0); C.fillStyle = '#86c0ea'; C.fillRect(0, 0, W, Hh);
+  C.setTransform(k, 0, 0, k, W / 2 - mid[0] * k, Hh / 2 - mid[1] * k);
+  inkZoom(zoom);
+  for (const e of ents) box(C, e.at[0], e.at[1], e.n, e.n, 0, faceCols('#b9d38a'));
+  for (const e of ents) {
+    const cx = e.at[0] + e.n / 2, cy = e.at[1] + e.n / 2;
+    drawShadow(C, e.kind, cx, cy, e.n);
+    if (stand || M3D.drawTrade(C, e.kind, cx, cy, { side: e.side, stooks: e.stooks, place: e.id }) === false) drawMass(C, cx, cy, massOf(e.kind, e), bannerOf(e.side));
+    else if (e.busy) M3D.drawSmith(C, cx, cy, t);
+    drawLive(C, e.kind, cx, cy, { t, busy: e.busy, loading: e.loading, side: e.side, id: e.id });
+  }
+  for (const e of ents) {
+    const [lx, ly] = iso(e.at[0] + e.n, e.at[1] + e.n);
+    C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 12);
+  }
+  const s = bakeStats();
+  if (s) { const f = { t, dark, zoom, bakes: s.bakes, shades: s.shades, bakeMs: s.bakeMs, steps: s.steps, queued: s.queued }; if (frames.length && s.bakes !== frames.at(-1).bakes) f.baked = bakedKeys().filter((k) => !KNOWN.has(k)); bakedKeys().forEach((k) => KNOWN.add(k)); frames.push(f); }
+  if (frames.length > 20000) frames.splice(0, 10000);
+  window.__tower.baked ||= stand || (!!s && frames.length > 30 && s.queued === 0 && frames.at(-1).bakes === frames.at(-20).bakes);
+  if (!dusk && !zoomTo) window.__tower.done = window.__tower.baked;
+  hud.textContent = s ? `zoom ${zoom.toFixed(2)} dpr ${dpr} dark ${dark.toFixed(2)}
+bakes ${s.bakes} · this frame ${s.bakeMs.toFixed(2)} ms (${s.steps} steps) · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images · queued ${s.queued}` : 'stand-in (no WebGL yet)';
+  window.__tower.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
