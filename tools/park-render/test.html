@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>park sprites</title>
+<style>
+  body { margin: 0; background: #222; color: #ddd; font: 13px system-ui; }
+  canvas { image-rendering: pixelated; width: calc(var(--w) * 2px); height: calc(var(--h) * 2px); display: block; }
+  p { margin: 6px 10px; }
+</style>
+<p>Park sprite test: carousel stages 0–3 (front row), Ferris wheel stages 1–3 (middle), and both running in four model colours (back). Guests walk the path; staff build.</p>
+<canvas id="c"></canvas>
+<script src="out/sprites.js"></script>
+<script type="module">
+const W = 1080, H = 700;
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+cv.style.setProperty('--w', W); cv.style.setProperty('--h', H);
+const g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+
+const { meta, urls } = window.SPRITES;
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+const sheets = {};
+for (const s of Object.keys(meta)) sheets[s] = { base: await load(urls[s]), tint: await load(urls[s + '-tint']) };
+
+// colour a subject's tint strip once per colour
+const tinted = {};
+function tintSheet(s, color) {
+  const k = s + color;
+  if (tinted[k]) return tinted[k];
+  const t = sheets[s].tint, c = document.createElement('canvas');
+  c.width = t.width; c.height = t.height;
+  const x = c.getContext('2d');
+  x.drawImage(t, 0, 0);
+  x.globalCompositeOperation = 'multiply';
+  x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(t, 0, 0);
+  return (tinted[k] = c);
+}
+
+// world (Blender) x, y in tiles -> screen. +x runs right-down, +y right-up.
+const OX = 40, OY = 300;
+const scr = (x, y) => [OX + (x + y) * 32, OY + (x - y) * 16];
+
+function sprite(s, frame, x, y, color) {
+  const m = meta[s], i = typeof frame === 'number' ? frame : m.frames.indexOf(frame);
+  const [sx, sy] = scr(x, y);
+  const dx = Math.round(sx - m.ax), dy = Math.round(sy - m.ay);
+  g.drawImage(sheets[s].base, i * m.w, 0, m.w, m.h, dx, dy, m.w, m.h);
+  if (color) g.drawImage(tintSheet(s, color), i * m.w, 0, m.w, m.h, dx, dy, m.w, m.h);
+}
+
+// ground: a grass checker with a little speckle, and a path of tiles
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function tile(x, y, top, edge) {
+  const [a, b] = scr(x, y), [c, d] = scr(x + 1, y), [e, f] = scr(x + 1, y + 1), [h, i] = scr(x, y + 1);
+  g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.lineTo(e, f); g.lineTo(h, i); g.closePath();
+  g.fillStyle = top; g.fill();
+  if (edge) { g.strokeStyle = edge; g.lineWidth = 1; g.stroke(); }
+}
+const ground = document.createElement('canvas');
+function drawGround() {
+  for (let x = -2; x < 26; x++) for (let y = -9; y < 14; y++) {
+    const path = y === -3 || (x % 4 === 1 && y === -2 && x < 16);
+    tile(x, y, path ? '#b9a27a' : ((x + y) & 1 ? '#5f9a3c' : '#649f40'), path ? '#9c8560' : null);
+  }
+  for (let n = 0; n < 1400; n++) {
+    const px = Math.floor(rnd() * W), py = Math.floor(rnd() * H), d = g.getImageData(px, py, 1, 1).data;
+    if (d[1] > d[0] + 30) { g.fillStyle = rnd() < 0.5 ? '#4e8a32' : '#78b24c'; g.fillRect(px, py, 1, 1); }
+  }
+  ground.width = W; ground.height = H;
+  ground.getContext('2d').drawImage(cv, 0, 0);
+}
+drawGround();
+
+const COLORS = ['#e0623e', '#3f6fd8', '#2aa39a', '#9a4fd0'];
+const rides = [
+  ...[0, 1, 2, 3].map((st, i) => ({ s: 'carousel', x: 2.5 + i * 4, y: 0.5, stage: st, c: COLORS[i] })),
+  ...[1, 2, 3].map((st, i) => ({ s: 'ferris', x: 6.5 + i * 4, y: 4.5, stage: st, c: COLORS[(i + 1) % 4] })),
+  { s: 'carousel', x: 2.5, y: 8.5, run: 16, c: COLORS[0] }, { s: 'ferris', x: 6.5, y: 8.5, run: 32, c: COLORS[1] },
+  { s: 'carousel', x: 10.5, y: 8.5, run: 16, c: COLORS[2] }, { s: 'ferris', x: 14.5, y: 8.5, run: 32, c: COLORS[3] },
+];
+const guests = Array.from({ length: 9 }, (_, i) => ({ x: i * 2.3, y: -2.5 + (i % 2) * 0.3, dir: i % 3 ? 0 : 2, c: COLORS[(i * 3 + 1) % 4], off: i }));
+
+let t = 0;
+function frame() {
+  g.drawImage(ground, 0, 0);
+  const items = [];
+  for (const r of rides) {
+    const f = r.run ? 'run' + (Math.floor(t / 4) % r.run) : 'stage' + r.stage;
+    items.push({ d: r.x - r.y, draw: () => sprite(r.s, f, r.x, r.y, r.c) });
+    if (!r.run) items.push({ d: r.x - r.y - 2, draw: () => sprite('staff', `hammer1_${Math.floor((t + r.x * 3) / 10) % 2}`, r.x - 0.6, r.y - 1.9, r.c) });
+    else items.push({ d: r.x - r.y - 2.1, draw: () => sprite('staff', 'stand1', r.x + 0.6, r.y - 1.95, r.c) });
+  }
+  for (const p of guests) {
+    const sp = 0.025, span = 19;
+    const x = p.dir === 0 ? ((p.x + t * sp) % span) - 1 : span - 1 - ((p.x + t * sp) % span);
+    items.push({ d: x - p.y, draw: () => sprite('guest', `walk${p.dir}_${Math.floor(t / 6 + p.off) % 4}`, x, p.y, p.c) });
+  }
+  items.sort((a, b) => a.d - b.d).forEach((i) => i.draw());
+  t++;
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
