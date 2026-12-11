@@ -1,0 +1,41 @@
+{
+ "kind": "scenery",
+ "keep": [
+  "#f3dba5",
+  "#fafabc"
+ ],
+ "fps": 6,
+ "run": 12,
+ "w": 182,
+ "h": 182,
+ "ax": 91,
+ "ay": 137,
+ "frames": [
+  "off0",
+  "off1",
+  "off2",
+  "off3",
+  "off4",
+  "off5",
+  "off6",
+  "off7",
+  "off8",
+  "off9",
+  "off10",
+  "off11",
+  "on0",
+  "on1",
+  "on2",
+  "on3",
+  "on4",
+  "on5",
+  "on6",
+  "on7",
+  "on8",
+  "on9",
+  "on10",
+  "on11"
+ ],
+ "snow": true,
+ "lit": true
+}
