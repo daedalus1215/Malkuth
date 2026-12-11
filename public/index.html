@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en" data-theme="city">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Malkuth</title>
+  <link id="favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='2' y='2' width='60' height='60' rx='12' fill='%2386c0ea'/><rect x='8' y='32' width='15' height='26' fill='%23a65e44'/><rect x='25' y='16' width='15' height='42' fill='%233f4d5c'/><rect x='42' y='26' width='14' height='32' fill='%23d8ccb4'/><g fill='%238fc1e3'><rect x='28' y='20' width='4' height='4'/><rect x='34' y='20' width='4' height='4'/><rect x='28' y='28' width='4' height='4'/><rect x='34' y='28' width='4' height='4'/><rect x='28' y='36' width='4' height='4'/><rect x='34' y='36' width='4' height='4'/></g><g fill='%23ffd98a'><rect x='11' y='37' width='3' height='4'/><rect x='17' y='37' width='3' height='4'/><rect x='11' y='45' width='3' height='4'/><rect x='46' y='31' width='3' height='4'/><rect x='51' y='39' width='3' height='4'/></g><path d='M32 16V6M24 7h24' stroke='%23f2b705' stroke-width='2.5' fill='none'/><path d='M44 7v6' stroke='%232e3440' stroke-width='1.2'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Isometric map of running agents"></canvas>
+
+  <header id="hud">
+    <button id="btn-roster" class="icon" title="Toggle the agent list (R)" aria-label="Toggle agent list">☰</button>
+    <div class="brand">Malkuth</div>
+    <div id="counts"></div>
+    <div class="spacer"></div>
+    <span id="conn" class="conn">connecting…</span>
+    <button id="btn-build" class="build" title="Build scenery and rides of your own, with tickets your agents earn (B)" hidden>🏗️ Build <span id="tickets"></span></button>
+    <button id="btn-new" class="new" title="Start a new agent (A)">+ New agent</button>
+    <select id="theme" class="theme" title="Theme" aria-label="Theme"></select>
+    <button id="btn-options" class="menu" title="Options: sound, music, notifications, theme (F10)">Menu</button>
+    <button id="btn-music" class="icon" title="Music (Shift+M)" aria-label="Toggle music" hidden>♫</button>
+    <button id="btn-sound" class="icon" title="Chime and notify when an agent finishes or needs you (M)" aria-label="Toggle sound">🔔</button>
+    <button id="btn-fit" class="icon" title="Fit the whole map (0)" aria-label="Fit view">⤢</button>
+  </header>
+
+  <div id="banner" hidden></div>
+
+  <nav id="box-rail" hidden aria-label="Boxes"></nav>
+  <aside id="roster">
+    <div class="r-tabs" role="tablist">
+      <button data-rtab="agents" class="on" role="tab">Agents</button>
+      <button data-rtab="history" role="tab" title="Recent sessions from the last 7 days (H)">History</button>
+      <button data-rtab="day" role="tab" title="What the agents did on a day, and notes from it (D)">Day</button>
+    </div>
+    <div id="g-bar" hidden>
+      <div id="g-pick" class="g-row g-pick" hidden><span id="g-pick-n"></span><button type="button" id="g-make" title="Make these chats a group, and name it">Group them</button><button type="button" id="g-unpick" class="g-x" title="Let them go" aria-label="Let them go">×</button></div>
+      <div id="g-legend" class="g-row g-legend" hidden></div>
+    </div>
+    <ul id="roster-list"></ul>
+    <div id="history" hidden>
+      <input id="h-filter" type="search" placeholder="Filter by title, project, model…" autocomplete="off" spellcheck="false">
+      <ul id="history-list"></ul>
+    </div>
+    <div id="day" hidden>
+      <div class="d-bar">
+        <div class="d-mode" role="tablist" aria-label="Day or week">
+          <button data-dmode="day" class="on" role="tab">Day</button><button data-dmode="week" role="tab" title="Agent time per project, Monday to Sunday">Week</button>
+        </div>
+        <span class="spacer"></span>
+        <a class="d-dash" href="/dashboard.html" title="Agent and wall time, prompts, tool calls and git activity over the last 30 days (7/30/90), by project, harness, model and box">Dashboard</a>
+        <button id="d-notes" class="primary" title="Start an agent in your notes folder that drafts the day's huddle and brag notes">Draft notes</button>
+      </div>
+      <div class="d-bar">
+        <button id="d-prev" class="icon" title="Day before" aria-label="Earlier">‹</button>
+        <input id="d-date" type="date" aria-label="Day">
+        <button id="d-next" class="icon" title="Day after" aria-label="Later">›</button>
+      </div>
+      <div id="d-sum"></div>
+      <ul id="day-list"></ul>
+    </div>
+    <div class="keys"><kbd>1-9</kbd> select <kbd>Tab</kbd> next <kbd>N</kbd> needs you <kbd>A</kbd> new agent <kbd>/</kbd> message <kbd>T</kbd> terminal <kbd>E</kbd> / <kbd>Ctrl+E</kbd> taller / expand <kbd>-</kbd> <kbd>=</kbd> feed text <kbd>F</kbd> focus <kbd>H</kbd> history <kbd>D</kbd> day <kbd>O</kbd> terminal here <kbd>F2</kbd> rename <kbd>U</kbd> mark unread <kbd>Shift+P</kbd> pin a chat <kbd>,</kbd> <kbd>.</kbd> next chat <kbd>Shift+K</kbd> map key <kbd>F10</kbd> options <kbd>Esc</kbd> close <button id="keys-more" class="keys-more" title="Every shortcut and click (?)"><kbd>?</kbd> all shortcuts</button></div>
+  </aside>
+
+  <div id="console" hidden></div>
+
+  <template id="panel-tpl">
+  <aside class="panel" aria-live="polite">
+    <div class="p-grip" title="Drag to set this chat's width · double-click to let it go back"></div>
+    <div class="p-vgrip" title="Drag to share the column's height with the chat above · double-click to share it evenly"></div>
+    <div class="p-head">
+      <canvas id="p-avatar" width="64" height="72"></canvas>
+      <div class="p-titles">
+        <div id="p-title"></div>
+        <div id="p-sub"></div>
+      </div>
+      <div class="p-head-btns">
+        <button id="p-light" class="icon" title="Light or dark panels: the chats, the list and the menus, not the map (Shift+L)" aria-label="Light or dark panels"></button>
+        <button id="p-pin" class="icon" title="Pin this chat: it stays on screen while you look at the others (up to 8 pinned at once)" aria-pressed="false">📌</button>
+        <button id="p-read" class="read-btn" title="Step the panel through its views: taller, then expanded with larger text, then back (E, or Ctrl+E while typing)" aria-pressed="false">⤢ Taller <kbd>E</kbd></button>
+        <button id="p-close" class="icon" title="Close (Esc)" aria-label="Close">×</button>
+      </div>
+    </div>
+    <div class="p-state">
+      <span id="p-pill" class="pill"></span>
+      <span id="p-state-since" class="muted"></span>
+      <div id="p-state-text"></div>
+    </div>
+    <div id="p-alerts" class="p-alerts" hidden></div>
+    <div id="p-menu" class="p-menu" hidden></div>
+    <details id="p-more" class="p-more">
+      <summary id="p-more-sum">Details</summary>
+      <dl id="p-meta"></dl>
+      <div id="p-prompt" class="p-prompt" hidden><div class="label">Last prompt</div><span></span></div>
+      <div id="p-subagents" class="p-subagents" hidden></div>
+    </details>
+    <div class="p-actions">
+      <button id="p-focus" class="primary">Focus terminal</button>
+      <button id="p-new-here" title="Start another agent in this folder">New agent here</button>
+      <button id="p-term-here" title="Open a terminal in this folder, with no agent (O)">Terminal here</button>
+      <button id="p-files-here" title="Open this folder in your file manager (L)">Files here</button>
+      <button id="p-rename" title="Give it a name of your own (F2)">Rename</button>
+      <button id="p-look" hidden title="Choose what it is: a tower of glass, brick, stone, art deco or modern, or a works (a factory, a power station, a refinery, a grain mill or a depot), in turn (Shift-click: the one before). Every page keeps to it.">Change look</button>
+      <button id="p-crown" hidden title="Choose what's on its tower's roof: a spire, a dome, an antenna, a helipad, a pyramid, a roof garden, a stepped top or a water tank, in turn (Shift-click: the one before)">Change crown</button>
+      <button id="p-move" hidden title="Move its building to another place on its block, or the lawns round it: click where it should stand (Esc or right-click to leave it). Every page keeps to it.">Move</button>
+      <button id="p-unread" hidden title="Bring back its ! or ? flag, as if you hadn't looked, and let it go (U)">Mark unread</button>
+      <button id="p-copy">Copy session id</button>
+      <button id="p-dismiss" hidden title="Done with it: off the list (it stays in History). In the city and the park its building stays standing.">Put to rest</button>
+      <button id="p-demolish" hidden title="Take its building down, in the city and the park (it stays in History, and can still be resumed)">Take down</button>
+      <button id="p-stop" class="danger" title="Stop this agent. Its conversation stays in History and can be resumed.">Stop</button>
+      <span id="p-toast"></span>
+    </div>
+    <div id="p-stop-confirm" class="p-stop-confirm" hidden>
+      <div id="ps-text"></div>
+      <label id="ps-term-wrap" hidden><input type="checkbox" id="ps-term"> <span id="ps-term-label"></span></label>
+      <div class="ps-row"><button id="ps-go" class="danger">Stop agent</button><button id="ps-cancel">Cancel</button></div>
+    </div>
+    <form id="p-rename-form" class="p-rename" hidden>
+      <input id="pr-name" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Name">
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="pr-reset" title="Go back to the name its harness gives it">Reset</button>
+      <button type="button" id="pr-cancel">Cancel</button>
+    </form>
+    <div class="p-tabs" role="tablist">
+      <button data-tab="feed" class="on" role="tab">Feed</button>
+      <button data-tab="term" role="tab" title="Live view of the agent's terminal (T)">Terminal</button>
+      <button data-tab="changes" role="tab" title="What it has changed in its repo, uncommitted (G)">Changes</button>
+      <span class="spacer"></span>
+      <label id="p-thinking-wrap"><input type="checkbox" id="p-thinking" checked> show thinking</label>
+      <span id="p-font" class="p-font" role="group" aria-label="Feed text size">
+        <button id="p-font-down" title="Smaller feed text (-)" aria-label="Smaller feed text">A−</button><button id="p-font-up" title="Larger feed text (=)" aria-label="Larger feed text">A+</button>
+      </span>
+    </div>
+    <div id="feed"></div>
+    <div id="term" hidden><pre id="screen"></pre></div>
+    <div id="changes" hidden><div class="ch-head"></div><div class="ch-body"></div></div>
+    <button id="new-pill" hidden>↓ new activity</button>
+    <div id="composer" hidden>
+      <div class="c-grip" title="Drag up for a bigger message box (the feed gives up the room) · double-click to let it go back"></div>
+      <div class="keys-row">
+        <button data-key="Escape" title="Interrupt / cancel">Esc</button>
+        <button data-key="Up">↑</button>
+        <button data-key="Down">↓</button>
+        <button data-key="Enter">Enter</button>
+        <button data-key="Tab">Tab</button>
+        <button data-key="BTab" title="Shift+Tab (cycles modes in Claude Code)">⇧Tab</button>
+        <button data-key="C-c" class="danger" title="Ctrl+C (twice quits most agents)">Ctrl-C</button>
+      </div>
+      <div id="c-orders" class="c-orders" hidden></div>
+      <div id="c-pics" class="c-pics" hidden></div>
+      <label id="c-all-wrap" class="c-all" hidden><input type="checkbox" id="c-all"> <span></span></label>
+      <div class="compose-row">
+        <div id="c-slash" class="c-slash" hidden></div>
+        <button id="c-attach" class="c-attach" title="Attach pictures (or paste / drop them here)" aria-label="Attach pictures">📎</button>
+        <input id="c-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+        <textarea id="c-text" rows="1" placeholder="Message this agent…" title="Enter sends · Alt+Enter queues it for when the agent is done · Shift+Enter new line · ↑ what you said before · / its skills and commands"></textarea>
+        <button id="c-queue" title="Queue it: sent once the agent has finished what it's doing, one order at a time (Alt+Enter)">Queue</button>
+        <button id="c-send" class="primary">Send</button>
+      </div>
+    </div>
+    <div id="resume-bar" class="resume-bar" hidden>
+      <div id="rb-text"><b>Not running.</b> Resume picks this conversation back up in a new tmux session.</div>
+      <div class="rb-row">
+        <label><input type="checkbox" id="rb-term" checked> open a terminal window</label>
+        <span class="rb-btns"><button id="rb-here" hidden>Resume here</button><button id="rb-resume" class="primary">Resume</button></span>
+      </div>
+    </div>
+    <div id="watch-only" class="watch-only" hidden>
+      <b>Watching only.</b> This agent runs in a plain terminal window. Agents you start with <b>+ New agent</b> (or inside tmux) can be messaged from here.
+    </div>
+  </aside>
+  </template>
+
+  <dialog id="keys-sheet" aria-labelledby="keys-title">
+    <form method="dialog">
+      <h2 id="keys-title">Shortcuts</h2>
+      <div id="keys-body"></div>
+      <div class="o-actions"><button>Done</button></div>
+    </form>
+  </dialog>
+  <dialog id="map-key" aria-labelledby="map-key-title">
+    <form method="dialog">
+      <h2 id="map-key-title">Map key</h2>
+      <div id="map-key-body"></div>
+      <p class="mk-hint">Click the traffic for how many there are and why; a van or a responder for its agent; something you've built for what it does.</p>
+      <div class="o-actions"><button>Done</button></div>
+    </form>
+  </dialog>
+  <dialog id="options">
+    <form id="options-form" method="dialog">
+      <h2>Options</h2>
+      <fieldset>
+        <legend>Sound</legend>
+        <label class="o-check"><input type="checkbox" name="sound"> Sound effects <span class="muted">· when an agent finishes, needs you, or reports in</span></label>
+        <label class="o-check" id="o-items-wrap"><input type="checkbox" name="items"> Show what you've built <span class="muted">· your scenery, rides and buildings; off for a view of the work alone</span></label>
+        <label class="o-check" id="o-responses-wrap"><input type="checkbox" name="responses"> Unit responses <span class="muted">· a worker answering when you pick it out or give it orders</span></label>
+        <label class="o-range">Sound volume <input type="range" name="soundVol" min="0" max="1" step="0.05"></label>
+        <label class="o-check" id="o-ambience-wrap" hidden><input type="checkbox" name="ambience"> Ambience <span class="muted" id="o-ambience-hint">· now and then a sound of the town: a bell, a peddler, the night watch</span></label>
+        <label class="o-check" id="o-tiersound-wrap" hidden><input type="checkbox" name="tierSound"> Tier sound <span class="muted">· a fanfare as a tower reaches its next tier</span></label>
+        <div id="o-music-wrap">
+          <label class="o-check"><input type="checkbox" name="music"> Music</label>
+          <label class="o-range">Music volume <input type="range" name="musicVol" min="0" max="1" step="0.05"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Game</legend>
+        <label class="o-check"><input type="checkbox" name="notify"> Desktop notifications <span class="muted">· when you're looking elsewhere</span></label>
+        <label class="o-range">Left drag <select name="drag" aria-label="What a left drag on the map does">
+          <option value="select">selects (right drag moves the map)</option>
+          <option value="pan">moves the map (Shift drag selects)</option>
+        </select></label>
+        <label class="o-range">Expanding a chat beside pinned ones <select name="pinExpand" aria-label="What expanding a chat does when others are pinned">
+          <option value="split">widens it beside them</option>
+          <option value="solo">shows it alone (the others wait)</option>
+        </select></label>
+        <label class="o-range">Theme <select name="theme" aria-label="Theme"></select></label>
+        <label class="o-range" id="o-era-wrap" hidden><span id="o-era-name">Era</span> <select name="era" aria-label="Era: which of the theme's times the town is drawn in"></select></label>
+        <label class="o-range" id="o-art-wrap" hidden>Art style <select name="artStyle" aria-label="Art style: the park drawn in the Field guide style (as the city is), or its Blender renders (?art= in the address, for one visit)">
+          <option value="fieldguide">Field guide</option>
+          <option value="blender">Blender renders</option>
+        </select></label>
+        <label class="o-range" id="o-rim-wrap" hidden>Rim <select name="rim" aria-label="The park's edge under Field guide: cut away as an island, its earth in section over the cloud (as the city's), or plain (?rim= in the address, for one visit)">
+          <option value="island">cut away, an island</option>
+          <option value="plain">plain</option>
+        </select></label>
+        <label class="o-range" id="o-detail-wrap" hidden>Detail zoomed out <select name="detail" aria-label="Zoomed out, the town's smallest things (its shrubs and flower beds) left out, to keep panning and zooming smooth; or all of it at every zoom">
+          <option value="light">light: smoother</option>
+          <option value="full">full</option>
+        </select></label>
+        <label class="o-range" id="o-land-wrap" hidden>Land <select name="land" aria-label="The suburbs round the town: growing a cell for every five hours of work, or stopping at so many (a smaller map, quicker to draw; nothing's lost: set it back and they're there)">
+          <option value="grows">grows with the work</option>
+          <option value="24">up to 24 suburbs</option>
+          <option value="12">up to 12 suburbs</option>
+          <option value="6">up to 6 suburbs</option>
+        </select></label>
+        <label class="o-check" id="o-news-wrap" hidden><input type="checkbox" name="news"> News ticker <span class="muted">· the day's news along the bottom of the map, a headline at a time: who's finished, who needs you, what's gone up</span></label>
+        <label class="o-range">Panel colours <select name="look" aria-label="The colours of the chats, the list, the top bar and the menus (Shift+L flips them; the map's time of day is under Season and time of day)">
+          <option value="dark">dark: light text on the theme's dark</option>
+          <option value="light">light: dark text on a light ground</option>
+          <option value="system">as your desktop's, light or dark</option>
+        </select></label>
+      </fieldset>
+      <fieldset id="o-era-sec" hidden>
+        <legend id="o-era-legend"></legend>
+        <div id="o-era-settings"></div>
+      </fieldset>
+      <fieldset id="o-season-wrap" hidden>
+        <legend>Season and time of day</legend>
+        <span class="muted o-note">By the calendar, winter runs December through February. The park has rainy days, in spring, summer and autumn. The park and Warcraft Town's Human lands have all four seasons.</span>
+        <label class="o-range">Season <select name="season" aria-label="Season">
+          <option value="calendar">follows the calendar</option>
+          <option value="spring">always spring</option>
+          <option value="summer">always summer</option>
+          <option value="autumn">always autumn</option>
+          <option value="winter">always winter</option>
+        </select></label>
+        <label class="o-range">In winter <select name="snow" aria-label="Whether snow falls in winter">
+          <option value="falling">snow falls</option>
+          <option value="still">snow lies, none falls</option>
+        </select></label>
+        <label class="o-range">Weather <select name="weather" aria-label="Rain in the park">
+          <option value="day">some days rain: showers that come and go</option>
+          <option value="dry">never rains</option>
+          <option value="rain">always raining</option>
+        </select></label>
+        <label class="o-range">Time of day <select name="daylight" aria-label="Time of day">
+          <option value="clock">follows your clock: night from nine to five</option>
+          <option value="day">always day</option>
+        </select></label>
+      </fieldset>
+      <fieldset id="o-boxes-wrap" hidden>
+        <legend>Boxes</legend>
+        <span class="muted o-note">The other machines in MALKUTH_OUTPOSTS. <kbd>[</kbd> <kbd>]</kbd> step through them on the rail.</span>
+        <label class="o-range">Agent list <select name="boxLayout" aria-label="Agent list">
+          <option value="sections">a section per box</option>
+          <option value="rail">a rail of boxes, one at a time</option>
+          <option value="mixed">all together, each marked with its box</option>
+        </select></label>
+        <label class="o-range">With the rail, the map shows <select name="boxMap" aria-label="With the rail, the map shows">
+          <option value="picked">only the picked box</option>
+          <option value="all">every box</option>
+        </select></label>
+      </fieldset>
+      <div class="o-actions"><button type="button" id="o-done" class="primary">Return to game</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="launch">
+    <form id="launch-form" novalidate>
+      <h2 id="l-title">New agent</h2>
+      <div id="l-harness" class="l-harness" role="radiogroup" aria-label="Harness"></div>
+      <label>Folder
+        <span class="l-pick">
+          <input name="cwd" role="combobox" aria-autocomplete="list" aria-controls="l-dirs" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Search projects, or type a path like ~/Projects/…">
+          <ul id="l-dirs" role="listbox" aria-label="Projects" hidden></ul>
+        </span>
+      </label>
+      <div class="l-row">
+        <label id="l-model-wrap">Model
+          <input name="model" list="l-models" autocomplete="off" spellcheck="false" placeholder="default">
+        </label>
+        <label id="l-profile-wrap" hidden>Profile
+          <select name="profile"><option value="">default</option></select>
+        </label>
+      </div>
+      <datalist id="l-models"></datalist>
+      <label>Name
+        <input name="name" autocomplete="off" spellcheck="false" placeholder="auto">
+      </label>
+      <label>First prompt
+        <textarea name="prompt" rows="4" placeholder="Optional — what should it start on? (Tab then Enter, or Ctrl+Enter, to start)"></textarea>
+      </label>
+      <label class="check"><input type="checkbox" name="openTerminal" checked> Open a terminal window too</label>
+      <p class="l-hint">It runs in its own tmux session, so you can message it from here either way.</p>
+      <p id="l-error" class="l-error" hidden></p>
+      <div class="l-actions">
+        <button type="button" id="l-cancel">Cancel</button>
+        <button type="submit" id="l-go" class="primary">Start agent</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="tooltip" hidden></div>
+  <div id="lot-pop" hidden></div>
+  <div id="build-pick" hidden aria-label="What you can build"></div>
+  <div id="dock-hint" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="ticker" hidden><button id="ticker-line" type="button"></button></div>
+  <div id="empty" hidden>
+    <div class="empty-title">The map is quiet</div>
+    <div class="empty-body">Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal, and it will move in here.</div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
