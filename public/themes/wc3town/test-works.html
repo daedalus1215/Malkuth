@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  DEV PAGE, not part of the app: Human's works (spec §16) as the sheet draws them (works-plan.js drawAgentWorks:
+  wc3town/js/works.js baked through Warcraft Town's bake cache, the live motion and signs over it; the upgrade moment by
+  momentOf, as the sheet plays it), with a guard tower and the castle's keep height beside them for scale.
+  Serve public/ statically on a scratch port, never the live 4747, and open /themes/wc3town/test-works.html
+  Rows, back to front, one row per works (foundry, workshop, brewery, windmill, storehouse):
+    the ladder: 0, 10K, 20K, 40K, 59K, 60K, 140K, 220K, 380K, 540K, 620K, 700K, 2M; at work (tool) where it says
+  then, per works, its two upgrade moments, looping (700K and 2M) and its signs (blocked, error, done, asleep)
+  Query:
+    zoom=z         the view's zoom (1)
+    dark=d         how dark (0–1)
+    palette=A|B|C  the Palette setting (§11)
+    works=foundry,windmill   which works (all five)
+    rows=ladder,moment,signs which rows
+    busy=0         nothing at work
+  window.__works: { ready, baked, done, frames, stats(), apexes: [{ works, tokens, apex, top }] }
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft Town: the works (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #86c0ea; color: #1d2430; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #map { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; background: rgba(255, 255, 255, 0.85); padding: 6px 8px; border-radius: 4px; white-space: pre; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as W3D from './js/works.js';
+import * as T3D from './js/tower.js';
+import { bakeStats, bakedKeys } from './js/bakery.js';
+import { inkZoom, box } from '../../fieldguide/ink.js';
+import { setDarkness } from '../../fieldguide/dim.js';
+import { iso, faceCols } from '../../draw.js';
+import { GUARD, TOP, drawAgentTower, drawSigns, momentOf, tierOf } from './js/tower-plan.js';
+import { WORKS, drawAgentWorks, drawShadow, geomOf, stageOf } from './js/works-plan.js';
+import { KEEPS } from './js/castle-plan.js';
+
+const q = new URLSearchParams(location.search);
+const zoom = +q.get('zoom') || 1, palette = q.get('palette') || 'A', busyAll = q.get('busy') !== '0';
+setDarkness(+q.get('dark') || 0);
+const works = (q.get('works') || WORKS.join(',')).split(',').filter((w) => WORKS.includes(w));
+const rows = (q.get('rows') || 'ladder,moment,signs').split(',');
+const dpr = Math.min(devicePixelRatio || 1, 2);
+const SEEN = new Map();
+const K = 1e3;
+
+const ents = [];
+const S = 2.1;
+const put = (r, i, o) => ents.push({ id: `${r}-${i}-${o.works || 'tower'}`, cx: i * S + r * 4.2, cy: -i * S + r * 4.2, ...o });
+const LADDER = [0, 10 * K, 20 * K, 40 * K, 59 * K, 60 * K, 140 * K, 220 * K, 380 * K, 540 * K, 620 * K, GUARD, TOP];
+const lab = (t) => (t >= 1e6 ? t / 1e6 + 'M' : t / K + 'K');
+works.forEach((w, r) => {
+  let i = 0;
+  if (rows.includes('ladder')) for (const t of LADDER) put(r, i++, { works: w, tokens: t, vs: busyAll && (t === 10 * K || t === 140 * K || t === 620 * K || t >= GUARD) ? 'tool' : 'idle', label: `${w} ${lab(t)}` });
+  if (rows.includes('moment')) for (const [at, from] of [[GUARD, GUARD - 1], [TOP, TOP - 1]]) put(r, i++, { works: w, tokens: from, vs: 'tool', label: `${w} → ${lab(at)}`, loop: { at, from } });
+  if (rows.includes('signs')) for (const vs of ['blocked', 'error', 'done', 'asleep']) put(r, i++, { works: w, tokens: TOP, vs, label: `${w} ${vs}` });
+});
+put(-1, 0, { tower: true, tokens: GUARD, vs: 'idle', kind: 'cannon', label: 'guard tower (156)' });
+ents.sort((a, b) => a.cx + a.cy - (b.cx + b.cy));
+const xs = ents.map((e) => iso(e.cx, e.cy)), mid = [(Math.min(...xs.map((p) => p[0])) + Math.max(...xs.map((p) => p[0]))) / 2, (Math.min(...xs.map((p) => p[1])) + Math.max(...xs.map((p) => p[1]))) / 2 - 70];
+const KEEP = Math.min(...KEEPS.map((k) => k.KH + 5 + k.RH));
+
+const map = document.getElementById('map'), C = map.getContext('2d'), hud = document.getElementById('hud');
+const frames = [];
+window.__works = { ready: false, baked: false, done: false, frames, stats: bakeStats, apexes: [], n: ents.length };
+
+function frame(ms) {
+  const t = ms / 1000;
+  for (const e of ents) if (e.loop) { const c = (t + e.cx) % 12; e.tokens = c < 4 ? e.loop.from : e.loop.at; }
+  const Wd = Math.round(innerWidth * dpr), Hh = Math.round(innerHeight * dpr);
+  if (map.width !== Wd || map.height !== Hh) { map.width = Wd; map.height = Hh; }
+  const k = zoom * dpr;
+  C.setTransform(1, 0, 0, 1, 0, 0); C.fillStyle = '#86c0ea'; C.fillRect(0, 0, Wd, Hh);
+  C.setTransform(k, 0, 0, k, Wd / 2 - mid[0] * k, Hh / 2 - mid[1] * k);
+  inkZoom(zoom);
+  for (const e of ents) box(C, e.cx - 0.95, e.cy - 0.95, 1.9, 1.9, 0, faceCols('#c9b893'));
+  for (const e of ents) if (!e.tower) drawShadow(C, e.cx, e.cy, geomOf(stageOf(e.tokens, e.works)));
+  const apexes = [];
+  for (const e of ents) {
+    const moment = momentOf(SEEN, e.id, tierOf(e.tokens), t, true);
+    e.drawn = e.tower
+      ? drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: '#2a5cff', kind: e.kind, palette, place: e.id }, T3D)
+      : drawAgentWorks(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', works: e.works, palette, place: e.id, moment }, W3D);
+    apexes.push({ works: e.works || 'guard', tokens: e.tokens, apex: e.drawn.g.apex });
+  }
+  for (const e of ents) {
+    const [x] = iso(e.cx, e.cy);
+    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark);
+    const [lx, ly] = iso(e.cx + 1, e.cy + 1);
+    C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 22);
+    if (e.tower) { const [kx, ky] = iso(e.cx, e.cy, KEEP); C.strokeStyle = '#c0392b'; C.setLineDash([4, 3]); C.beginPath(); C.moveTo(kx - 40, ky); C.lineTo(kx + 40, ky); C.stroke(); C.setLineDash([]); C.fillText(`keep ${KEEP}`, kx, ky - 4); }
+  }
+  window.__works.apexes = apexes;
+  const s = bakeStats();
+  if (s) frames.push({ t, bakes: s.bakes, bakeMs: s.bakeMs, queued: s.queued, images: s.images, mb: s.bytes / 2 ** 20 });
+  if (frames.length > 20000) frames.splice(0, 10000);
+  window.__works.baked ||= !!s && frames.length > 30 && s.queued === 0 && frames.at(-1).bakes === frames.at(-20).bakes;
+  window.__works.done = window.__works.baked;
+  hud.textContent = s ? `zoom ${zoom} dpr ${dpr} palette ${palette} · bakes ${s.bakes} · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images · queued ${s.queued}` : 'stand-in (no WebGL yet)';
+  window.__works.ready = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
