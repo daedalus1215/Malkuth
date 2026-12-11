@@ -1,0 +1,303 @@
+// Rendering the chrome: the top bar, the roster, the counts, the console.
+// (Moved out of app.js as it was: see its head for the whole app.)
+import { STATE, BUSY } from '../world.js';
+import { renderRoster, renderRosterBoxes, renderHistory, renderDay, renderWeek, rosterOrder, summarize,
+  esc } from '../panel.js';
+import { store, world, gameConsole, panel } from '../app.js';
+import { $, save } from './util.js';
+import { shortLabel } from './words.js';
+import { boxOf, multiBox, boxNames, boxLabel, boxState, pickedBox, inList, renderRail, lookup,
+  pickBox } from './boxes.js';
+import { pins, markPinnedRows, markActive, togglePin, dockColumns } from './panels.js';
+import { heights } from './dock.js';
+import { select } from './selection.js';
+import { unlockAudio, chime, answer } from './notify.js';
+import { renderBanner } from './sleepers.js';
+import { pickOutLot, lotCard } from './buildings.js';
+import { openLaunchOn } from './launch.js';
+import { renderGrouped, renderGroupBar, frozen, anyGroups } from './groups.js';
+
+function render() {
+  const now = Date.now();
+  const live = store.agents.filter(inList);
+  const asleep = store.sleepers.filter(inList);
+  const boxSections = multiBox() && (store.boxLayout === 'sections' || (store.boxLayout === 'rail' && pickedBox() == null));
+  renderGroupBar(boxSections); // (first: with a section per box, the groups show as chips on the rows)
+  if (boxSections) {
+    const groups = boxNames().map((b) => ({
+      box: b, label: boxLabel(b), ...boxState(b),
+      agents: rosterOrder(live.filter((a) => boxOf(a) === b)),
+      sleepers: asleep.filter((a) => boxOf(a) === b),
+    }));
+    // 1–9, Tab and N go in the order you see them: box by box, skipping folded ones
+    store.order = groups.flatMap((g) => (store.boxClosed[g.box] ? [] : g.agents));
+    if (!frozen()) renderRosterBoxes($('#roster-list'), groups, store.boxClosed, store.selected, now);
+  } else {
+    const b = pickedBox();
+    const down = b != null && boxState(b).state !== 'up' ? boxState(b) : null;
+    const empty = b == null ? null : down ? `Can't reach ${esc(boxLabel(b))}${down.error ? `: ${esc(down.error)}` : ` (${esc(down.state)})`}.` : `No agents on ${esc(boxLabel(b))}.`;
+    if (anyGroups()) store.order = renderGrouped($('#roster-list'), live, asleep, store.selected, now, empty); // a header per group
+    else {
+      store.order = rosterOrder(live);
+      if (!frozen()) renderRoster($('#roster-list'), store.order, asleep, store.selected, now, empty);
+    }
+  }
+  markPinnedRows();
+  renderRail();
+  if (store.rtab === 'history') renderHistory($('#history-list'), store.history, $('#h-filter').value, store.selected, Date.now());
+  if (store.rtab === 'day') {
+    if (store.dayMode === 'week') renderWeek($('#day-list'), $('#d-sum'), store.week);
+    else renderDay($('#day-list'), $('#d-sum'), store.day, store.selected, Date.now());
+  }
+  renderBanner();
+  const c = summarize(store.agents);
+  $('#counts').innerHTML = [
+    `<button class="count" data-filter="working" style="--c:${STATE.tool.color}"><b>${c.working}</b> ${shortLabel('working')}</button>`,
+    `<button class="count${c.needs ? ' hot' : ''}" data-filter="needs" style="--c:${STATE.blocked.color}" title="Jump to the next agent that needs you (N)"><b>${c.needs}</b> ${shortLabel('needs')}</button>`,
+    `<button class="count" data-filter="idle" style="--c:${STATE.idle.color}"><b>${c.idle}</b> ${shortLabel('idle')}</button>`,
+    c.error ? `<button class="count" data-filter="error" style="--c:${STATE.error.color}"><b>${c.error}</b> ${shortLabel('error')}</button>` : '',
+  ].join('');
+  document.title = c.needs ? `(${c.needs}) Malkuth` : 'Malkuth';
+  $('#empty').hidden = store.agents.length > 0 || store.sleepers.length > 0;
+  $('#btn-sound').textContent = store.sound ? '🔔' : '🔕';
+  $('#btn-sound').setAttribute('aria-pressed', String(store.sound));
+  showConsole();
+}
+
+/** Several agents picked out at once (ids, in the roster's order), or none. */
+function setGroup(ids) {
+  store.group = ids && ids.length > 1 ? ids : null;
+  world.group = store.group ? new Set(store.group) : null;
+  showConsole();
+}
+
+/** Who's picked out now: the group, or the one selected, or no one. */
+const picked = () => store.group ? [...store.group] : store.selected ? [store.selected] : [];
+
+/**
+ * Picks out these agents together (one, several, or none), in the roster's order. fore: the one to keep to the fore if
+ * it's among them; otherwise the one that needs you most. Returns the one to the fore.
+ */
+function pickOut(ids, fore = null) {
+  const live = rosterOrder(ids.map(lookup).filter(Boolean));
+  if (!live.length) {
+    select(null);
+    return null;
+  }
+  const lead = live.find((a) => a.id === fore) || live[0];
+  if (lead.id !== store.selected) select(lead.id);
+  setGroup(live.length > 1 ? live.map((a) => a.id) : null);
+  return lead.id;
+}
+
+/** The theme's console, for the selected agent: after the panel's had its turn, since it shows what the panel allows. */
+let consoleQueued = false;
+function showConsole() {
+  if (consoleQueued) return;
+  consoleQueued = true;
+  queueMicrotask(() => {
+    consoleQueued = false;
+    // a group: those of it still about (one that's gone drops out of it)
+    if (store.group) {
+      store.group = store.group.filter((id) => lookup(id));
+      if (store.group.length < 2) setGroup(null);
+    }
+    // a lot picked out by its hall that's since gone (cleared, or joined onto another): let it go
+    if (store.lot && !store.selected && !world.plots.has(store.lot)) pickOutLot();
+    const lot = store.lot && !store.selected ? lotCard(world.plots.get(store.lot)) : null;
+    gameConsole.update(store.selected ? lookup(store.selected) : null, Date.now(), store.group?.map(lookup), lot);
+  });
+}
+
+const PIN_W = 380; // a pinned chat's natural width (as --pin-w in style.css)
+const PIN_MIN = 240; // the narrowest a chat goes beside others before the oldest wait for room
+const READ_MAX = 1100; // an expanded chat's widest
+const EXPAND_MIN = 640; // an expanded chat's narrowest, beside others
+const STACK_MIN = 300; // the shortest a chat goes, stacked with others in a column (its feed and message box still showing)
+
+/** A panel's natural width at the fore (rightmost): its own view's. */
+const foreWidth = (p) => p.reading === 'wide' ? Math.min(READ_MAX, innerWidth - 24)
+  : p.root.classList.contains('wide') && !p.pinned ? Math.min(1040, innerWidth - 340)
+  : 460;
+
+/** The open chats in screen order, right to left: the one you're looking at, then the pinned ones, newest first. */
+const openPanels = () => [...(panel.isOpen ? [panel] : []), ...[...pins].reverse()];
+
+/** A column's width: one you dragged it to (the widest any of its chats keeps), or null for its own. */
+const colWidth = (col) => Math.max(0, ...col.map((p) => p.userW || 0)) || null;
+
+/**
+ * Places the open panels and says how much of the screen's right they cover, and whether they cover the map
+ * (an expanded chat) so the map needn't squeeze beside them. The chats stand in columns (dragged there by their
+ * headers: see dock.js), the chats in a column sharing its height. An expanded chat: with the 'split' choice it takes
+ * a column of its own and the room, the other columns staying beside it at a pinned chat's width; with 'solo' it shows
+ * alone. Otherwise the panel's column (or, the panel shut, the rightmost) keeps its width and the others share what's
+ * left, shrinking to PIN_MIN; past that the leftmost columns wait for room.
+ */
+function layoutPanels(rosterRight) {
+  const vw = innerWidth;
+  for (const p of [panel, ...pins]) {
+    Object.assign(p.root.style, { width: '', right: '', top: '', bottom: '' });
+    p.root.classList.remove('stacked', 'in-stack');
+  }
+  const small = vw <= 900;
+  const cols = dockColumns(); // left to right
+  const all = cols.flat();
+  const expanded = all.find((p) => p.reading === 'wide');
+  const avail = vw - rosterRight - 8 - 12; // clear of the roster, and the right margin
+  let placed = []; // { col, w }, left to right
+  if (small) {
+    // the panel spans the screen (as the css has it), pinned chats kept off it, and the map stays put behind
+    for (const p of [panel, ...pins]) p.root.classList.remove('crowded');
+    markActive(panel.isOpen ? [panel] : []);
+    document.body.classList.remove('dockable');
+    return { covered: 0, over: false };
+  }
+  if (expanded && (store.pinExpand === 'solo' || all.length === 1)) {
+    placed = [{ col: [expanded], w: foreWidth(expanded) }];
+  } else if (expanded) {
+    // beside the others: the expanded chat takes the room (its column to itself), the other columns keep a pinned
+    // chat's width beside it (shrinking to PIN_MIN so it gets at least EXPAND_MIN); past that the leftmost wait
+    let others = cols.filter((c) => !c.includes(expanded));
+    for (;;) {
+      const n = others.length;
+      let side = PIN_W;
+      let wide = Math.min(READ_MAX, avail - n * (side + 8));
+      if (n && wide < EXPAND_MIN) {
+        side = Math.floor((avail - EXPAND_MIN - 8 * n) / n);
+        wide = Math.min(READ_MAX, avail - n * (side + 8));
+      }
+      if (!n || side >= PIN_MIN) {
+        placed = cols.filter((c) => c.includes(expanded) || others.includes(c))
+          .map((c) => (c.includes(expanded) ? { col: [expanded], w: wide } : { col: c, w: side }));
+        break;
+      }
+      others = others.slice(1); // the leftmost waits
+    }
+  } else if (cols.length) {
+    // the terminal's (or changes') wider panel only widens as far as leaves the other columns their width
+    // a width you dragged a chat to (its grip, on its left edge) is the one its column wants, shrinking with the others to fit
+    const main = cols.find((c) => c.includes(panel)) || cols[cols.length - 1];
+    const room = avail - (cols.length - 1) * (PIN_W + 8);
+    const natural = main.includes(panel) ? Math.max(460, Math.min(foreWidth(panel), room)) : 460;
+    const mainW = Math.min(colWidth(main) || natural, avail);
+    let others = cols.filter((c) => c !== main);
+    for (;;) {
+      const n = others.length;
+      const want = others.map((c) => colWidth(c) || PIN_W);
+      const scale = n ? Math.min(1, (avail - mainW - 8 * n) / want.reduce((x, y) => x + y, 0)) : 1;
+      const each = want.map((w) => Math.floor(w * scale));
+      if (!n || Math.min(...each) >= PIN_MIN) {
+        placed = cols.filter((c) => c === main || others.includes(c))
+          .map((c) => ({ col: c, w: c === main ? mainW : each[others.indexOf(c)] }));
+        break;
+      }
+      others = others.slice(1); // the leftmost waits
+    }
+  }
+  const shown = placed.flatMap((x) => x.col);
+  for (const p of [panel, ...pins]) p.root.classList.toggle('crowded', p.isOpen && !shown.includes(p));
+  markActive([...shown].sort((a, b) => (b === panel) - (a === panel))); // (the panel first: it has the keys, else)
+  document.body.classList.toggle('dockable', shown.length > 1);
+  if (!shown.length) return { covered: 0, over: false };
+  let right = 12;
+  for (const { col, w } of [...placed].reverse()) {
+    if (col.length > 1) {
+      // stacked: they share the column's height (between the css's top and bottom for .panel: under the banner, if it's up)
+      const top = document.body.classList.contains('has-banner') ? 120 : 68;
+      const bottom = 12;
+      const hs = heights(col, innerHeight - top - bottom, 8, STACK_MIN);
+      let y = top;
+      col.forEach((p, i) => {
+        p.root.style.top = `${y}px`;
+        p.root.style.bottom = `${innerHeight - y - hs[i]}px`;
+        p.root.classList.toggle('stacked', i > 0);
+        p.root.classList.add('in-stack');
+        y += hs[i] + 8;
+      });
+    }
+    for (const p of col) {
+      p.root.style.width = `${w}px`;
+      p.root.style.right = `${right}px`;
+    }
+    right += w + 8;
+  }
+  return { covered: right - 8, over: !!expanded };
+}
+
+/** Tell the world how much of the screen the panels cover; refit: 'none' | 'instant' | 'smooth'. */
+function updateInsets(refit = 'none') {
+  const roster = $('#roster');
+  // offsetParent is always null for position:fixed, so ask for layout boxes instead
+  const rosterRight = roster.getClientRects().length ? roster.getBoundingClientRect().right : 0;
+  const left = rosterRight + 8;
+  document.documentElement.style.setProperty('--map-left', `${left}px`); // (the news ticker keeps clear of the roster)
+  const { covered, over } = layoutPanels(rosterRight);
+  // the console sits along the bottom, clear of the panels (even an expanded one)
+  document.documentElement.style.setProperty('--console-right', `${covered ? covered + 4 : 12}px`);
+  const cons = $('#console');
+  const bottom = cons.hidden ? 8 : cons.getBoundingClientRect().height + 8;
+  document.documentElement.style.setProperty('--console-h', `${cons.hidden ? 0 : bottom}px`);
+  // an expanded chat covers the map anyway; don't squeeze it into the sliver beside it
+  world.setInsets({ left, right: over ? 0 : covered, top: document.body.classList.contains('has-banner') ? 118 : 64, bottom });
+  if (refit === 'none' || world.userMoved) return;
+  if (store.selected) world.focusOn(store.selected);
+  else world.fit(refit === 'smooth');
+}
+
+/** The top bar's buttons (sound, fit, the roster's fold), and clicks in the roster, the box rail and the counts. (Once, as the page loads: app.js.) */
+function bindChrome() {
+  $('#btn-sound').addEventListener('click', () => {
+    store.sound = !store.sound;
+    save('malkuth.sound', store.sound);
+    if (store.sound) {
+      unlockAudio();
+      chime('done');
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    }
+    render();
+  });
+  $('#btn-fit').addEventListener('click', () => world.fit(true));
+  $('#btn-roster').addEventListener('click', () => {
+    document.body.classList.toggle('roster-collapsed');
+    updateInsets('smooth');
+  });
+
+  // Shift+click pins: keep the browser from stretching a text selection (and scrolling the list) on the way
+  $('#roster-list').addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.agent-row')) e.preventDefault(); });
+  $('#roster-list').addEventListener('click', (e) => {
+    const plus = e.target.closest('.b-new');
+    if (plus) { openLaunchOn(plus.dataset.newBox); return; } // a new agent on that box, not a fold
+    const head = e.target.closest('.box-head');
+    if (head) { // fold or open a box's section
+      const b = head.dataset.box;
+      if (store.boxClosed[b]) delete store.boxClosed[b];
+      else store.boxClosed[b] = true;
+      save('malkuth.boxClosed', store.boxClosed);
+      render();
+      return;
+    }
+    const row = e.target.closest('.agent-row');
+    if (!row) return;
+    if (e.shiftKey) { togglePin(row.dataset.id); return; } // pin it (or let it go) without opening it
+    const id = row.dataset.id === store.selected ? null : row.dataset.id;
+    select(id);
+    answer(id);
+  });
+  $('#box-rail').addEventListener('click', (e) => {
+    const b = e.target.closest('.rail-box');
+    if (b) pickBox(b.dataset.box);
+  });
+  $('#counts').addEventListener('click', (e) => {
+    const b = e.target.closest('.count');
+    if (!b) return;
+    const f = b.dataset.filter;
+    const match = (a) => (f === 'working' ? BUSY.has(a.vs) : f === 'needs' ? a.vs === 'blocked' || a.vs === 'done' : a.vs === f);
+    const list = store.order.filter(match);
+    if (!list.length) return;
+    const i = list.findIndex((a) => a.id === store.selected);
+    select(list[(i + 1) % list.length].id);
+  });
+}
+
+export { render, setGroup, picked, pickOut, showConsole, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome };
