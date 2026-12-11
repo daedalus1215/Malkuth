@@ -1,0 +1,23 @@
+{
+ "kind": "scenery",
+ "w": 53,
+ "h": 51,
+ "ax": 27,
+ "ay": 46,
+ "frames": [
+  "photobooth0",
+  "photobooth1",
+  "photobooth2",
+  "photobooth3",
+  "photobooth4",
+  "photobooth5",
+  "photobooth6",
+  "photobooth7",
+  "photobooth8",
+  "photobooth9",
+  "photobooth10",
+  "photobooth11"
+ ],
+ "snow": true,
+ "lit": true
+}
