@@ -1,0 +1,187 @@
+// Options: the menu, and what each option sets.
+// (Moved out of app.js as it was: see its head for the whole app.)
+import { getTheme } from '../world.js';
+import { THEMES } from '../themes/index.js';
+import { store, themeSelect, world } from '../app.js';
+import { $, save } from './util.js';
+import { multiBox, boxNames, onRail, pickBox } from './boxes.js';
+import { seasonPrefs, applyTheme } from './themes.js';
+import { dressLook, flipped } from './look.js';
+import { updateInsets, render } from './chrome.js';
+import { unlockAudio, chime } from './notify.js';
+import { hasMusic, playMusic } from './music.js';
+import { showNews } from './ticker.js';
+import { esc } from '../panel.js';
+
+const ERA_ARIA = "Era: which of the theme's times the town is drawn in";
+const AMBIENCE_HINT = 'now and then a sound of the town: a bell, a peddler, the night watch'; // (Japan's, the first)
+/**
+ * A theme with a sheet for each of its times or races (Japan's eras, Warcraft Town's races): its row under Theme
+ * (Era, or what the theme calls it: sheetChoice), the sheet's own section, and Ambience in Sound; else none. A choice
+ * of one says nothing, so the row shows only with two or more (Warcraft Town's Race, while only Human's built); the
+ * section only when the sheet has settings of its own.
+ */
+function eraChoice() {
+  const t = getTheme();
+  const f = $('#options-form');
+  const eras = t.eras?.() || null;
+  const { legend, list } = eras ? t.eraSettings() : { legend: '', list: [] };
+  $('#o-era-wrap').hidden = !eras || eras.length < 2;
+  $('#o-era-sec').hidden = !eras || !list.length;
+  $('#o-ambience-wrap').hidden = !t.setAmbience;
+  if (t.setAmbience) f.ambience.checked = t.ambience();
+  $('#o-ambience-hint').textContent = `· ${t.ambienceHint || AMBIENCE_HINT}`;
+  $('#o-tiersound-wrap').hidden = !t.setTierSound; // (Warcraft Town's: a fanfare)
+  if (t.setTierSound) f.tierSound.checked = t.tierSound();
+  if (!eras) return;
+  $('#o-era-name').textContent = t.sheetChoice?.label || 'Era';
+  f.era.setAttribute('aria-label', t.sheetChoice?.aria || ERA_ARIA);
+  f.era.innerHTML = eras.map((e) => `<option value="${esc(e.id)}">${esc(e.label)} · ${esc(e.hint ?? e.dates)}</option>`).join('');
+  f.era.value = t.era();
+  $('#o-era-legend').textContent = legend;
+  const option = (s) => ([v, label]) => `<option value="${esc(v)}"${v === s.value ? ' selected' : ''}>${esc(label)}</option>`;
+  const choice = (s) => (c) => (Array.isArray(c) ? option(s)(c) : `<optgroup label="${esc(c.group)}">${c.choices.map(option(s)).join('')}</optgroup>`); // (a group: { group, choices })
+  $('#o-era-settings').innerHTML = list.map((s) => `<label class="o-range">${esc(s.label)} <select data-era-setting="${esc(s.key)}" aria-label="${esc(s.label)}">${
+    s.choices.map(choice(s)).join('')}</select></label>`).join('');
+}
+
+/** A town's (City's, Japan's, Warcraft Town's): Detail zoomed out, Land and the News ticker; else none of them. */
+function townChoice() {
+  const t = getTheme();
+  const f = $('#options-form');
+  $('#o-detail-wrap').hidden = !t.setDetail;
+  $('#o-land-wrap').hidden = !t.setLand;
+  $('#o-news-wrap').hidden = !t.news;
+  f.detail.value = store.detail;
+  f.land.value = store.land;
+  f.news.checked = store.news;
+}
+
+// The Options menu (F10, as in the game, or the menu button): what's heard, how loud, and what you're told.
+function openOptions() {
+  const f = $('#options-form');
+  f.sound.checked = store.sound;
+  f.responses.checked = store.responses;
+  f.soundVol.value = store.soundVol;
+  f.music.checked = store.music;
+  f.musicVol.value = store.musicVol;
+  f.notify.checked = store.notify;
+  f.drag.value = store.drag;
+  f.pinExpand.value = store.pinExpand;
+  f.look.value = store.look;
+  f.theme.innerHTML = themeSelect.innerHTML;
+  f.theme.value = store.theme;
+  eraChoice();
+  $('#o-art-wrap').hidden = !getTheme().setArt; // a theme with an Art style (the park's)
+  f.artStyle.value = store.artStyle;
+  $('#o-rim-wrap').hidden = !getTheme().setRim; // a theme with a choice of rim (the park's)
+  f.rim.value = store.rim;
+  townChoice();
+  $('#o-music-wrap').hidden = !hasMusic();
+  $('#o-responses-wrap').hidden = !getTheme().prepare; // a theme whose units answer back
+  $('#o-items-wrap').hidden = !getTheme().showItems; // a theme you build in
+  f.items.checked = store.items;
+  $('#o-season-wrap').hidden = !getTheme().setSeason; // a theme with seasons
+  f.daylight.value = store.daylight;
+  f.season.value = store.season;
+  f.snow.value = store.snow;
+  f.weather.value = store.weather;
+  $('#o-boxes-wrap').hidden = !multiBox();
+  f.boxLayout.value = store.boxLayout;
+  f.boxMap.value = store.boxMap;
+  $('#options').showModal();
+}
+/** The panels' colours, kept and worn: from the menu, or flipped (Shift+L, a chat's ☀ / ☾). */
+function setLook(v) {
+  store.look = v;
+  save('malkuth.look', v);
+  dressLook(v);
+  const f = $('#options-form');
+  if (f.look) f.look.value = v; // (the menu, if it's open, says so too)
+}
+const flipLook = () => setLook(flipped());
+
+/** [ and ]: the rail's previous or next box. */
+function stepBox(dir) {
+  if (!onRail()) return;
+  const all = ['all', ...boxNames()];
+  const i = Math.max(0, all.indexOf(store.box));
+  pickBox(all[(i + dir + all.length) % all.length]);
+}
+
+/** The options menu: what each control sets as it changes; its Done and the button that opens it. (Once, as the page loads: app.js.) */
+function bindOptions() {
+  $('#options-form').addEventListener('input', (e) => {
+    const f = e.currentTarget;
+    const set = (k, v) => { store[k] = v; save(`malkuth.${k}`, v); };
+    set('sound', f.sound.checked);
+    set('responses', f.responses.checked);
+    set('items', f.items.checked);
+    for (const t of Object.values(THEMES)) t.showItems?.(store.items);
+    world.wake?.();
+    set('soundVol', Number(f.soundVol.value));
+    set('music', f.music.checked);
+    set('musicVol', Number(f.musicVol.value));
+    set('notify', f.notify.checked);
+    set('drag', f.drag.value);
+    world.dragMode = store.drag;
+    if (f.pinExpand.value !== store.pinExpand) { set('pinExpand', f.pinExpand.value); updateInsets('smooth'); }
+    if (f.look.value !== store.look) setLook(f.look.value);
+    set('artStyle', f.artStyle.value);
+    getTheme().setArt?.(store.artStyle);
+    set('rim', f.rim.value);
+    getTheme().setRim?.(store.rim);
+    set('detail', f.detail.value);
+    getTheme().setDetail?.(store.detail);
+    if (f.land.value !== store.land) {
+      set('land', f.land.value);
+      getTheme().setLand?.(store.land);
+      world.layout?.({ refit: false }); // (the land laid again, to its new size)
+    }
+    if (f.news.checked !== store.news) { set('news', f.news.checked); showNews(); }
+    set('daylight', f.daylight.value);
+    set('season', f.season.value);
+    set('snow', f.snow.value);
+    set('weather', f.weather.value);
+    if (f.boxLayout.value !== store.boxLayout || f.boxMap.value !== store.boxMap) {
+      set('boxLayout', f.boxLayout.value);
+      set('boxMap', f.boxMap.value);
+      pickBox(store.box); // the list, the rail and the map, as the new layout has them
+    }
+    getTheme().setSeason?.(seasonPrefs());
+    world.wake?.();
+    if (e.target === f.notify && store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if (e.target === f.era && getTheme().setEra?.(f.era.value)) { // (another era: the whole sheet worn, live)
+      applyTheme(store.theme);
+      world.retheme?.();
+      eraChoice();
+    }
+    if (e.target.dataset?.eraSetting) { // (one of the era's own: its words, its keep, its celebration)
+      getTheme().setEraSetting(e.target.dataset.eraSetting, e.target.value);
+      applyTheme(store.theme);
+      world.wake?.();
+    }
+    if (e.target === f.ambience) getTheme().setAmbience?.(f.ambience.checked);
+    if (e.target === f.tierSound) getTheme().setTierSound?.(f.tierSound.checked);
+    if (e.target === f.theme && f.theme.value !== store.theme) {
+      applyTheme(f.theme.value);
+      unlockAudio();
+      chime('start');
+      $('#o-music-wrap').hidden = !hasMusic();
+      $('#o-art-wrap').hidden = !getTheme().setArt;
+      $('#o-rim-wrap').hidden = !getTheme().setRim;
+      townChoice();
+      $('#o-responses-wrap').hidden = !getTheme().prepare;
+      $('#o-season-wrap').hidden = !getTheme().setSeason;
+      eraChoice();
+    }
+    unlockAudio();
+    playMusic();
+    render();
+  });
+  $('#options-form').soundVol.addEventListener('change', () => chime('select')); // let go: so you hear how loud
+  $('#o-done').addEventListener('click', () => $('#options').close());
+  $('#btn-options').addEventListener('click', () => openOptions());
+}
+
+export { openOptions, stepBox, bindOptions, flipLook };
