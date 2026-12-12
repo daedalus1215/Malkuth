@@ -205,12 +205,6 @@ export function flag(ctx, x, y, h, team, t, id) {
   const w = Math.sin(t * 5 + id) * 1.6;
   inkPoly(ctx, [[x, y - h + 1], [x + 14, y - h + 3 + w], [x + 10.5, y - h + 6 + w * 0.6], [x + 14, y - h + 9 + w], [x, y - h + 9]], team, team, 0.8);
 }
-/** A star (the gold glint). */
-function star(ctx, x, y, r, fill) {
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); stroke(ctx, '#d9a400', 0.7);
-}
 
 /**
  * What moves on the tower st (geometry g) at (cx, cy), over its bake, before its 3D moving parts: its flag (the scout's
@@ -270,27 +264,11 @@ export function crystalFlat(ctx, cx, cy, z, t) {
 /** Where the error's flames sit on the tower (§5.2): [the angle round it (π/4 faces you), fraction up its wall, size]. */
 export const FLAMES = Object.freeze([[Math.PI / 4 + 0.6, 0.4, 1.1], [Math.PI / 4 - 0.55, 0.62, 0.9], [Math.PI / 4 + 0.1, 0.88, 0.8]]);
 
-/**
- * The signs over it (§5.2), at x on the screen over its top (top): needs you, a gold "!" bobbing; done, a gold glint;
- * asleep, a "z"; thinking, a faint arcane spark by its peasant (spark: where, on the screen). Idle: nothing.
- */
-export function drawSigns(ctx, vs, x, top, t, seed = 0, spark = null) {
-  if (vs === 'blocked') {
-    const bb = Math.sin(t * 4 + seed) * 3;
-    ctx.font = '900 26px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 2.4; ctx.strokeStyle = '#7a5a00'; ctx.strokeText('!', x, top - 8 + bb);
-    ctx.fillStyle = '#ffd13a'; ctx.fillText('!', x, top - 8 + bb); ctx.textAlign = 'left';
-  } else if (vs === 'done') {
-    const was = ctx.globalAlpha; ctx.globalAlpha = was * (0.5 + 0.5 * Math.sin(t * 3 + seed));
-    star(ctx, x + 10, top + 2, 7, '#ffe680'); ctx.globalAlpha = was;
-  } else if (vs === 'asleep') {
-    ctx.font = 'italic 700 12px Georgia, serif'; ctx.fillStyle = '#c9c2b0'; const k = (t * 6) % 10;
-    ctx.fillText('z', x + 8, top - 2 - k); ctx.fillText('z', x + 15, top - 10 - k);
-  } else if (vs === 'thinking' && spark) {
-    const k = (t * 0.8 + seed * 0.1) % 1;
-    ctx.font = '12px serif'; ctx.textAlign = 'center'; ctx.fillStyle = alpha('#b48cff', 0.85 * (1 - k));
-    ctx.fillText('✦', spark[0] + 4, spark[1] - 30 - k * 14); ctx.textAlign = 'left';
-  }
+/** Human's thinking mark (§5.2): a faint arcane spark rising by its peasant (spark: where, on the screen). */
+export function thinkingSpark(ctx, spark, t, seed = 0) {
+  const k = (t * 0.8 + seed * 0.1) % 1;
+  ctx.font = '12px serif'; ctx.textAlign = 'center'; ctx.fillStyle = alpha('#b48cff', 0.85 * (1 - k));
+  ctx.fillText('✦', spark[0] + 4, spark[1] - 30 - k * 14); ctx.textAlign = 'left';
 }
 /** An asleep tower's darkening (§5.2), one multiply over the night's. */
 export const ASLEEP = '#8a8f99';

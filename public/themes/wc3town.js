@@ -41,6 +41,7 @@ import { stopSays, yardSays, working } from './city/js/does.js';
 import { COIN } from './wc3town/js/coin.js';
 import { PLAYER, BANDS, modelBand, castleColour, variantOf, specOf, geomOf, massOf, drawMass, drawShadow, drawLive, drawYard, coloursIn as castleColoursIn } from './wc3town/js/castle-plan.js';
 import * as T from './wc3town/js/tower-plan.js';
+import { drawSigns } from './wc3town/js/signs.js';
 import * as W from './wc3town/js/works-plan.js';
 import HOMES from './wc3town/js/homes-plan.js';
 import TRADE from './wc3town/js/trade-plan.js';
@@ -231,7 +232,7 @@ function towerHooks({ palette, colour = 'project' }) {
     /** Its signs over it (§5.2) and its name under it; no bubbles: the game's signs say it. */
     drawOverlay(ctx, e, { vs, t, a, selected, hovered, zoom }) {
       const [cx, cy] = middle(e), [x, y] = iso(cx, cy), top = e.towerTop ?? y - 120;
-      T.drawSigns(ctx, vs, x, top, t, e.seed || 0, e.spark);
+      drawSigns(ctx, vs, x, top, t, e.seed || 0, e.spark, T.thinkingSpark);
       if (zoom >= (vs === 'rested' ? 1.2 : 0.5) || selected || hovered) {
         tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343' });
       }

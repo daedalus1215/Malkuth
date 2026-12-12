@@ -19,8 +19,8 @@
 //
 // While its agent works, its motion is drawn live over the bake: the foundry's furnace glow, sparks and smoke; the
 // workshop's steam and flywheel; the brewery's cowl steaming and a cart of barrels; the windmill's sails turning; the
-// crane swinging and lifting. Its signs are the race's (§16.4: tower-plan.js drawSigns, the shared flames, the peasant
-// hammering at its foot), and its model's player colour is on its banner or awning (§11.2). A first representation.
+// crane swinging and lifting. Its signs are the race's (§16.4: signs.js's, the shared flames, the peasant hammering at
+// its foot), and its model's player colour is on its banner or awning (§11.2). A first representation.
 import { iso, hash, glow, castShadow, faceCols, clamp } from '../../../draw.js';
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
