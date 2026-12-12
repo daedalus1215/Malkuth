@@ -2,10 +2,11 @@
 // and what it means, in Human's words, over City's table (handed in: a signal drawn as City draws it says City's line).
 // Its towers wear state signs, not a beacon and bubbles: a gold "!" when an agent awaits orders, a glint when its job's
 // done, "z z" asleep, a violet spark by its peasant while it ponders, flames when it burns. Human keeps no railway and
-// no supply network; its works' signs are its wagons on the roads. Nothing here reads a theme or Town flow.
+// no supply network; its works' signs are its wagons on the roads. In City's car park's place, horses at a hitching
+// rail before each castle, or nothing, as the Hitching rail setting has it. Nothing here reads a theme or Town flow.
 
-/** Human's table, over City's (city: City's map key, city/js/key.js). */
-function humanKey(city) {
+/** Human's table, over City's (city: City's map key, city/js/key.js; carpark: the Hitching rail setting, 'horses' or 'none'). */
+function humanKey(city, { carpark = 'horses' } = {}) {
   return {
     ...city,
     state: { sign: 'Signs over a tower', card: 'Its signs', says: 'Its agent\'s state, as below. A tower whose agent is idle shows nothing; one whose agent is at work has its peasant hammering at its foot.' },
@@ -24,6 +25,7 @@ function humanKey(city) {
     fire: { sign: 'Repair party', says: 'An agent burning (in error): three peasants with hammers and a ladder run from the castle gate and hammer at its tower till it clears. Click them for their agent.' },
     police: { sign: 'Footman at a door', says: 'An agent awaiting orders: a footman marches from the nearest barracks (else the castle) and stands at its door till you answer. No soldiers walk the roads otherwise. Click him for his agent.' },
     walkers: null,
+    carpark: carpark === 'none' ? null : { sign: 'Horses at a castle\'s hitching rail', says: 'One for each agent on its town (not those put to rest), three at most. A town zoned industrial has its wagon yard by the gate instead.' },
     trains: null,
     boats: { sign: 'Barges on the river', says: 'One, and one more for every two agents at work, eight at most.' },
     lit: { sign: 'Lanterns and lit windows after dark', says: 'A lantern over each tower\'s door after dark while its agent is awake; one asleep is dark. The castle\'s windows are always lit at night; the cottages round the town light by chance.' },

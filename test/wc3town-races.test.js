@@ -49,6 +49,7 @@ const TEST = {
     tower: spy('tower', M.tower), works: spy('works', M.works), hall: spy('hall', M.hall), palettes: spy('palettes', M.palettes),
     quarters: Object.fromEntries(Object.entries(M.quarters).map(([z, q]) => [z, spy(`quarters.${z}`, q)])),
     ways: spy('ways', M.ways), country: spy('country', M.country), estate: spy('estate', M.estate), landmarks: spy('landmarks', M.landmarks),
+    carpark: spy('carpark', M.carpark),
     pieces: { buildings: spy('buildings', M.pieces.buildings), trades: spy('trades', M.pieces.trades) },
     roster: fn('roster', M.roster), voices: fn('voices', M.voices), ambience: fn('ambience', M.ambience), key: fn('key', M.key), does: fn('does', M.does),
     signs: { thinking: fn('signs.thinking', M.signs.thinking) },
@@ -80,6 +81,18 @@ test('dressed and drawn, every hook draws through the modules it was handed', ()
   assert.equal(town.buildingsArt(ctx, 'wc3town.human:church', [4, 4], 3, { id: 'c' }), null, "Human's church is Human's to draw");
   assert.equal(town.tradesArt(ctx, 'wc3town.human:farm', [8, 8], 3, { id: 'f', n: 2 }), null, "and Human's farm");
   assert.equal(worn.hallWord({ allTimeMs: 0 }), 'castle', 'its hall in its own words');
+  const block = { key: '/home/me/t', ox: 0, oy: 0, ents: [{ id: 'a', a: {} }] };
+  for (const x of f.headquarters.plotScenery(block, { allTimeMs: 0 })) x.draw(ctx, 3);
+  assert.ok(CALLED.has('carpark.piecesOf') && CALLED.has('carpark.drawCarpark'), "what stands in City's car park: its carpark module");
+});
+
+test("a race with nothing for City's car park shows nothing there: never City's bays and cars", () => {
+  const { carpark, ...modules } = M;
+  const bare = raceTown({ ...HUMAN, id: 'wc3town.bare', label: 'Bare', race: { label: 'Bare', faction: 'none' }, settings: HUMAN.settings.filter((s) => s.key !== 'carpark'), modules });
+  const worn = dressed(bare.sheet), block = { key: '/home/me/t', ox: 0, oy: 0, ents: [1, 2].map((i) => ({ id: `b${i}`, a: {} })) };
+  const kinds = worn.features.headquarters.plotScenery(block, { allTimeMs: 0 }).map((x) => x.kind);
+  assert.ok(kinds.includes('tree'), "City's trees, as ever");
+  for (const k of ['bays', 'car', 'lorry', 'rail', 'horse']) assert.ok(!kinds.includes(k), `no ${k}`);
 });
 
 test("its settings are its sheet's, each with its default, kept as its own", () => {

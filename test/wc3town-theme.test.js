@@ -68,7 +68,7 @@ test('no configure(), so the old Building options never show; the Season section
   assert.equal(typeof town.setTierSound, 'function', 'Tier sound, in the Sound section (§9.3)');
   const { legend, list } = town.raceSettings();
   assert.equal(legend, 'Human', 'the race section, titled with its name');
-  assert.deepEqual(list.map((s) => [s.key, s.label]), [['palette', 'Palette'], ['castleColour', 'Castle colour'], ['hall', 'Castle'], ['celebration', 'Celebration']], 'only the settings with behaviour so far, the Hall in Human\'s word');
+  assert.deepEqual(list.map((s) => [s.key, s.label]), [['palette', 'Palette'], ['castleColour', 'Castle colour'], ['hall', 'Castle'], ['celebration', 'Celebration'], ['carpark', 'Hitching rail']], 'only the settings with behaviour so far, the Hall in Human\'s word');
   assert.deepEqual(list[0].choices, [['A', 'Field guide Lordaeron'], ['B', "The game's Lordaeron"], ['C', 'Silverpine']], 'the three palettes (§9.3, §11)');
 });
 
