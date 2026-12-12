@@ -126,9 +126,12 @@ test('opencode launch: the pick is checked against the launch folder\'s own mode
     await assert.rejects(go(m), /opencode's service doesn't offer/, m);
     assert.deepEqual(oc.calls().map((a) => a.slice(0, 3).join(' ')), [`api get ${here}`], m);
   }
-  // the service not answering: unchecked, as before
+  // the service not answering (or just starting): refused unchecked, before any session is made — a session on a
+  // model it doesn't offer leaves the TUI holding its prompt, unsent
   oc.reply('get', here, null);
-  await assert.rejects(go('local/anything'), /Could not start an opencode session/);
+  oc.clear();
+  await assert.rejects(go('local/proj-only'), /didn't list its models, so local\/proj-only couldn't be checked/);
+  assert.deepEqual(oc.calls().map((a) => a.slice(0, 3).join(' ')), [`api get ${here}`]);
 });
 
 test('profiles: none named means no picker, and Hermes starts bare as it always has', () => {
