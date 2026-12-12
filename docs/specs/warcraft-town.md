@@ -642,10 +642,20 @@ From the zone building sets. A block zoned residential, commercial, harbor or ci
 |---|---|---|---|
 | Residential | *Cottage quarter* | thatched cottage · timber-framed townhouse · jettied tenement row · almshouse · manor house | vegetable patch / barn, shop front / dovecote, well / bakehouse, herb garden / chapel, stable / walled garden |
 | Commercial | *Merchant quarter* | inn · market hall on pillars · guildhall · counting house · merchant's house and yard | beer garden / coaching yard, market cross / weigh house, banners / bell, strongroom / vault tower, warehouse / cart |
-| Harbor | *Harbour* | wharf storehouse · lighthouse · shipwright's slip · customs house · fish market, each on a strip of quay | jetty / moored cog, keeper's cottage / bell buoy, saw-pit shed / masts, bonded store / turret, smokehouse / fishing boat |
+| Harbor | *Harbour* | wharf storehouse · lighthouse · shipwright's slip · customs house · fish market, on the basin's quay (below) | jetty / moored cog, keeper's cottage / bell buoy, saw-pit shed / masts, bonded store / turret, smokehouse / fishing boat |
 | Civic | *Temple quarter* | chapel and belfry · scriptorium · academy · infirmary · courthouse | lychgate / churchyard, cloister / bindery, clock / observatory, physic garden / bathhouse, stocks / gaol |
 
 **Change look** goes on through the four quarters' kinds after the works, so any Human agent can be any of them anywhere. The dev page `wc3town/test-quarters.html?set=homes|trade|harbour|civic` shows each set up its ladder beside a guard tower.
+
+**The Harbour's basin.** Decided with the owner in *Human's harbour: a basin in the lot, with the quarter round it* (#23), from its prototype (branch `prototype/harbour-basin` at `a1ae07d`, never merged; `?basin=castle|shared` on the page). No lot is on the water, so a block zoned harbor gets a basin dug into it. Only Human changes: City's harbour zone keeps no water.
+- **The castle's own basin:** an L before the castle's gate and down its side, on the ground the default slots never take. On the block (squares from its corner) it runs 0.3–5.1 across and 4.55–6.15 deep before the gate, and 4.2–5.1 across and 0.3–4.55 deep beside the castle. It's the same however many agents come and go, and the first column of slots backs onto it. Flooding all the lot's free ground was the other layout. On a sparse block it made a lake, with the castle and the car park on islands.
+- **Whatever stands there keeps its ground,** and the water goes round it. That means the castle and its gate's forecourt (the barrel cart), the agents' buildings wherever they stand, the landmarks' places, the hitching rail's (City's bays: #22), the Build pieces, and the kerbs and street trees. A piece of water narrower than a square, or smaller than one and a half, is left dry, so there are never puddles.
+- **The water is the lot's ground,** with no bake. It lies below the quay by the river's dip, its far walls showing, with a dressed-stone coping round it, in the palette's river colours (§14.3). It takes the night multiply (§11.1), and in winter it stays open as the river does (§17.3).
+- **At its mouth,** the front basin's end toward the street, there's a lock: two timber gates, closed. Beside it a **harbour light** stands on the pierhead: a stone post with a lantern, lit after dark, its light over the night. The lighthouse is an agent's building, so it stands wherever Town flow puts it.
+- **Two moored barges,** the river's own (§14.3: under a plain sail or poled, never team-coloured), are placed by the town's seed. Their stern lanterns are lit after dark. They're scenery, never a signal.
+- **The harbour buildings** drop their own strip of water on a harbour block. Each one bordering the basin turns its water side to it; one that doesn't stands on dry ground. Off a harbour block (by Change look) a harbour building keeps its strip, since there's no basin. The five's look, lifted from boxes so they read as a harbour at town zoom, waits for the art pass (#24).
+- **Walkers and responders keep their ground.** They come onto the lot from the kerb nearest a building, and the basin lies between the castle and the default slots, never between a slot and its kerb. The repair party sets out from the street by the castle, not through its gate.
+- **The build is #28.**
 
 ## 17. Seasons
 
