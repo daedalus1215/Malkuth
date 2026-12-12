@@ -17,7 +17,8 @@ export const seasonWanted = () => NOW;
  * and flowers, gold; and the stone courses round a tower (thin rings: snow on each would stripe it white).
  */
 export const BARE = Object.freeze(['course', 'darkcourse', 'team', 'banner', 'lit', 'glow', 'crystal', 'ember', 'water', 'glass', 'sail', 'ox', 'horn', 'hoof',
-  'fleece', 'hide', 'skin', 'apple', 'flower1', 'flower2', 'bread', 'red', 'gold', 'flame.o', 'flame.y', 'gun', 'eye']);
+  'fleece', 'hide', 'skin', 'apple', 'flower1', 'flower2', 'bread', 'red', 'gold', 'flame.o', 'flame.y', 'gun', 'eye',
+  'coat', 'mane', 'tack', 'cloth', 'muzzle']); // (a horse at the hitching rail, and its saddle: hitch.js)
 /**
  * Whether a look's parts never carry a season: a figure's frame (any race's: figures-math.js figureParts says so), or a
  * moving part (the cannon, the crystal, a flame).
