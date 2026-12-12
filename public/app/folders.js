@@ -112,7 +112,18 @@ function setHarness(id) {
   // never carries a `#default` variant (opencode records that variant itself), but launch validation
   // accepts one on an offered base model, so keep a remembered one the same way.
   const offered = (v) => h.models.includes(v) || (v.endsWith('#default') && h.models.includes(v.slice(0, -'#default'.length)));
-  if (id === 'opencode' && form.model.value && h?.models?.length && !offered(form.model.value)) form.model.value = '';
+  const note = $('#l-model-note');
+  note.hidden = true;
+  if (id === 'opencode' && form.model.value && h?.models?.length && !offered(form.model.value)) {
+    // say so, rather than let it vanish: opencode drops models and moves them between providers, and the last one
+    // used going missing is the first sign of it (with where it's gone, if the same model is offered elsewhere)
+    const gone = form.model.value;
+    const bare = gone.slice(gone.indexOf('/') + 1).split('#')[0];
+    const moved = h.models.find((m) => !m.includes('#') && m !== gone && m.slice(m.indexOf('/') + 1) === bare);
+    form.model.value = '';
+    note.textContent = `opencode no longer offers ${gone}, the model you used last${moved ? `; it has ${moved}` : ''}.`;
+    note.hidden = false;
+  }
   const profiles = h?.profiles || [];
   const models = h?.profileModels || {};
   $('#l-profile-wrap').hidden = !profiles.length;
@@ -169,7 +180,7 @@ function bindFolders() {
   // matching the field's text — so focusing it would offer just that one model. Set the remembered
   // value aside while focused (an untouched field gets it back on blur; typing or picking owns it).
   form.model.addEventListener('focus', () => { modelStash = form.model.value; form.model.value = ''; });
-  form.model.addEventListener('input', () => { modelStash = null; });
+  form.model.addEventListener('input', () => { modelStash = null; $('#l-model-note').hidden = true; });
   form.model.addEventListener('blur', () => {
     if (modelStash && !form.model.value) form.model.value = modelStash;
     modelStash = null;
