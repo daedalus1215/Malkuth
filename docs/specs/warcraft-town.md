@@ -64,7 +64,7 @@ Every sheet supplies its own version of each **Core feature** and never drops on
 |---|---|---|
 | The agent's building | scout tower line: storeys to 700K, then guard tower, then cannon or arcane tower (Human's two Kinds) | §5 |
 | What it shows | the game's own signs | §5.2 |
-| Headquarters | the castle, the same every day, varied by seed | §12 |
+| Headquarters | the castle, the same every day, varied by seed; a hitching rail before it in City's car park's place | §12 |
 | Responders | three peasants with a ladder run to repair; a footman marches out to stand by | §6 |
 | Build menu | Buildings · Trades, paid in gold | §7 |
 | Town pulse | each piece reacts as its City pair does | §7 |
@@ -87,7 +87,7 @@ Made in *Fantasy step 1: the seam slice, Human becomes one sheet of many* (#26),
 **A race's sheet is its own file,** the way an era's is in Japan: `themes/wc3town/human.js` for Human. It holds:
 - the race's data: its id, words, labels, zones in its words, its landmarks' names and hours, its castle's ring words, its music, and what it keeps
 - its settings, each with its default. `wc3town/keys.js` keeps them per race and reads them from the sheet.
-- its **modules**: what Warcraft Town's hooks draw it with. These are its agent's building and works, its quarters, its castle, palettes, ways, country and estate, its Build menu's two rows, its landmarks, its roster, its sounds, its map key, what its pieces do, its figures, and its thinking mark. Its 3D modules (`art`) are each loaded by `import()` the first time they're drawn, so nothing loads three.js till Warcraft Town is worn.
+- its **modules**: what Warcraft Town's hooks draw it with. These are its agent's building and works, its quarters, its castle, palettes, ways, country and estate, what stands in City's car park (`carpark`: Human's hitching rail), its Build menu's two rows, its landmarks, its roster, its sounds, its map key, what its pieces do, its figures, and its thinking mark. Its 3D modules (`art`) are each loaded by `import()` the first time they're drawn, so nothing loads three.js till Warcraft Town is worn.
 
 **`wc3town.js` is the theme.** `raceTown(sheet)` builds a race's town from its sheet's modules, and it's the same for every race. Human reaches the theme only through its sheet, and a test holds the theme to that. A race draws only its own Build pieces: another race's farm is that race's to draw.
 
@@ -372,11 +372,12 @@ From *Warcraft Town's chrome and settings: picker, favicon, panels, Race*, gathe
 | Castle colour | race section | *By project*; *One colour for all your towns*, then one of the eight player colours (one select, the eight in a group); *City's free hue* (§11.2) | By project (one colour: blue) | per race, `malkuth.wc3town.human.castleColour` (`project`, `red`…`pink`, `hue`) |
 | Hall, labelled ***Castle*** | race section | *Whole* (seeded, no growth), *Ring by ring* (§12) | Whole | per race, `malkuth.wc3town.human.hall` |
 | Celebration | race section | *Level-up light*, *Fireworks* (§15.5) | Level-up light | per race, `malkuth.wc3town.human.celebration` |
+| Car park, labelled ***Hitching rail*** | race section | *A horse for each agent*, *None* (§12.1) | A horse for each agent | per race, `malkuth.wc3town.human.carpark` |
 | Tier sound | Sound section, Warcraft Town only | On, Off (§13) | On | one for all of Warcraft Town, `malkuth.wc3town.tierSound` |
 | Ambience | Sound section, Warcraft Town only | On, Off (§13) | On | one for all of Warcraft Town, `malkuth.wc3town.ambience` |
 | Season, In winter | Season and time of day, existing, shown when the showing sheet keeps seasons (§17.5) | as today | as today | the existing global `malkuth.season`, `malkuth.snow` |
 
-- The race section shows the current race's values. **Each sheet supplies the wording of its own settings**, as in Japan spec §4.3: Human labels the Hall row *Castle* (its word for the hall), as Edo's is labelled *Keep*.
+- The race section shows the current race's values. **Each sheet supplies the wording of its own settings**, as in Japan spec §4.3: Human labels the Hall row *Castle* (its word for the hall), as Edo's is labelled *Keep*, and the Car park row *Hitching rail*.
 - Panel colours, sound and the volumes stay the existing global controls and keys.
 - **No Words setting** (*Warcraft Town's words: Human's lot, hall, agent and states*): every term is plain English.
 - **No Flow setting** (*Warcraft Town: the races on Town flow as a new theme beside Warcraft*).
@@ -481,6 +482,23 @@ Decided in *Human's headquarters: the castle*.
 | The great hall's chimney | smokes while any agent on the lot is at work |
 | The portcullis | up while any agent works; down when all are idle, asleep or at rest, or at night |
 | Night lights | §11.1 |
+
+### 12.1 Before the castle: the hitching rail
+
+Decided with the owner in *Human: the castle squares still show City's car park* (#22).
+
+**City's car park never shows in Human:** no painted bays, cars or lorries, under any palette, season or zone. Nothing out of its world appears (§14.6). In its place, as the **Car park** setting (labelled *Hitching rail*) has it:
+
+| Choice | Shows |
+|---|---|
+| ***A horse for each agent*** (the default) | a wooden **hitching rail** where City marks out its bays, with a **saddled horse** tied at it for each car City would park there: one for each agent on the town that isn't put to rest, three at most, in the slots City fills its bays in. Each slot's coat (bay, chestnut, grey, black or dun) is seeded by the town, the same every day. |
+| ***None*** | nothing, as Japan's eras do |
+
+- **Where it stands:** in City's bays (0.9–4.5 squares across, 6.3–7.9 deep on the block), the rail toward their back so the landmarks before them (§15) don't stand over it, the horses behind it with their heads over it. Where a tower stands over the bays, City has no car park and there's no rail.
+- **On an industrial block there's none:** the castle's wagon yard by its gate stands for City's lorry yard (§16.5).
+- **Modelled in 3D** (§4) and baked through the shared cache, the rail and each horse a look of their own (per palette, and per coat). The rail takes snow in winter. The horses don't, as no beast does (§17.4).
+- **The map key** lists *Horses at a castle's hitching rail* under *On the ways*, and nothing under *None*. City's *Cars in a block's car park* never shows.
+- **What waits for the art pass** (#24): the horses' look, and whether they move (a tail swishing, a head lowered).
 
 ## 13. Sounds and Ambience
 
