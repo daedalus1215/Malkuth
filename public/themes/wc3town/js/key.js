@@ -28,7 +28,7 @@ function humanKey(city, { carpark = 'horses' } = {}) {
     carpark: carpark === 'none' ? null : { sign: 'Horses at a castle\'s hitching rail', says: 'One for each agent on its town (not those put to rest), three at most. A town zoned industrial has its wagon yard by the gate instead.' },
     trains: null,
     boats: { sign: 'Barges on the river', says: 'One, and one more for every two agents at work, eight at most.' },
-    lit: { sign: 'Lanterns and lit windows after dark', says: 'A lantern over each tower\'s door after dark while its agent is awake; one asleep is dark. The castle\'s windows are always lit at night; the cottages round the town light by chance.' },
+    lit: { sign: 'Lanterns and lit windows after dark', says: 'A lantern over each tower\'s door after dark while its agent is awake; one asleep is dark. The castle\'s windows are always lit at night; the cottages round the town light by chance. A harbour light burns at the mouth of a harbour block\'s basin.' },
     celebration: { sign: 'Light or fireworks over a castle', says: 'The town has just earned a landmark (at 10, 25, 60 and 120 hours of agent time on its project): as the Celebration setting has it, a level-up light, or fireworks off the walls in gold, white and the castle\'s colour.' },
     cheer: { sign: 'The tournament lists\' crowd', says: 'Its crowd gets to its feet when an agent finishes or a town earns a landmark. (A tavern\'s regulars at its door are the agents at work.)' },
     suburbs: { sign: 'Cottages spreading', says: 'One more cell of cottages and fields for every 5 hours of all-time agent time, each built up bit by bit.' },
