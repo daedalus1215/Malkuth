@@ -80,6 +80,33 @@ Every sheet supplies its own version of each **Core feature** and never drops on
 
 **Optional features:** Human drops both the railway and the supply network (*Warcraft Town's counterpart tables on the shared town*). It keeps **Seasons** (*Which Game flow pieces carry into Town flow*), as Town flow's third optional feature, `keeps.seasons` (§17).
 
+### 2.3 A race's sheet and its modules
+
+Made in *Fantasy step 1: the seam slice, Human becomes one sheet of many* (#26), from *which race is second, and how it starts*, decision 6.
+
+**A race's sheet is its own file,** the way an era's is in Japan: `themes/wc3town/human.js` for Human. It holds:
+- the race's data: its id, words, labels, zones in its words, its landmarks' names and hours, its castle's ring words, its music, and what it keeps
+- its settings, each with its default. `wc3town/keys.js` keeps them per race and reads them from the sheet.
+- its **modules**: what Warcraft Town's hooks draw it with. These are its agent's building and works, its quarters, its castle, palettes, ways, country and estate, its Build menu's two rows, its landmarks, its roster, its sounds, its map key, what its pieces do, its figures, and its thinking mark. Its 3D modules (`art`) are each loaded by `import()` the first time they're drawn, so nothing loads three.js till Warcraft Town is worn.
+
+**`wc3town.js` is the theme.** `raceTown(sheet)` builds a race's town from its sheet's modules, and it's the same for every race. Human reaches the theme only through its sheet, and a test holds the theme to that. A race draws only its own Build pieces: another race's farm is that race's to draw.
+
+**Every race shares these** (`themes/wc3town/js/`), and none of them reads a race's files:
+
+| Shared | File |
+|---|---|
+| The error's flame and smoke (§5.2) | `flame.js`, `flame-plan.js` |
+| The signs: the "!", the glint, the "z". Thinking is the race's mark, handed in. | `signs.js` |
+| The upgrade moment, a storey's sixths, and the walk along a step table (§5.1, §5.4). A race's Ladder and tiers stay its own. | `ladder.js` |
+| The celebration's shows (§15.5). Which one a race plays is its setting. | `shows.js` |
+| The eight player colours, a model's colour, the castle's colour (§11.2) | `players.js` |
+| The figure rig: facings, phases, clocks, the body, the motions. A race hands in its kinds, poses, what each holds, its models and colours. | `solid/figures-math.js`, `figures.js` |
+| Which race is worn, for the bake cache | `worn.js` |
+
+**The bake cache empties when another race is worn.** A race is worn page-wide, but the cache is one per page and outlives a switch. So when the race changes, its images, its queue and what each place last showed are dropped, and a race naming a look as another does (`tower`, `works`, `castle`) is never handed the other's image. Bake keys carry no race.
+
+**Waiting until a race needs them,** still in Human's files: the zone sets' engine (`quarters-plan.js`), the sound's instruments (`sound.js`), and the palettes' helpers (`palettes.js`). A race's busy worker is drawn by its own buildings, since where it stands depends on the building.
+
 ## 3. The old Warcraft theme: nothing read from it
 
 Decided in *Warcraft Town: the races on Town flow as a new theme beside Warcraft* and *Which Game flow pieces carry into Town flow*, and changed by *Malkuth cut: Warcraft Town without the games, on the day*: Warcraft Town keeps none of the game's files, and the old Warcraft theme, with its Game flow, stays in the archive.

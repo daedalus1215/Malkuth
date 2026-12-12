@@ -19,13 +19,15 @@
 //
 // While its agent works, its motion is drawn live over the bake: the foundry's furnace glow, sparks and smoke; the
 // workshop's steam and flywheel; the brewery's cowl steaming and a cart of barrels; the windmill's sails turning; the
-// crane swinging and lifting. Its signs are the race's (§16.4: tower-plan.js drawSigns, the shared flames, the peasant
-// hammering at its foot), and its model's player colour is on its banner or awning (§11.2). A first representation.
+// crane swinging and lifting. Its signs are the race's (§16.4: signs.js's, the shared flames, the peasant hammering at
+// its foot), and its model's player colour is on its banner or awning (§11.2). A first representation.
 import { iso, hash, glow, castShadow, faceCols, clamp } from '../../../draw.js';
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { materialsOf, lightOf } from './palettes.js';
-import { stepAt, tierOf, peasantAt, flameFlat, errorSmoke, GUARD_APEX, SIXTHS, RISEN, TOP } from './tower-plan.js';
+import { stepAt, tierOf, peasantAt, GUARD_APEX, TOP } from './tower-plan.js';
+import { SIXTHS, RISEN } from './ladder.js';
+import { drawError } from './flame-plan.js';
 
 /** The five works (§16.2), in Change look's order after the two tower Kinds (§5.5). */
 export const WORKS = Object.freeze(['foundry', 'workshop', 'brewery', 'windmill', 'storehouse']);
@@ -354,11 +356,8 @@ export function drawAgentWorks(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, te
     drawMass(ctx, cx, cy, massOf(st, g), coloursOf(palette, team), asleep ? 0.6 : 1);
   }
   drawLive(ctx, cx, cy, st, g, team, { t, busy: busy && !panel, seed, moment, asleep, palette, panel });
-  if (vs === 'error') { // (the shared 3D flames on it, and smoke off its top)
-    flamesOf(st, g).forEach(([x, y, z, s], i) => {
-      overNight(ctx, (c) => { if (!m || m.drawFlame(c, cx + x, cy + y, z, t, i * 3) === false) flameFlat(c, ...iso(cx + x, cy + y, z), s, t, i * 2); });
-    });
-    errorSmoke(ctx, ...iso(cx, cy, Math.max(g.hall, 20) + 10), t);
+  if (vs === 'error') { // (the shared flames on it, and smoke off its top)
+    drawError(ctx, flamesOf(st, g).map(([x, y, z, s]) => [cx + x, cy + y, z, s]), iso(cx, cy, Math.max(g.hall, 20) + 10), t, m);
   }
   let spark = null;
   if ((busy || moment) && !panel) { // (its peasant hammering at its foot; in the moment, up on the annex's scaffold)

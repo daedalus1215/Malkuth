@@ -216,16 +216,16 @@ test("gold: tickets are called gold, and its icon is an inked gold coin, not the
   assert.equal(ticketWord(), 'tickets', 'City keeps its tickets');
 });
 
-test("wc3town.js loads the Buildings pieces' 3D only with import(); buildings-plan.js loads no renderer", () => {
-  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  assert.ok(!/^import[^;]*wc3town\/js\/buildings\.js/m.test(sheet), 'no static import of buildings.js');
-  assert.match(sheet, /import\('\.\/wc3town\/js\/buildings\.js'\)/);
+test("Human's sheet loads the Buildings pieces' 3D only with import(); buildings-plan.js loads no renderer", () => {
+  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8'), race = fs.readFileSync('public/themes/wc3town/human.js', 'utf8');
+  assert.ok(!/^import[^;]*['"]\.\/(wc3town\/)?js\/buildings\.js/m.test(sheet + race), 'no static import of buildings.js');
+  assert.match(race, /import\('\.\/js\/buildings\.js'\)/);
   const plan = fs.readFileSync('public/themes/wc3town/js/buildings-plan.js', 'utf8');
   assert.ok(!/solid\/|three|bakery|buildings\.js/.test(plan.split('\n').filter((l) => l.startsWith('import')).join('\n')));
 });
 
 test("a Buildings piece takes its nearest castle's colour (§11.2)", async () => {
-  const { castleColour, PLAYER } = await import('../public/themes/wc3town/js/castle-plan.js');
+  const { castleColour, PLAYER } = await import('../public/themes/wc3town/js/players.js');
   const plots = new Map([['/home/me/a', { key: '/home/me/a', ox: 0, oy: 0, roof: '#112233' }], ['/home/me/b', { key: '/home/me/b', ox: 40, oy: 0, roof: '#445566' }]]);
   assert.equal(teamNear(4, 4, 'project', plots), castleColour('project', '/home/me/a'), 'beside a: its castle');
   assert.equal(teamNear(44, 6, 'project', plots), castleColour('project', '/home/me/b'), 'beside b: its castle');

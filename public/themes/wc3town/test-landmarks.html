@@ -33,9 +33,11 @@
 <script type="module">
 import * as M from './js/landmarks.js';
 import * as LM from './js/landmarks-plan.js';
+import * as SH from './js/shows.js';
 import { drawCastle } from './js/castle.js';
 import { bakeStats } from './js/bakery.js';
-import { PLAYER, castleColour, variantOf, specOf, geomOf, massOf, drawMass, drawLive, drawShadow, coloursIn } from './js/castle-plan.js';
+import { PLAYER, castleColour } from './js/players.js';
+import { variantOf, specOf, geomOf, massOf, drawMass, drawLive, drawShadow, coloursIn } from './js/castle-plan.js';
 import { inkZoom, box } from '../../fieldguide/ink.js';
 import { setDarkness } from '../../fieldguide/dim.js';
 import { iso, faceCols } from '../../draw.js';
@@ -60,9 +62,9 @@ const map = document.getElementById('map'), C = map.getContext('2d'), hud = docu
 let NOW = 0, started = false;
 function celebrate(kind) {
   const castle = cells.find((c) => c.key === `${palette}-keep0`), fountain = cells.find((c) => c.key === `${palette}-fountain`);
-  if (kind === 'fireworks') return LM.launch('fireworks', { key: castle.key, team: castle.team, castle: [castle.gx, castle.gy], R: castle.g.R }, NOW, 7);
-  LM.launch('light', { key: fountain.key, spot: [fountain.gx, fountain.gy], z0: 0, z1: LM.HEIGHTS.fountain, r: 0.8 }, NOW, 3);
-  return LM.launch('light', { key: castle.key, spot: [castle.gx + castle.g.kc[0], castle.gy + castle.g.kc[1]], z0: castle.g.kz, z1: LM.crownTop(castle.g), r: 0.6 }, NOW, 5);
+  if (kind === 'fireworks') return SH.launch('fireworks', { key: castle.key, team: castle.team, castle: [castle.gx, castle.gy], R: castle.g.R }, NOW, 7);
+  SH.launch('light', { key: fountain.key, spot: [fountain.gx, fountain.gy], z0: 0, z1: LM.HEIGHTS.fountain, r: 0.8 }, NOW, 3);
+  return SH.launch('light', { key: castle.key, spot: [castle.gx + castle.g.kc[0], castle.gy + castle.g.kc[1]], z0: castle.g.kz, z1: LM.crownTop(castle.g), r: 0.6 }, NOW, 5);
 }
 for (const b of document.querySelectorAll('#go button')) b.onclick = () => celebrate(b.dataset.k);
 window.__lm = { ready: false, done: false, celebrate, stats: bakeStats, cells: cells.length };
@@ -83,19 +85,19 @@ function frame(ms) {
       drawShadow(C, c.gx, c.gy, c.g);
       const r = m ? drawCastle(C, c.gx, c.gy, c.o, c.g, c.team, c.key, c.palette) : false;
       if (r === false) drawMass(C, c.gx, c.gy, massOf(c.o, c.g), { ...coloursIn(c.palette), team: c.team });
-      drawLive(C, c.gx, c.gy, c.o, c.g, c.team, { t, busy: true, hour: 10.2, key: c.key, palette: c.palette, full: LM.fullAt(c.key, NOW), crowned: true });
+      drawLive(C, c.gx, c.gy, c.o, c.g, c.team, { t, busy: true, hour: 10.2, key: c.key, palette: c.palette, full: SH.fullAt(c.key, NOW), crowned: true });
       LM.drawCrown(C, c.gx, c.gy, c.o, c.g, c.team, { palette: c.palette, t, place: c.key }, m);
       baked += r === 'baked';
     } else LM.drawLandmark(C, c.kind, c.gx, c.gy, { team: c.team, palette: c.palette, charge: c.charge || LM.chargeOf(c.key), t, place: c.key }, m);
     const [lx, ly] = iso(c.gx + 0.8, c.gy + 0.8);
     C.font = '600 11px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(c.label, lx, ly + 16);
   }
-  LM.drawShows(C, NOW);
+  SH.drawShows(C, NOW);
   const s = bakeStats(), castles = cells.filter((c) => c.kind === 'castle').length;
   window.__lm.done = standin || (s && s.queued === 0 && baked === castles && t > 1);
   if (window.__lm.done && !started && q.get('celebrate')) { started = true; celebrate(q.get('celebrate')); }
   hud.textContent = s ? `zoom ${zoom} dpr ${dpr} dark ${dark} colour ${colour} · ${baked}/${castles} castles baked
-bake ${s.bakeMs.toFixed(2)} ms · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images · queued ${s.queued} · shows ${LM.SHOWS.length}` : 'stand-in (no WebGL)';
+bake ${s.bakeMs.toFixed(2)} ms · cache ${(s.bytes / 2 ** 20).toFixed(1)} MB in ${s.images} images · queued ${s.queued} · shows ${SH.SHOWS.length}` : 'stand-in (no WebGL)';
   window.__lm.ready = true;
   requestAnimationFrame(frame);
 }

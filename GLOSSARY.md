@@ -33,7 +33,7 @@ A theme that runs Town flow with Warcraft's races, modelled in 3D in the Field g
 _Avoid_: Warcraft on Town flow, a Flow setting
 
 **Race**:
-Which side a town is drawn as in Warcraft Town, chosen as a setting. Each race is a sheet: its own agent building and tiers, headquarters, workers, palette, words and sounds. A race is to Warcraft Town what an era is to Japan; a race is not a theme.
+Which side Warcraft Town is drawn as, chosen as a setting and worn page-wide: every town on the map is the same race. Each race is a sheet: its own agent building and tiers, headquarters, workers, palette, words and sounds. A race is to Warcraft Town what an era is to Japan; a race is not a theme.
 _Avoid_: army, faction, era (outside Japan)
 
 **Japan**:

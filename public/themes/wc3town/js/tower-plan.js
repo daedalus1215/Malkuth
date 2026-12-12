@@ -20,30 +20,22 @@ import { iso, hash, glow, castShadow, faceCols, clamp, alpha } from '../../../dr
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { materialsOf, lightOf } from './palettes.js';
+import { puff, SMOKE, drawError } from './flame-plan.js';
+import { SIXTHS, RISEN, stepIn } from './ladder.js';
 
 const K = 1e3, M = 1e6;
 /** The tokens at each step (§5.1): 0, 20K, 40K, 60K (built), 220K, 380K, 540K, 700K (guard), 2M (the top). */
 export const STEPS = Object.freeze([0, 20 * K, 40 * K, 60 * K, 220 * K, 380 * K, 540 * K, 700 * K, 2 * M]);
 /** Human's ladder, as Town flow takes a sheet's (townflow/ladder.js): a step table. */
 export const LADDER = Object.freeze({ steps: STEPS });
-/**
- * Where tokens are on the ladder, as Town flow's stepOf works it out (townflow/ladder.js; the art reads no Town flow,
- * so it's walked here, and the tests hold the two the same): { n (1 at the first step), next (0–1 to the next) }.
- */
-export function stepAt(tokens) {
-  const t = Math.max(0, tokens || 0);
-  let n = 1;
-  while (n < STEPS.length && t >= STEPS[n]) n++;
-  return n >= STEPS.length ? { n, next: 0 } : { n, next: (t - STEPS[n - 1]) / (STEPS[n] - STEPS[n - 1]) };
-}
+/** Where tokens are on Human's ladder (ladder.js stepIn): { n (1 at the first step), next (0–1 to the next) }. */
+export const stepAt = (tokens) => stepIn(STEPS, tokens);
 export const BUILT = STEPS[3], GUARD = STEPS[7], TOP = STEPS[8];
 /** Human's two Kinds (§5.5), in Change look's order (the five works follow them when they come). */
 export const KINDS = Object.freeze(['cannon', 'arcane']);
 export const TITLES = Object.freeze({ cannon: 'cannon tower', arcane: 'arcane tower' });
 
 export const PL = 4, SH = 15; // (the plinth's height, and each storey's, in map pixels)
-export const SIXTHS = 6;      // (a storey goes up in sixths: each its own look)
-export const MOMENT = 5, RISEN = 4; // (the upgrade moment's length, and when its scaffold comes off: seconds)
 
 /**
  * Where tokens put a tower whose Kind is kind (cannon or arcane): { tier (0 scout, 1 guard, 2 the top), kind ('scout',
@@ -142,27 +134,7 @@ export function drawShadow(ctx, cx, cy, g) {
   castShadow(ctx, cx - g.r0, cy - g.r0, g.r0 * 2, g.r0 * 2, g.apex - 20, 0.24 * (1 - darkness() * 0.75));
 }
 
-// ---------- the upgrade moment (§5.4) ----------
-
-/**
- * Each tower's tier as it was last seen, and its upgrade moment if one's playing: seen (a Map, its key → { tier, at }).
- * A tower first seen just stands at its tier. One crossing a tier while on the screen (onScreen) starts its moment at
- * t (seconds); off the screen it just stands at the new one. A jump across both tiers is one moment, to the tier
- * reached. Returns { since (seconds into it), rise (the new top's sixths up, 0–5; null once it's risen), cue (true the
- * one frame the scaffold comes off) } while it plays, else null.
- */
-export function momentOf(seen, key, tier, t, onScreen = true) {
-  const m = seen.get(key);
-  if (!m) { seen.set(key, { tier, at: null, cued: false }); return null; }
-  if (tier > m.tier) { m.at = onScreen ? t : null; m.cued = false; }
-  m.tier = tier;
-  if (m.at == null) return null;
-  const since = t - m.at;
-  if (since < 0 || since >= MOMENT) { m.at = null; return null; }
-  const risen = since >= RISEN, cue = risen && !m.cued;
-  if (cue) m.cued = true;
-  return { since, rise: risen ? null : Math.min(SIXTHS - 1, Math.floor((since / RISEN) * SIXTHS)), cue };
-}
+// (the upgrade moment, §5.4, is Warcraft Town's: ladder.js momentOf)
 
 // ---------- the peasant (§5.2: busy; §5.4: up on the scaffold) ----------
 
@@ -197,24 +169,12 @@ export function cannonAim(t, seed = 0, busy = false) {
 /** The cannon's facing as one of steps baked steps (its turntable's). */
 export const facingStep = (psi, steps = 16) => ((Math.round((psi / (2 * Math.PI)) * steps) % steps) + steps) % steps;
 
-const POLE = '#6b4a2e', DUST = '#e4dccb', SMOKE = '#8d8a86';
+const POLE = '#6b4a2e', DUST = '#e4dccb';
 /** A flag on a pole from (x, y) on the screen, h high, stirring (id: its own phase). */
 export function flag(ctx, x, y, h, team, t, id) {
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); stroke(ctx, dim(POLE), 1.3);
   const w = Math.sin(t * 5 + id) * 1.6;
   inkPoly(ctx, [[x, y - h + 1], [x + 14, y - h + 3 + w], [x + 10.5, y - h + 6 + w * 0.6], [x + 14, y - h + 9 + w], [x, y - h + 9]], team, team, 0.8);
-}
-/** A puff (dust, smoke) at (x, y), radius r, opacity a. */
-function puff(ctx, x, y, r, col, a) {
-  const was = ctx.globalAlpha;
-  ctx.globalAlpha = was * a; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill(); stroke(ctx, col, 0.6);
-  ctx.globalAlpha = was;
-}
-/** A star (the gold glint). */
-function star(ctx, x, y, r, fill) {
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); stroke(ctx, '#d9a400', 0.7);
 }
 
 /**
@@ -272,41 +232,14 @@ export function crystalFlat(ctx, cx, cy, z, t) {
   const [x, y] = iso(cx, cy, z + 10 + Math.sin(t * 1.8) * 1.4);
   inkPoly(ctx, [[x, y - 9], [x + 5, y], [x, y + 7], [x - 5, y]], dim('#9fe3ff'), dim('#9fe3ff'), 0.8);
 }
-/** Flames (with no WebGL), at (x, y) on the screen. */
-export function flameFlat(ctx, x, y, s, t, ph) {
-  const fl = Math.sin(t * 13 + ph) * 2 + Math.sin(t * 7.3 + ph * 2) * 1.5;
-  const path = (k) => { ctx.beginPath(); ctx.moveTo(x - s * 4 * k, y); ctx.quadraticCurveTo(x - s * 5.5 * k, y - s * 8 * k, x + fl * 0.4, y - s * 15 * k - fl); ctx.quadraticCurveTo(x + s * 5.5 * k, y - s * 8 * k, x + s * 4 * k, y); ctx.closePath(); };
-  path(1); ctx.fillStyle = '#ff8a2a'; ctx.fill(); stroke(ctx, '#e0461e', 0.9);
-  path(0.55); ctx.fillStyle = '#ffd35a'; ctx.fill();
-}
 /** Where the error's flames sit on the tower (§5.2): [the angle round it (π/4 faces you), fraction up its wall, size]. */
 export const FLAMES = Object.freeze([[Math.PI / 4 + 0.6, 0.4, 1.1], [Math.PI / 4 - 0.55, 0.62, 0.9], [Math.PI / 4 + 0.1, 0.88, 0.8]]);
-/** The error's smoke, rising off the top (y: its top on the screen). */
-export function errorSmoke(ctx, x, y, t) {
-  for (let i = 0; i < 3; i++) { const ph = (t * 0.6 + i / 3) % 1; puff(ctx, x + Math.sin(ph * 6 + i) * 6, y - ph * 40, 4 + ph * 8, dim(SMOKE), 0.55 * (1 - ph)); }
-}
 
-/**
- * The signs over it (§5.2), at x on the screen over its top (top): needs you, a gold "!" bobbing; done, a gold glint;
- * asleep, a "z"; thinking, a faint arcane spark by its peasant (spark: where, on the screen). Idle: nothing.
- */
-export function drawSigns(ctx, vs, x, top, t, seed = 0, spark = null) {
-  if (vs === 'blocked') {
-    const bb = Math.sin(t * 4 + seed) * 3;
-    ctx.font = '900 26px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 2.4; ctx.strokeStyle = '#7a5a00'; ctx.strokeText('!', x, top - 8 + bb);
-    ctx.fillStyle = '#ffd13a'; ctx.fillText('!', x, top - 8 + bb); ctx.textAlign = 'left';
-  } else if (vs === 'done') {
-    const was = ctx.globalAlpha; ctx.globalAlpha = was * (0.5 + 0.5 * Math.sin(t * 3 + seed));
-    star(ctx, x + 10, top + 2, 7, '#ffe680'); ctx.globalAlpha = was;
-  } else if (vs === 'asleep') {
-    ctx.font = 'italic 700 12px Georgia, serif'; ctx.fillStyle = '#c9c2b0'; const k = (t * 6) % 10;
-    ctx.fillText('z', x + 8, top - 2 - k); ctx.fillText('z', x + 15, top - 10 - k);
-  } else if (vs === 'thinking' && spark) {
-    const k = (t * 0.8 + seed * 0.1) % 1;
-    ctx.font = '12px serif'; ctx.textAlign = 'center'; ctx.fillStyle = alpha('#b48cff', 0.85 * (1 - k));
-    ctx.fillText('✦', spark[0] + 4, spark[1] - 30 - k * 14); ctx.textAlign = 'left';
-  }
+/** Human's thinking mark (§5.2): a faint arcane spark rising by its peasant (spark: where, on the screen). */
+export function thinkingSpark(ctx, spark, t, seed = 0) {
+  const k = (t * 0.8 + seed * 0.1) % 1;
+  ctx.font = '12px serif'; ctx.textAlign = 'center'; ctx.fillStyle = alpha('#b48cff', 0.85 * (1 - k));
+  ctx.fillText('✦', spark[0] + 4, spark[1] - 30 - k * 14); ctx.textAlign = 'left';
 }
 /** An asleep tower's darkening (§5.2), one multiply over the night's. */
 export const ASLEEP = '#8a8f99';
@@ -336,12 +269,11 @@ export function drawAgentTower(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, te
       if (!m || m.drawCrystal(ctx, cx, cy, g.top, t, seed) === false) crystalFlat(ctx, cx, cy, g.top, t);
     }
   }
-  if (vs === 'error') { // (the shared 3D flames on it, and smoke off its top)
-    FLAMES.forEach(([ang, up, s], i) => {
-      const z = PL + up * (g.zb - PL), r = g.rAt(z) + 0.02, x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
-      overNight(ctx, (c) => { if (!m || m.drawFlame(c, x, y, z, t, i * 3) === false) flameFlat(c, ...iso(x, y, z), s, t, i * 2); }); // (alight: over the night)
-    });
-    errorSmoke(ctx, ...iso(cx, cy, g.apex), t);
+  if (vs === 'error') { // (the shared flames on it, and smoke off its top)
+    drawError(ctx, FLAMES.map(([ang, up, s]) => {
+      const z = PL + up * (g.zb - PL), r = g.rAt(z) + 0.02;
+      return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, z, s];
+    }), iso(cx, cy, g.apex), t, m);
   }
   let spark = null;
   if ((busy || moment) && !panel) { // (its peasant hammering at its foot; in the moment, up on the scaffold)

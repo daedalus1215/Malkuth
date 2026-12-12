@@ -37,7 +37,9 @@ import { bakeStats, bakedKeys } from './js/bakery.js';
 import { inkZoom, box } from '../../fieldguide/ink.js';
 import { setDarkness } from '../../fieldguide/dim.js';
 import { iso, faceCols } from '../../draw.js';
-import { GUARD, TOP, drawAgentTower, drawShadow, drawSigns, geomOf, stageOf, momentOf, tierOf } from './js/tower-plan.js';
+import { GUARD, TOP, drawAgentTower, drawShadow, thinkingSpark, geomOf, stageOf, tierOf } from './js/tower-plan.js';
+import { momentOf } from './js/ladder.js';
+import { drawSigns } from './js/signs.js';
 
 const q = new URLSearchParams(location.search);
 let zoom = +q.get('zoom') || 1, dark = +q.get('dark') || 0;
@@ -92,7 +94,7 @@ function frame(ms) {
     e.drawn = drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id, moment }, M3D);
   }
   for (const e of ents) {
-    drawSigns(C, e.vs, iso(e.cx, e.cy)[0], e.drawn.top, t, 0, e.drawn.spark);
+    drawSigns(C, e.vs, iso(e.cx, e.cy)[0], e.drawn.top, t, 0, e.drawn.spark, thinkingSpark);
     const [lx, ly] = iso(e.cx + 1, e.cy + 1);
     C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 26);
   }

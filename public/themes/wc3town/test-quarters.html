@@ -33,7 +33,8 @@ import { bakeStats } from './js/bakery.js';
 import { inkZoom, box } from '../../fieldguide/ink.js';
 import { setDarkness } from '../../fieldguide/dim.js';
 import { iso, faceCols } from '../../draw.js';
-import { GUARD, TOP, drawAgentTower, drawSigns } from './js/tower-plan.js';
+import { GUARD, TOP, drawAgentTower, thinkingSpark } from './js/tower-plan.js';
+import { drawSigns } from './js/signs.js';
 import { APEX_CAP } from './js/quarters-plan.js';
 const q = new URLSearchParams(location.search);
 const SETS = { homes: () => import('./js/homes-plan.js'), trade: () => import('./js/trade-plan.js'), harbour: () => import('./js/harbour-plan.js'), civic: () => import('./js/civic-plan.js') };
@@ -76,7 +77,7 @@ function frame(ms) {
   }
   for (const e of ents) {
     const [x] = iso(e.cx, e.cy);
-    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark);
+    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark, thinkingSpark);
     const [lx, ly] = iso(e.cx + 1, e.cy + 1);
     C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 22);
   }

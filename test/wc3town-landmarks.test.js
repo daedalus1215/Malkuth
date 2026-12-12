@@ -20,7 +20,9 @@ globalThis.matchMedia = (q) => ({ matches: REDUCED && /reduce/.test(q) });
 const { THEMES } = await import('../public/themes/index.js');
 const sheet = await import('../public/themes/wc3town.js');
 const LM = await import('../public/themes/wc3town/js/landmarks-plan.js');
+const SH = await import('../public/themes/wc3town/js/shows.js');
 const CP = await import('../public/themes/wc3town/js/castle-plan.js');
+const { PLAYER } = await import('../public/themes/wc3town/js/players.js');
 const keys = await import('../public/themes/wc3town/keys.js');
 const CITY = await import('../public/themes/city/js/landmarks.js');
 const { zOf, TALL } = await import('../public/themes/city/js/tower.js');
@@ -95,9 +97,9 @@ test('each landmark draws (its stand-in) in palettes A, B and C, by day and by n
     for (const kind of ['statue', 'arch', 'fountain']) {
       const day = recorder(), night = recorder();
       setDarkness(0);
-      const hit = LM.drawLandmark(day.ctx, kind, 5, 5, { team: CP.PLAYER.red, palette, charge: 'lion', t: 1.5 });
+      const hit = LM.drawLandmark(day.ctx, kind, 5, 5, { team: PLAYER.red, palette, charge: 'lion', t: 1.5 });
       setDarkness(1);
-      LM.drawLandmark(night.ctx, kind, 5, 5, { team: CP.PLAYER.red, palette, charge: 'lion', t: 1.5 });
+      LM.drawLandmark(night.ctx, kind, 5, 5, { team: PLAYER.red, palette, charge: 'lion', t: 1.5 });
       setDarkness(0);
       assert.ok(day.used.length > 4, `${kind} in ${palette}: drawn`);
       assert.ok(hit.y0 < hit.y1 && hit.x0 < hit.x1);
@@ -161,9 +163,9 @@ test('landmarks.js: every look keyed through bk.keys(parts) from one parts maker
   assert.doesNotMatch(src, /darkness\(\)/, 'no night in a bake key');
   const plan = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town/js/landmarks-plan.js'), 'utf8');
   assert.doesNotMatch(plan, /from '[^']*(solid\/solid|three|bake)\.js'/, 'the plan loads no renderer');
-  const wc3town = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town.js'), 'utf8');
-  assert.match(wc3town, /import\('\.\/wc3town\/js\/landmarks\.js'\)/, 'the 3D loaded only with import()');
-  assert.doesNotMatch(wc3town, /from '\.\/wc3town\/js\/landmarks\.js'/);
+  const wc3town = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town.js'), 'utf8'), race = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town/human.js'), 'utf8');
+  assert.match(race, /import\('\.\/js\/landmarks\.js'\)/, 'the 3D loaded only with import(), by Human\'s sheet');
+  assert.doesNotMatch(wc3town + race, /from '\.\/(wc3town\/)?js\/landmarks\.js'/);
 });
 
 // ---------- the celebration ----------
@@ -184,50 +186,50 @@ test('Celebration: the race section\'s row, Level-up light by default, Fireworks
 });
 
 test('Celebration: only for a threshold crossed with the page open, and never under reduced motion', () => {
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
   const key = '/home/me/opened-late';
   assert.equal(sheet.watchLandmarks(world({ [key]: 30 }), opts()), 0, 'two already earned when the page opened: no show');
   assert.equal(sheet.watchLandmarks(world({ [key]: 59 }, 1), opts()), 0);
   assert.equal(sheet.watchLandmarks(world({ [key]: 60 }, 2), opts()), 1, 'the fountain, earned while watching');
-  assert.equal(LM.SHOWS.length, 1);
-  assert.deepEqual(LM.SHOWS[0].spot, LM.middleOf(block(key), 'fountain'), 'round the new landmark');
+  assert.equal(SH.SHOWS.length, 1);
+  assert.deepEqual(SH.SHOWS[0].spot, LM.middleOf(block(key), 'fountain'), 'round the new landmark');
   REDUCED = true;
   const k2 = '/home/me/reduced';
   sheet.watchLandmarks(world({ [k2]: 9 }), opts({ celebration: 'fireworks' }));
   assert.equal(sheet.watchLandmarks(world({ [k2]: 10 }, 3), opts({ celebration: 'fireworks' })), 0, 'reduced motion: none');
   assert.equal(sheet.watchLandmarks(world({ [k2]: 25 }, 4), opts()), 0);
   REDUCED = false;
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
 });
 
 test('Level-up light: rings round the new landmark (round the keep at 120 h), the castle\'s flags flying out full for about 4 s', () => {
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
   const key = '/home/me/crowned';
   sheet.watchLandmarks(world({ [key]: 119 }), opts());
   sheet.watchLandmarks(world({ [key]: 120 }, 10), opts());
-  const s = LM.SHOWS[0], g = CP.geomOf(CP.specOf('whole', 120, CP.variantOf(key)));
+  const s = SH.SHOWS[0], g = CP.geomOf(CP.specOf('whole', 120, CP.variantOf(key)));
   assert.equal(s.kind, 'light');
   assert.ok(s.z1 === LM.crownTop(g) && s.z0 === g.kz, 'round the keep');
-  assert.equal(LM.fullAt(key, 9.9), 0);
-  assert.equal(LM.fullAt(key, 12), 1, 'flying out full');
-  assert.equal(LM.fullAt('/home/me/other', 12), 0, 'only its own castle');
-  assert.equal(LM.fullAt(key, 10 + LM.LIGHT_S + 0.1), 0, 'over after about 4 s');
+  assert.equal(SH.fullAt(key, 9.9), 0);
+  assert.equal(SH.fullAt(key, 12), 1, 'flying out full');
+  assert.equal(SH.fullAt('/home/me/other', 12), 0, 'only its own castle');
+  assert.equal(SH.fullAt(key, 10 + SH.LIGHT_S + 0.1), 0, 'over after about 4 s');
   const r = recorder();
-  for (const t of [10.1, 11, 12.5, 13.9]) LM.drawShows(r.ctx, t);
+  for (const t of [10.1, 11, 12.5, 13.9]) SH.drawShows(r.ctx, t);
   assert.ok(r.used.length > 0);
-  LM.drawShows(r.ctx, 20);
-  assert.equal(LM.SHOWS.length, 0, 'cleared once over');
+  SH.drawShows(r.ctx, 20);
+  assert.equal(SH.SHOWS.length, 0, 'cleared once over');
 });
 
 test('Fireworks: City\'s nine rockets, from the castle\'s walls, in gold, white and the castle colour only', () => {
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
   const key = '/home/me/fireworks', p = block(key);
   sheet.watchLandmarks(world({ [key]: 24 }), opts({ celebration: 'fireworks', colour: 'teal' }));
   assert.equal(sheet.watchLandmarks(world({ [key]: 25 }, 5), opts({ celebration: 'fireworks', colour: 'teal' })), 1);
-  const s = LM.SHOWS[0];
+  const s = SH.SHOWS[0];
   assert.equal(s.kind, 'fireworks');
   assert.equal(s.rockets.length, 9);
-  assert.deepEqual(s.sparks, [LM.COLOURS.gold, '#ffffff', CP.PLAYER.teal]);
+  assert.deepEqual(s.sparks, [LM.COLOURS.gold, '#ffffff', PLAYER.teal]);
   const at = sheet.landmarkAt(p, 2, { allTimeMs: 25 * H }, { hall: 'whole', colour: 'teal' }), [cx, cy] = at.castle;
   for (const q of s.rockets) { // (from a point on the castle's walls, 20 px up)
     const ok = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([sx, sy]) => {
@@ -240,41 +242,41 @@ test('Fireworks: City\'s nine rockets, from the castle\'s walls, in gold, white 
     assert.ok(ok, `rocket from ${q.from}`);
   }
   const r = recorder();
-  for (let t = 5; t < 12; t += 0.1) LM.drawShows(r.ctx, t);
+  for (let t = 5; t < 12; t += 0.1) SH.drawShows(r.ctx, t);
   const rgb = (c) => { const m = c.match(/^#([0-9a-f]{6})$/i); if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); const n = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return n ? n.slice(1, 4).map(Number) : null; };
   const same = (a, b) => a && b && a.every((v, i) => v === b[i]);
   const allowed = (c) => { if (/^rgba\([^)]*,\s*0\)$/.test(c)) return true; const v = rgb(c); // (a glow's clear edge: no colour)
-    return v && (same(v, rgb(LM.COLOURS.gold)) || same(v, rgb(CP.PLAYER.teal)) || Math.min(...v) >= 200); };
+    return v && (same(v, rgb(LM.COLOURS.gold)) || same(v, rgb(PLAYER.teal)) || Math.min(...v) >= 200); };
   for (const c of [...r.used, ...r.glows]) assert.ok(allowed(c), `${c}: gold, white or the castle colour`);
-  assert.ok(r.used.some((c) => same(rgb(c), rgb(CP.PLAYER.teal))) && r.used.some((c) => same(rgb(c), rgb(LM.COLOURS.gold))), 'all three in it');
-  LM.SHOWS.length = 0;
+  assert.ok(r.used.some((c) => same(rgb(c), rgb(PLAYER.teal))) && r.used.some((c) => same(rgb(c), rgb(LM.COLOURS.gold))), 'all three in it');
+  SH.SHOWS.length = 0;
 });
 
 test('Celebration: silent apart from the lists\' cheer (City\'s, as it stands): no cue of its own', () => {
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
   CUES.length = 0;
   const key = '/home/me/silent';
   sheet.watchLandmarks(world({ [key]: 9 }), opts());
   sheet.watchLandmarks(world({ [key]: 10 }, 1), opts());
-  LM.drawShows(recorder().ctx, 2);
-  assert.equal(LM.SHOWS.length, 1);
+  SH.drawShows(recorder().ctx, 2);
+  assert.equal(SH.SHOWS.length, 1);
   assert.equal(CUES.length, 0, 'nothing asked to be played');
-  for (const f of ['public/themes/wc3town/js/landmarks-plan.js', 'public/themes/wc3town/js/landmarks.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /sound\.js|cue\(/, `${f}: no sound`);
+  for (const f of ['public/themes/wc3town/js/landmarks-plan.js', 'public/themes/wc3town/js/landmarks.js', 'public/themes/wc3town/js/shows.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /sound\.js|cue\(/, `${f}: no sound`);
   // City's rockets, set off by its own watch under every sheet, are never drawn under Human
   CITY.SHOWS.push({ from: [0, 0], to: [0, -100], t0: 0, seed: 1 });
   town.drawAir(recorder().ctx);
   assert.equal(CITY.SHOWS.length, 0);
-  LM.SHOWS.length = 0;
+  SH.SHOWS.length = 0;
 });
 
 test('Ring by ring: a landmark landing with a ring gives one celebration, and the card names both; the keep till 25 h', () => {
   setRace('hall', 'rings');
   try {
-    LM.SHOWS.length = 0;
+    SH.SHOWS.length = 0;
     const key = '/home/me/rings';
     for (const [h, t] of [[9.9, 0], [10, 1], [24.9, 2], [25, 3], [59.9, 4], [60, 5]]) sheet.watchLandmarks(world({ [key]: h }, t), opts({ hall: 'rings' }));
-    assert.equal(LM.SHOWS.length, 3, 'one for each of the three: the rings simply stand');
-    assert.ok(LM.SHOWS.every((s) => s.kind === 'light'));
+    assert.equal(SH.SHOWS.length, 3, 'one for each of the three: the rings simply stand');
+    assert.ok(SH.SHOWS.every((s) => s.kind === 'light'));
     assert.deepEqual(town.landmarksOf(key, { allTimeMs: 10 * H }).have, ['Paladin statue · walls and gatehouse']);
     assert.equal(town.landmarksOf(key, { allTimeMs: 24 * H }).next.name, "Herald's arch · corner towers and the keep's roof");
     assert.deepEqual(town.landmarksOf(key, { allTimeMs: 200 * H }).have.slice(2), ['Fountain of Health · great hall and clock tower', 'Royal crown'], 'the crown lands with no ring');
@@ -283,7 +285,7 @@ test('Ring by ring: a landmark landing with a ring gives one celebration, and th
     for (const [i, h] of CP.RING_HOURS.slice(1).entries()) assert.equal(sheet.TIERS[i].hours, h, 'each ring at a landmark\'s hour');
   } finally {
     setRace('hall', 'whole');
-    LM.SHOWS.length = 0;
+    SH.SHOWS.length = 0;
   }
   assert.deepEqual(town.landmarksOf('k', { allTimeMs: 10 * H }).have, ['Paladin statue'], 'under Whole, just the landmark');
 });

@@ -13,6 +13,7 @@ import { dim } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, heldZoom, showLook } from './bakery.js';
 import { figures } from './figures.js';
+import { HUMAN } from './human-figures.js';
 import { coloursIn, SQUARES, ALLIANCE, lookName, massOf, psiOf, facingOf } from './buildings-plan.js';
 
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
@@ -244,7 +245,7 @@ export function drawRegulars(ctx, folk, t) {
   const b = bakery();
   if (!b) return false;
   frameStart();
-  F ??= figures(b.S, b.bk);
+  F ??= figures(b.S, b.bk, HUMAN);
   const zoom = heldZoom(zoomOf(ctx)), a = ctx.globalAlpha;
   for (const p of folk) {
     ctx.globalAlpha = a * Math.max(0, Math.min(1, p.k ?? 1));

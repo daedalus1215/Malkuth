@@ -107,16 +107,16 @@ test("Human's sheet: City's houses, trees, palms, farms and beasts drawn as its 
 
 test('the rim: no pipes or cables under the roads, at most a stone drain', () => {
   const src = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  const rim = src.slice(src.indexOf('function rimOf'), src.indexOf('// Human, the Alliance'));
+  const rim = src.slice(src.indexOf('function rimOf'), src.indexOf('// ---------- its traffic and responders'));
   assert.ok(rim.length > 100);
   for (const modern of ['#3d7fc4', '#e8b82e', '#ef7d2b', '#8a96a0']) assert.ok(!rim.includes(modern), `none of City's mains, gas or cables (${modern})`);
   assert.equal((rim.match(/rings\.add\(/g) || []).length, 2, 'one ring: the drain, its stone and its bore');
 });
 
-test("wc3town.js loads the country's 3D only with import(); country-plan.js loads no renderer; no night in a bake key", () => {
-  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  assert.ok(!/^import[^;]*wc3town\/js\/country\.js/m.test(sheet));
-  assert.match(sheet, /import\('\.\/wc3town\/js\/country\.js'\)/);
+test("Human's sheet loads the country's 3D only with import(); country-plan.js loads no renderer; no night in a bake key", () => {
+  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8'), race = fs.readFileSync('public/themes/wc3town/human.js', 'utf8');
+  assert.ok(!/^import[^;]*['"]\.\/(wc3town\/)?js\/country\.js/m.test(sheet + race));
+  assert.match(race, /import\('\.\/js\/country\.js'\)/);
   const plan = fs.readFileSync('public/themes/wc3town/js/country-plan.js', 'utf8');
   assert.ok(!/solid\/|three|bakery|country\.js/.test(plan.split('\n').filter((l) => l.startsWith('import')).join('\n')));
   const src = fs.readFileSync('public/themes/wc3town/js/country.js', 'utf8');

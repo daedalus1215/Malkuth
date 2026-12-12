@@ -9,6 +9,7 @@ import { bakedSeason } from '../../../solid/bake-math.js';
 import { darkness, warmth, tintAt, nightBy, viewState } from '../../../fieldguide/dim.js';
 import { snow as snowNow } from '../../../fieldguide/snow.js';
 import { seasonWanted, BARE, seasonless, partsIn, keepFor } from './season.js';
+import { raceWanted } from './worn.js';
 
 export { BARE }; // (for the dev pages)
 
@@ -23,6 +24,7 @@ let BK = null, S = null, FAILED = false, dirty = true, ticking = false, idle = 0
 // kept (bk.season). The trees' spring and autumn are their own (country.js: a tree-only stage).
 
 let SEASON = '', FULL = 'summer'; // (the season the cache keeps, bakedSeason's, and the season itself, as last turned)
+let WORN = null; // (the race whose looks the cache holds: worn.js)
 /** The season the models are drawn in (as last turned; the sheet's, season.js, before the first bake): a tree's own, country.js. */
 export const seasonOf = () => (BK ? FULL : seasonWanted());
 
@@ -52,6 +54,7 @@ function withSnow(colours, p) {
  * the rest's), and of the trees' own (stageSeason), only this season's.
  */
 function turn() {
+  if (raceWanted() !== WORN) { WORN = raceWanted(); BK.forget(); SHOWN.clear(); } // (another race worn: none of its looks are this one's)
   const f = seasonWanted();
   if (f === FULL) return;
   FULL = f;
@@ -73,7 +76,7 @@ export function bakery() {
     keys: (parts) => seasonal(keys, parts),
     look: (ctx, parts, o) => { const c = parts.keys && parts.p.season ? withSnow(o.colours || {}, parts.p) : null; return look(ctx, parts, c ? { ...o, colours: c } : o); },
   });
-  FULL = seasonWanted(); SEASON = bakedSeason(FULL);
+  FULL = seasonWanted(); SEASON = bakedSeason(FULL); WORN = raceWanted();
   BK.prepare({ B: 185 }); // (the castle's square is the biggest)
   return { S, bk: BK };
 }

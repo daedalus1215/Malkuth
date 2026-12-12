@@ -336,6 +336,8 @@ export function bakery(S, { dpr = 1, maxBytes = CACHE_BYTES, frameSolids = FRAME
     look, run, prepare, keys,
     /** Keeps only this season's images (§17.4: the cache doesn't grow with the seasons). */
     season(s) { const k = bakedSeason(s); cache.retain((e) => e.season === k); },
+    /** Forgets every image and every look asked for (a theme worn as another of its sheets: wc3town/js/worn.js). */
+    forget() { cache.clear(); queue.clear(); },
     /** The cache's numbers now: bytes, peak, images, evictions; the queue's; and this frame's baking. */
     stats: () => ({ ...stats, bytes: cache.bytes, peak: cache.peak, images: cache.size, evictions: cache.evictions, queued: queue.size, dropped: queue.dropped, targetPx: target?.width || 0 }),
     /** With gpuTiming: [frame, GPU ms] for each frame that baked, as far as they've been read back. */

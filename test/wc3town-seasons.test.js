@@ -18,7 +18,7 @@ const CP = await import('../public/themes/wc3town/js/country-plan.js');
 const W = await import('../public/themes/wc3town/js/weather.js');
 const { lookParts, bakeKey, BakeCache } = await import('../public/solid/bake-math.js');
 const { figureParts } = await import('../public/solid/figures-math.js');
-const { PLAYER } = await import('../public/themes/wc3town/js/castle-plan.js');
+const { PLAYER } = await import('../public/themes/wc3town/js/players.js');
 const { THEMES } = await import('../public/themes/index.js');
 const { default: wc3town, CITY_SIDE } = await import('../public/themes/wc3town.js');
 const TF = await import('../public/townflow/seasons.js');
@@ -32,7 +32,7 @@ const TEAMS = [...Object.values(PLAYER)].map((c) => c.toLowerCase());
 
 test('Human keeps seasons: all four, as sheet data; its theme takes the Options\' Season', () => {
   setTheme('wc3town');
-  assert.match(read('public/themes/wc3town.js'), /keeps: \{ railway: false, supply: false, seasons: true \}/);
+  assert.match(read('public/themes/wc3town/human.js'), /keeps: \{ railway: false, supply: false, seasons: true \}/);
   assert.deepEqual(wc3town.seasons, SEASONS);
   assert.equal(typeof wc3town.setSeason, 'function');
   assert.equal(TF.seasonsKept(), true);

@@ -128,10 +128,10 @@ test('each draws, every way it faces, at work or not, placed or a ghost, with no
   assert.equal(tradesArt(ctx2, 'busstop', [0, 0], 0, { n: 1 }), null, "not Human's: City's drawing");
 });
 
-test("wc3town.js loads the Trades pieces' 3D only with import(); trades-plan.js loads no renderer", () => {
-  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  assert.ok(!/^import[^;]*wc3town\/js\/trades\.js/m.test(sheet), 'no static import of trades.js');
-  assert.match(sheet, /import\('\.\/wc3town\/js\/trades\.js'\)/);
+test("Human's sheet loads the Trades pieces' 3D only with import(); trades-plan.js loads no renderer", () => {
+  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8'), race = fs.readFileSync('public/themes/wc3town/human.js', 'utf8');
+  assert.ok(!/^import[^;]*['"]\.\/(wc3town\/)?js\/trades\.js/m.test(sheet + race), 'no static import of trades.js');
+  assert.match(race, /import\('\.\/js\/trades\.js'\)/);
   const plan = fs.readFileSync('public/themes/wc3town/js/trades-plan.js', 'utf8');
   assert.ok(!/solid\/|three|bakery|trades\.js/.test(plan.split('\n').filter((l) => l.startsWith('import')).join('\n')));
 });

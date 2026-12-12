@@ -12,6 +12,7 @@ import { dim } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, heldZoom, showLook } from './bakery.js';
 import { figures } from './figures.js';
+import { HUMAN } from './human-figures.js';
 import { coloursIn, SQUARES, STOOKS, ANVIL, SAW, bannerOf, lookName, massOf, psiOf, smithAt } from './trades-plan.js';
 
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
@@ -146,6 +147,6 @@ export function drawSmith(ctx, cx, cy, t, off = 0) {
   const b = bakery();
   if (!b) return false;
   frameStart();
-  F ??= figures(b.S, b.bk);
+  F ??= figures(b.S, b.bk, HUMAN);
   return F.draw(ctx, { kind: 'peasant', ...smithAt(cx, cy), t, off, team: '#7a5233' }, { zoom: heldZoom(zoomOf(ctx)) });
 }

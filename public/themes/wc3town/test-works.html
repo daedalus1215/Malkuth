@@ -37,7 +37,9 @@ import { bakeStats, bakedKeys } from './js/bakery.js';
 import { inkZoom, box } from '../../fieldguide/ink.js';
 import { setDarkness } from '../../fieldguide/dim.js';
 import { iso, faceCols } from '../../draw.js';
-import { GUARD, TOP, drawAgentTower, drawSigns, momentOf, tierOf } from './js/tower-plan.js';
+import { GUARD, TOP, drawAgentTower, thinkingSpark, tierOf } from './js/tower-plan.js';
+import { momentOf } from './js/ladder.js';
+import { drawSigns } from './js/signs.js';
 import { WORKS, drawAgentWorks, drawShadow, geomOf, stageOf } from './js/works-plan.js';
 import { KEEPS } from './js/castle-plan.js';
 
@@ -91,7 +93,7 @@ function frame(ms) {
   }
   for (const e of ents) {
     const [x] = iso(e.cx, e.cy);
-    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark);
+    drawSigns(C, e.vs, x, e.drawn.top, t, 0, e.drawn.spark, thinkingSpark);
     const [lx, ly] = iso(e.cx + 1, e.cy + 1);
     C.font = '600 10px system-ui'; C.textAlign = 'center'; C.fillStyle = '#1d2430'; C.fillText(e.label, lx, ly + 22);
     if (e.tower) { const [kx, ky] = iso(e.cx, e.cy, KEEP); C.strokeStyle = '#c0392b'; C.setLineDash([4, 3]); C.beginPath(); C.moveTo(kx - 40, ky); C.lineTo(kx + 40, ky); C.stroke(); C.setLineDash([]); C.fillText(`keep ${KEEP}`, kx, ky - 4); }

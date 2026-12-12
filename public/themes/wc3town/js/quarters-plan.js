@@ -17,7 +17,9 @@ import { iso, hash, glow, castShadow, faceCols, poly } from '../../../draw.js';
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { lightOf } from './palettes.js';
-import { stepAt, tierOf, peasantAt, flameFlat, errorSmoke, SIXTHS } from './tower-plan.js';
+import { stepAt, tierOf, peasantAt } from './tower-plan.js';
+import { SIXTHS } from './ladder.js';
+import { drawError } from './flame-plan.js';
 import { coloursOf as worksColours, APEX_CAP } from './works-plan.js';
 
 export { tierOf, APEX_CAP };
@@ -227,10 +229,8 @@ export function quarter(id, KINDS) {
     }
     if (vs === 'error') { // (the shared flames on its main block, smoke off its top)
       const [x0, y0, w, d] = K.main, zh = Math.min(g.apex, 40);
-      [[x0 + w * 0.3, y0 + d + 0.02, zh * 0.4, 1.1], [x0 + w + 0.02, y0 + d * 0.5, zh * 0.65, 0.9], [x0 + w * 0.75, y0 + d + 0.02, zh * 0.9, 0.8]].forEach(([x, y, z, s], i) => {
-        overNight(ctx, (c) => { if (!m || m.drawFlame(c, cx + x, cy + y, z, t, i * 3) === false) flameFlat(c, ...iso(cx + x, cy + y, z), s, t, i * 2); });
-      });
-      errorSmoke(ctx, ...iso(cx, cy, Math.max(20, Math.min(g.apex, 60)) + 10), t);
+      drawError(ctx, [[x0 + w * 0.3, y0 + d + 0.02, zh * 0.4, 1.1], [x0 + w + 0.02, y0 + d * 0.5, zh * 0.65, 0.9], [x0 + w * 0.75, y0 + d + 0.02, zh * 0.9, 0.8]]
+        .map(([x, y, z, s]) => [cx + x, cy + y, z, s]), iso(cx, cy, Math.max(20, Math.min(g.apex, 60)) + 10), t, m);
     }
     let spark = null;
     if (busy) { // (its peasant hammering at its foot)
