@@ -1,5 +1,5 @@
 // Human's ways and river in 3D (spec §14.1, §14.3, §4, §18): the brazier, the market square's cross, well and
-// oaks, the stone arch bridge's two sides and the barges, built with the kit (kit.js), baked once per look through
+// oaks, the stone arch bridge's two sides, the barges, and a harbour basin's lock and harbour light, built with the kit (kit.js), baked once per look through
 // Warcraft Town's bake cache (bakery.js) and laid on the map like a sprite; what moves or shines is ways-plan.js's,
 // drawn live over it. Baked by day; the night is one multiply as it's drawn (spec §11.1), so dusk never re-bakes them.
 // A zoom under way bakes nothing till it settles.
@@ -12,7 +12,7 @@ import { UNIT } from '../../../solid/solid-math.js';
 import { dim } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, heldZoom, showLook, seasonOf } from './bakery.js';
-import { coloursIn, SQUARES, massOf, bargeName, psiOfFacing } from './ways-plan.js';
+import { coloursIn, SQUARES, massOf, bargeName, psiOfFacing, LOCK_HALF } from './ways-plan.js';
 import { treeSeason } from './country-plan.js';
 import { treeColoursIn } from './palettes.js';
 
@@ -111,9 +111,27 @@ export function putBarge(S, f, o) {
   ball(-0.34, 0, 15, 2.2, 'skin');
 }
 
+/** A harbour basin's lock across its mouth (along y; anchored a dip down, on the water): two timber gate leaves, closed,
+ * a walkway along their tops, and their balance beams out over the quay. */
+export function putLock(S, f) {
+  const { box3 } = kit(S, f), h = LOCK_HALF;
+  for (const [y0, y1] of [[-h, -0.02], [0.02, h]]) box3(-0.04, y0, 0.08, y1 - y0, 0, 7.5, 'timber');
+  box3(-0.06, -h, 0.12, 2 * h, 7.5, 0.8, 'plank', false); // (the walkway over them)
+  for (const s of [-1, 1]) box3(-0.34, s * (h - 0.06) - 0.025, 0.3, 0.05, 7, 1.6, 'beam'); // (the balance beams)
+}
+/** A harbour light on its pierhead: a stone post, an iron stem, its lantern (warm glass), an iron cap. */
+export function putHarbourLight(S, f) {
+  const { cyl3, box3 } = kit(S, f);
+  cyl3(0, 0, 0.13, 0.11, 0, 9, 'stone');
+  cyl3(0, 0, 0.03, 0.03, 9, 22, 'iron');
+  box3(-0.06, -0.06, 0.12, 0.12, 22, 6, 'glass');
+  cyl3(0, 0, 0.09, 0.001, 28, 32, 'iron');
+}
+
 const PUT = {
   brazier: (S, f) => putBrazier(S, f), cross: (S, f) => putCross(S, f), well: (S, f) => putWell(S, f), oak: (S, f, o) => putOak(S, f, o.seed),
   bridgeFar: (S, f) => putBridgeFar(S, f), bridgeNear: (S, f) => putBridgeNear(S, f), barge: (S, f, o) => putBarge(S, f, o),
+  lock: (S, f) => putLock(S, f), harbourlight: (S, f) => putHarbourLight(S, f),
 };
 
 const LOOKS = new Map(); // (each look, worked out once: { keys, put, colours, frame, mass })
