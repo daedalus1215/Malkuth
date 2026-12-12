@@ -14,7 +14,8 @@ import { UNIT } from '../../../solid/solid-math.js';
 import { dim } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, mulShade, heldZoom, showLook } from './bakery.js';
-import { ASLEEP, SIXTHS } from './tower-plan.js';
+import { ASLEEP } from './tower-plan.js';
+import { SIXTHS } from './ladder.js';
 import { SQUARE, coloursOf, lookName, massOf, annexAt } from './works-plan.js';
 
 export { drawFlame } from './flame.js';

@@ -13,7 +13,8 @@ import { dim, viewState } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, mulShade, heldZoom, showLook } from './bakery.js';
 import { figures } from './figures.js';
-import { PL, SH, SIXTHS, SQUARE, coloursOf, lookName, massOf, ASLEEP } from './tower-plan.js';
+import { PL, SH, SQUARE, coloursOf, lookName, massOf, ASLEEP } from './tower-plan.js';
+import { SIXTHS } from './ladder.js';
 export { drawFlame } from './flame.js'; // (the shared flame, for drawAgentTower's error)
 
 const PARTS = Object.freeze({ gun: '#4a4e57', oak: '#7a5233', eye: '#121214' });

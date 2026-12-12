@@ -25,7 +25,8 @@ import { iso, hash, glow, castShadow, faceCols, clamp } from '../../../draw.js';
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { materialsOf, lightOf } from './palettes.js';
-import { stepAt, tierOf, peasantAt, GUARD_APEX, SIXTHS, RISEN, TOP } from './tower-plan.js';
+import { stepAt, tierOf, peasantAt, GUARD_APEX, TOP } from './tower-plan.js';
+import { SIXTHS, RISEN } from './ladder.js';
 import { drawError } from './flame-plan.js';
 
 /** The five works (§16.2), in Change look's order after the two tower Kinds (§5.5). */

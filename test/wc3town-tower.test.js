@@ -15,6 +15,7 @@ const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
 const { THEMES } = await import('../public/themes/index.js');
 const T = await import('../public/themes/wc3town/js/tower-plan.js');
+const { momentOf } = await import('../public/themes/wc3town/js/ladder.js');
 const { towerHooks } = await import('../public/themes/wc3town.js');
 const { stepOf } = await import('../public/townflow/ladder.js');
 const { CUES } = await import('../public/townflow/sound.js');
@@ -116,24 +117,24 @@ test("a tower's team colour is its block's castle colour, whatever its model (§
 
 test('the upgrade moment: only when a tier is crossed on the screen; first seen, it just stands; one moment for a jump', () => {
   const seen = new Map();
-  assert.equal(T.momentOf(seen, 'a', 1, 0), null, 'first seen at its tier: no moment');
-  assert.equal(T.momentOf(seen, 'a', 1, 1), null);
-  const m0 = T.momentOf(seen, 'a', 2, 10);
+  assert.equal(momentOf(seen, 'a', 1, 0), null, 'first seen at its tier: no moment');
+  assert.equal(momentOf(seen, 'a', 1, 1), null);
+  const m0 = momentOf(seen, 'a', 2, 10);
   assert.deepEqual([m0.since, m0.rise, m0.cue], [0, 0, false], 'crossed: the new top starts up in its scaffold');
-  const rises = [0.5, 1.4, 2.1, 2.8, 3.5, 3.9].map((s) => T.momentOf(seen, 'a', 2, 10 + s).rise);
+  const rises = [0.5, 1.4, 2.1, 2.8, 3.5, 3.9].map((s) => momentOf(seen, 'a', 2, 10 + s).rise);
   assert.deepEqual(rises, [...rises].sort((x, y) => x - y), 'in sixths, upward');
   assert.equal(rises.at(-1), 5);
-  const off = T.momentOf(seen, 'a', 2, 14.1);
+  const off = momentOf(seen, 'a', 2, 14.1);
   assert.deepEqual([off.rise, off.cue], [null, true], 'at about 4 s the scaffold comes off, and the cue');
-  assert.equal(T.momentOf(seen, 'a', 2, 14.3).cue, false, 'cued once');
-  assert.equal(T.momentOf(seen, 'a', 2, 15.1), null, 'about 5 s in all');
+  assert.equal(momentOf(seen, 'a', 2, 14.3).cue, false, 'cued once');
+  assert.equal(momentOf(seen, 'a', 2, 15.1), null, 'about 5 s in all');
   // off the screen: it just stands at the new tier
-  T.momentOf(seen, 'b', 0, 0);
-  assert.equal(T.momentOf(seen, 'b', 1, 1, false), null);
-  assert.equal(T.momentOf(seen, 'b', 1, 2, true), null, 'not played late, once it comes into view');
+  momentOf(seen, 'b', 0, 0);
+  assert.equal(momentOf(seen, 'b', 1, 1, false), null);
+  assert.equal(momentOf(seen, 'b', 1, 2, true), null, 'not played late, once it comes into view');
   // across both tiers in one update: one moment, to the top
-  T.momentOf(seen, 'c', 0, 0);
-  assert.ok(T.momentOf(seen, 'c', 2, 1));
+  momentOf(seen, 'c', 0, 0);
+  assert.ok(momentOf(seen, 'c', 2, 1));
   assert.equal(seen.get('c').tier, 2);
 });
 

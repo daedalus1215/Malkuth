@@ -17,7 +17,8 @@ import { iso, hash, glow, castShadow, faceCols, poly } from '../../../draw.js';
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { lightOf } from './palettes.js';
-import { stepAt, tierOf, peasantAt, SIXTHS } from './tower-plan.js';
+import { stepAt, tierOf, peasantAt } from './tower-plan.js';
+import { SIXTHS } from './ladder.js';
 import { drawError } from './flame-plan.js';
 import { coloursOf as worksColours, APEX_CAP } from './works-plan.js';
 

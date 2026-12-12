@@ -42,6 +42,7 @@ import { COIN } from './wc3town/js/coin.js';
 import { PLAYER, BANDS, modelBand, castleColour, variantOf, specOf, geomOf, massOf, drawMass, drawShadow, drawLive, drawYard, coloursIn as castleColoursIn } from './wc3town/js/castle-plan.js';
 import * as T from './wc3town/js/tower-plan.js';
 import { drawSigns } from './wc3town/js/signs.js';
+import { momentOf } from './wc3town/js/ladder.js';
 import * as W from './wc3town/js/works-plan.js';
 import HOMES from './wc3town/js/homes-plan.js';
 import TRADE from './wc3town/js/trade-plan.js';
@@ -137,7 +138,7 @@ const ZONE_KINDS = { industry: W.WORKS, ...Object.fromEntries(Object.entries(QUA
 const kindsOn = (plotKey) => ZONE_KINDS[zoneOf(plotKey)] || T.KINDS;
 const HUES = new Map(); // (each block's project hue, as its castle was last drawn: City's free hue, for a tower away from its block)
 const PLACES = new Map(); // (each agent's block and station, as its tower was last drawn: for its picture in its panel)
-const SEEN = new Map(); // (each agent's tier as last seen, and its upgrade moment: tower-plan.js momentOf)
+const SEEN = new Map(); // (each agent's tier as last seen, and its upgrade moment: ladder.js momentOf)
 // Human's look rules (§5.5, §16.2): its two Kinds by place on the block, 1:1, so neighbours differ; on an industrial
 // block its five works, handed out in turn by place; Change look through all seven; no crowns to choose
 const LOOKS = lookRules({
@@ -184,7 +185,7 @@ function towerHooks({ palette, colour = 'project' }) {
       const [cx, cy] = middle(e);
       if (e.station != null) PLACES.set(e.id, [e.station, plotOf(e)]);
       const seen = onCanvas(ctx, cx, cy), a = e.a || {};
-      const moment = T.momentOf(SEEN, e.id, T.tierOf(a.tokensUsed), t, seen.seen);
+      const moment = momentOf(SEEN, e.id, T.tierOf(a.tokensUsed), t, seen.seen);
       if (moment?.cue && seen.seen && setting(null, 'tierSound')) cue('upgraded', { pan: seen.pan, near: 1 }, hash(e.id) % 97); // (at the end, as in the game: §5.4)
       const kind = lookNow(e).kind, r = building(ctx, cx, cy, a, vs, t, teamOf(plotOf(e), e.plot?.roof), kind, { place: e.id, moment });
       e.towerTop = r.top; // (for what floats over it this frame)

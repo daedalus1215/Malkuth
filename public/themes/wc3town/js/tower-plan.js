@@ -21,30 +21,21 @@ import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { materialsOf, lightOf } from './palettes.js';
 import { puff, SMOKE, drawError } from './flame-plan.js';
+import { SIXTHS, RISEN, stepIn } from './ladder.js';
 
 const K = 1e3, M = 1e6;
 /** The tokens at each step (§5.1): 0, 20K, 40K, 60K (built), 220K, 380K, 540K, 700K (guard), 2M (the top). */
 export const STEPS = Object.freeze([0, 20 * K, 40 * K, 60 * K, 220 * K, 380 * K, 540 * K, 700 * K, 2 * M]);
 /** Human's ladder, as Town flow takes a sheet's (townflow/ladder.js): a step table. */
 export const LADDER = Object.freeze({ steps: STEPS });
-/**
- * Where tokens are on the ladder, as Town flow's stepOf works it out (townflow/ladder.js; the art reads no Town flow,
- * so it's walked here, and the tests hold the two the same): { n (1 at the first step), next (0–1 to the next) }.
- */
-export function stepAt(tokens) {
-  const t = Math.max(0, tokens || 0);
-  let n = 1;
-  while (n < STEPS.length && t >= STEPS[n]) n++;
-  return n >= STEPS.length ? { n, next: 0 } : { n, next: (t - STEPS[n - 1]) / (STEPS[n] - STEPS[n - 1]) };
-}
+/** Where tokens are on Human's ladder (ladder.js stepIn): { n (1 at the first step), next (0–1 to the next) }. */
+export const stepAt = (tokens) => stepIn(STEPS, tokens);
 export const BUILT = STEPS[3], GUARD = STEPS[7], TOP = STEPS[8];
 /** Human's two Kinds (§5.5), in Change look's order (the five works follow them when they come). */
 export const KINDS = Object.freeze(['cannon', 'arcane']);
 export const TITLES = Object.freeze({ cannon: 'cannon tower', arcane: 'arcane tower' });
 
 export const PL = 4, SH = 15; // (the plinth's height, and each storey's, in map pixels)
-export const SIXTHS = 6;      // (a storey goes up in sixths: each its own look)
-export const MOMENT = 5, RISEN = 4; // (the upgrade moment's length, and when its scaffold comes off: seconds)
 
 /**
  * Where tokens put a tower whose Kind is kind (cannon or arcane): { tier (0 scout, 1 guard, 2 the top), kind ('scout',
@@ -143,27 +134,7 @@ export function drawShadow(ctx, cx, cy, g) {
   castShadow(ctx, cx - g.r0, cy - g.r0, g.r0 * 2, g.r0 * 2, g.apex - 20, 0.24 * (1 - darkness() * 0.75));
 }
 
-// ---------- the upgrade moment (§5.4) ----------
-
-/**
- * Each tower's tier as it was last seen, and its upgrade moment if one's playing: seen (a Map, its key → { tier, at }).
- * A tower first seen just stands at its tier. One crossing a tier while on the screen (onScreen) starts its moment at
- * t (seconds); off the screen it just stands at the new one. A jump across both tiers is one moment, to the tier
- * reached. Returns { since (seconds into it), rise (the new top's sixths up, 0–5; null once it's risen), cue (true the
- * one frame the scaffold comes off) } while it plays, else null.
- */
-export function momentOf(seen, key, tier, t, onScreen = true) {
-  const m = seen.get(key);
-  if (!m) { seen.set(key, { tier, at: null, cued: false }); return null; }
-  if (tier > m.tier) { m.at = onScreen ? t : null; m.cued = false; }
-  m.tier = tier;
-  if (m.at == null) return null;
-  const since = t - m.at;
-  if (since < 0 || since >= MOMENT) { m.at = null; return null; }
-  const risen = since >= RISEN, cue = risen && !m.cued;
-  if (cue) m.cued = true;
-  return { since, rise: risen ? null : Math.min(SIXTHS - 1, Math.floor((since / RISEN) * SIXTHS)), cue };
-}
+// (the upgrade moment, §5.4, is Warcraft Town's: ladder.js momentOf)
 
 // ---------- the peasant (§5.2: busy; §5.4: up on the scaffold) ----------
 
