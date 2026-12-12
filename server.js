@@ -95,7 +95,12 @@ try {
   const did = await bridgeState({ port: PORT, host: HOST });
   const to = path.dirname(STATE_FILE);
   if (did === 'copied') console.log(`[malkuth] grigori's state folder copied to ${to}, and left as it was`);
-  if (did === 'held') console.warn(`[malkuth] port ${PORT} is taken, so grigori's state folder isn't copied yet`);
+  if (did === 'held') {
+    // out now, as the listen would fail anyway: going on, something (an outpost's tunnel) makes malkuth's state folder
+    // first, and the start that gets the port then finds it made and never copies grigori's
+    console.error(`[malkuth] port ${PORT} is taken (grigori still running there?), so grigori's state folder isn't copied yet; free the port and start again`);
+    process.exit(1);
+  }
 } catch (e) {
   console.error(`[malkuth] couldn't copy grigori's state folder: ${errMsg(e)}`);
   process.exit(1);

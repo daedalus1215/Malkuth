@@ -11,6 +11,7 @@ import path from 'node:path';
 import net from 'node:net';
 import http from 'node:http';
 import { PassThrough } from 'node:stream';
+import { spawn } from 'node:child_process';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-bridge-'));
 process.env.XDG_STATE_HOME = path.join(tmp, 'state'); // (nothing here may reach a real state folder)
@@ -105,6 +106,42 @@ test('bridge, state: nothing once malkuth\'s folder is there, or with no grigori
   const bare = path.join(tmp, 'fresh');
   assert.equal(await bridgeState({ port, from: path.join(bare, 'grigori'), to: path.join(bare, 'malkuth') }), 'none', 'a fresh box');
   assert.equal(fs.existsSync(bare), false, 'and nothing made');
+});
+
+test('bridge, state: a start that finds the port held stops before it makes malkuth\'s state folder', async (t) => {
+  // Learned moving the live box: the held start went on (its outposts made their folder in malkuth's) till the port
+  // failed it, so the start that got the port found the folder there, skipped the copy and came up with no memory.
+  const { home, from, to, tunnel } = await grigoriState('held');
+  tunnel?.close();
+  const before = snapshot(from);
+  const holder = await listen(net.createServer());
+  t.after(() => holder.close());
+  const { port } = holder.address();
+  assert.notEqual(port, 4747);
+  // an outpost reached over ssh, whose tunnel makes its socket's folder in malkuth's as it starts; the ssh is a stand-in
+  // that fails at once, so nothing here reaches the network
+  const bin = path.join(home, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'ssh'), '#!/bin/sh\nexit 255\n', { mode: 0o755 });
+
+  const server = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'server.js');
+  // the command line's settings win over the .env this box keeps (lib/env.js), and HOME is a bare one
+  const child = spawn(process.execPath, [server, '--port', String(port), '--host', '127.0.0.1', '--outposts', 'far'], {
+    env: { ...process.env, HOME: home, XDG_STATE_HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  t.after(() => child.kill('SIGKILL'));
+  let out = '';
+  child.stdout.on('data', (c) => { out += c; });
+  child.stderr.on('data', (c) => { out += c; });
+  const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c)));
+
+  assert.notEqual(code, 0, `the held start fails:\n${out}`);
+  assert.match(out, new RegExp(`port ${port} is taken`));
+  assert.equal(fs.existsSync(to), false, `nothing made in malkuth's state folder:\n${out}`);
+  assert.deepEqual(snapshot(from), before, 'grigori\'s folder is as it was');
+  await close(holder);
+  assert.equal(await bridgeState({ port, host: '127.0.0.1', from, to }), 'copied', 'so the start that gets the port copies it');
 });
 
 /** A browser's localStorage, as far as the bridge uses it. */
