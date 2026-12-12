@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isOpencode, parseArgs, OpencodeTracker, pluginSession, pluginSidForProc, modelNames, normalizeForm, formForSession, buildFormAnswer, opencodeEnv, opencodeModels } from '../lib/opencode.js';
+import { isOpencode, parseArgs, OpencodeTracker, pluginSession, pluginSidForProc, modelNames, offers, normalizeForm, formForSession, buildFormAnswer, opencodeEnv, opencodeModels } from '../lib/opencode.js';
 
 const bin = '/usr/lib/opencode/opencode';
 
@@ -22,11 +22,13 @@ test('isOpencode: the TUI and mini count; the service and tooling do not', () =>
 });
 
 test('parseArgs: a value is not the directory, and the directory is not a subcommand', () => {
-  assert.deepEqual(parseArgs(['--prompt', 'session', 'app']), { sub: null, dir: 'app', session: null, cont: false });
-  assert.deepEqual(parseArgs(['-s', 'ses_1', '-c']), { sub: null, dir: null, session: 'ses_1', cont: true });
-  assert.deepEqual(parseArgs(['--session=ses_2', '/tmp/x']), { sub: null, dir: '/tmp/x', session: 'ses_2', cont: false });
-  assert.deepEqual(parseArgs(['mini', '-m', 'a/b', '~/w']), { sub: 'mini', dir: '~/w', session: null, cont: false });
-  assert.deepEqual(parseArgs(['run', 'hello']), { sub: 'run', dir: null, session: null, cont: false });
+  assert.deepEqual(parseArgs(['--prompt', 'session', 'app']), { sub: null, dir: 'app', session: null, cont: false, prompt: true });
+  assert.deepEqual(parseArgs(['-s', 'ses_1', '-c']), { sub: null, dir: null, session: 'ses_1', cont: true, prompt: false });
+  assert.deepEqual(parseArgs(['--session=ses_2', '/tmp/x']), { sub: null, dir: '/tmp/x', session: 'ses_2', cont: false, prompt: false });
+  assert.deepEqual(parseArgs(['mini', '-m', 'a/b', '~/w']), { sub: 'mini', dir: '~/w', session: null, cont: false, prompt: false });
+  assert.deepEqual(parseArgs(['run', 'hello']), { sub: 'run', dir: null, session: null, cont: false, prompt: false });
+  assert.equal(parseArgs(['-s', 'ses_1', '--prompt=fix it']).prompt, true);
+  assert.equal(parseArgs(['--prompt', '']).prompt, false, 'an empty prompt sends nothing');
 });
 
 // ---------- live tool streaming ----------
@@ -79,6 +81,89 @@ test('errors: a failed idle clears on success, model switch and the next clean t
   tr.ingest(idle('failed', 500, { message: 'boom again' }), []);
   tr.assistant('m9', { finish: 'stop', time: { created: 600, completed: 610 } }, [], 600);
   assert.equal(tr.d.error, null, 'a clean assistant turn clears it too');
+});
+
+test('model-switched: a note in the feed, once, naming the model and the one it replaced', () => {
+  const tr = new OpencodeTracker({ pid: 1, startedAt: 0 });
+  const row = {
+    id: 'ms1', type: 'model-switched', time_created: 400,
+    data: JSON.stringify({ time: { created: 400 }, model: { id: 'deepseek-v4.1-flash-free', providerID: 'opencode', variant: 'max' },
+      previous: { id: 'muse-ember-1.1-free', providerID: 'opencode-go', variant: 'default' } }),
+  };
+  tr.ingest(row, []);
+  tr.ingest(row, []); // read again (rows are fetched by time_updated >=)
+  assert.deepEqual(tr.feed.events.map((e) => [e.kind, e.text]),
+    [['system', 'Model → opencode/deepseek-v4.1-flash-free#max (was opencode-go/muse-ember-1.1-free)']]);
+});
+
+// ---------- a --prompt that never went in ----------
+
+const T = 1_800_000_000_000;
+/** A TUI started at T with --prompt on session ses_1, which malkuth made for it just before (-s). */
+const stuckTui = (row = {}) => {
+  const tr = new OpencodeTracker({ pid: 1, startedAt: T });
+  tr.prompted = true;
+  tr.sid = 'ses_1';
+  tr.row = { directory: '/tmp', time_created: T - 100, time_updated: T - 100, model: null, ...row };
+  return tr;
+};
+const userMsg = (created) => ({ id: `u${created}`, type: 'user', time_created: created, data: JSON.stringify({ text: 'go', time: { created } }) });
+
+test('a --prompt not in after a while: the agent needs you, said plainly (not "Ready for a task")', () => {
+  const tr = stuckTui();
+  assert.equal(tr.snapshot(T + 5e3).state, 'idle', 'not yet: it has a moment to send it');
+  const s = tr.snapshot(T + 25e3);
+  assert.equal(s.state, 'blocked');
+  assert.equal(s.activity, 'Its first prompt hasn\'t gone in: see its terminal');
+});
+
+test('a --prompt not in: nothing to flag once a turn lands, while it\'s busy, or without a --prompt', () => {
+  const landed = stuckTui();
+  landed.ingest(userMsg(T + 1500), []);
+  assert.notEqual(landed.snapshot(T + 25e3).state, 'blocked');
+
+  const answered = stuckTui(); // its user message scrolled out of the rows read (a long run): an answer since counts
+  answered.assistant('a1', { finish: 'stop', time: { created: T + 9e3, completed: T + 9e3 } }, [], T + 9e3);
+  assert.notEqual(answered.snapshot(T + 25e3).state, 'blocked');
+
+  assert.notEqual(stuckTui({ time_busy: T + 1e3, time_idle: null }).snapshot(T + 25e3).state, 'blocked');
+
+  const plain = stuckTui();
+  plain.prompted = false;
+  assert.equal(plain.snapshot(T + 25e3).state, 'idle');
+
+  const older = stuckTui(); // a turn from before it started (-c onto an old session) doesn't count
+  older.ingest(userMsg(T - 60e3), []);
+  assert.equal(older.snapshot(T + 25e3).state, 'blocked');
+});
+
+test('a --prompt not in: a session /new\'d since it started is left alone; no session at all is flagged', () => {
+  const tr = stuckTui();
+  tr.ingest(userMsg(T + 1e3), []);
+  tr.rebind('ses_2'); // /new: a fresh session, nothing in it yet
+  tr.row = { directory: '/tmp', time_created: T + 60e3, time_updated: T + 60e3 };
+  assert.equal(tr.snapshot(T + 90e3).state, 'idle', 'the prompt went in on the first one');
+
+  const fresh = stuckTui();
+  fresh.ingest(userMsg(T - 60e3), []);
+  fresh.rebind('ses_3');
+  fresh.row = { directory: '/tmp', time_created: T + 60e3, time_updated: T + 60e3 };
+  assert.equal(fresh.snapshot(T + 90e3).state, 'idle', 'a session made well after it started is a /new');
+
+  const none = new OpencodeTracker({ pid: 1, startedAt: T });
+  none.prompted = true;
+  assert.equal(none.snapshot(T + 5e3).activity, 'Ready for a task');
+  assert.equal(none.snapshot(T + 25e3).state, 'blocked', 'no session made for the prompt either');
+});
+
+test('offers: provider/model as listed; a named variant must be listed too, except default', () => {
+  const list = ['opencode/muse-ember-1.1-free', 'opencode/deepseek-v4.1-flash-free', 'opencode/deepseek-v4.1-flash-free#max'];
+  assert.equal(offers(list, 'opencode', 'muse-ember-1.1-free'), true);
+  assert.equal(offers(list, 'opencode', 'muse-ember-1.1-free', 'default'), true);
+  assert.equal(offers(list, 'opencode-go', 'muse-ember-1.1-free'), false, 'the same model under a provider that no longer has it');
+  assert.equal(offers(list, 'opencode', 'deepseek-v4.1-flash-free', 'max'), true);
+  assert.equal(offers(list, 'opencode', 'deepseek-v4.1-flash-free', 'low'), false);
+  assert.equal(offers(list, 'opencode', 'll-alpha-free'), false);
 });
 
 test('contextTokens: the last message’s tokens (input + cache), not the session totals', () => {
@@ -278,5 +363,27 @@ test('opencodeModels: a folder\'s list is asked by location (encoded), live, and
     oc.clear();
     await service.pendingForms(dir);
     assert.deepEqual(oc.calls().map((a) => a.join(' ')), ['api get /api/form?location[directory]=%2Fsrv%2Fa%20b%26c%23d%2Be']);
+  } finally { oc.restore(); }
+});
+
+test('a --prompt not in, on a model the service no longer offers in its folder: the activity says which', async () => {
+  const oc = fakeOpencode();
+  try {
+    const dir = '/srv/stuck';
+    oc.reply('get', service.atLocation('/api/model', dir), { data: [{ providerID: 'opencode', modelID: 'muse-ember-1.1-free' }] });
+    const tr = stuckTui({ directory: dir, model: JSON.stringify({ id: 'muse-ember-1.1-free', providerID: 'opencode-go' }) });
+    assert.equal(tr.snapshot(T + 25e3).activity, 'Its first prompt hasn\'t gone in: see its terminal', 'until the service has answered');
+    let s;
+    for (let i = 0; i < 200; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      s = tr.snapshot(T + 26e3);
+      if (s.activity.startsWith('opencode')) break;
+    }
+    assert.equal(s.state, 'blocked');
+    assert.equal(s.activity, 'opencode doesn\'t offer opencode-go/muse-ember-1.1-free: pick another model in its terminal');
+    assert.equal(oc.calls().length, 1, 'asked once, not on every snapshot');
+
+    const fine = stuckTui({ directory: dir, model: JSON.stringify({ id: 'muse-ember-1.1-free', providerID: 'opencode' }) });
+    assert.equal(fine.snapshot(T + 26e3).activity, 'Its first prompt hasn\'t gone in: see its terminal', 'offered: the reason is elsewhere');
   } finally { oc.restore(); }
 });
