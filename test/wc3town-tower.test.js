@@ -103,7 +103,7 @@ test('cannon or arcane by place: neighbours on a block differ, Change look steps
 });
 
 test("a tower's team colour is its block's castle colour, whatever its model (§11.2)", async () => {
-  const { castleColour, PLAYER } = await import('../public/themes/wc3town/js/castle-plan.js');
+  const { castleColour, PLAYER } = await import('../public/themes/wc3town/js/players.js');
   const e = (plotKey, model, roof) => ({ id: `${plotKey}-${model}`, station: 0, plotKey, plot: roof ? { key: plotKey, roof } : null, a: { model } });
   const byProject = towerHooks({ palette: 'A', colour: 'project' });
   for (const plot of ['/home/me/a', '/home/me/b', '/home/me/c']) {

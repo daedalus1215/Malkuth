@@ -22,6 +22,7 @@ const sheet = await import('../public/themes/wc3town.js');
 const LM = await import('../public/themes/wc3town/js/landmarks-plan.js');
 const SH = await import('../public/themes/wc3town/js/shows.js');
 const CP = await import('../public/themes/wc3town/js/castle-plan.js');
+const { PLAYER } = await import('../public/themes/wc3town/js/players.js');
 const keys = await import('../public/themes/wc3town/keys.js');
 const CITY = await import('../public/themes/city/js/landmarks.js');
 const { zOf, TALL } = await import('../public/themes/city/js/tower.js');
@@ -96,9 +97,9 @@ test('each landmark draws (its stand-in) in palettes A, B and C, by day and by n
     for (const kind of ['statue', 'arch', 'fountain']) {
       const day = recorder(), night = recorder();
       setDarkness(0);
-      const hit = LM.drawLandmark(day.ctx, kind, 5, 5, { team: CP.PLAYER.red, palette, charge: 'lion', t: 1.5 });
+      const hit = LM.drawLandmark(day.ctx, kind, 5, 5, { team: PLAYER.red, palette, charge: 'lion', t: 1.5 });
       setDarkness(1);
-      LM.drawLandmark(night.ctx, kind, 5, 5, { team: CP.PLAYER.red, palette, charge: 'lion', t: 1.5 });
+      LM.drawLandmark(night.ctx, kind, 5, 5, { team: PLAYER.red, palette, charge: 'lion', t: 1.5 });
       setDarkness(0);
       assert.ok(day.used.length > 4, `${kind} in ${palette}: drawn`);
       assert.ok(hit.y0 < hit.y1 && hit.x0 < hit.x1);
@@ -228,7 +229,7 @@ test('Fireworks: City\'s nine rockets, from the castle\'s walls, in gold, white 
   const s = SH.SHOWS[0];
   assert.equal(s.kind, 'fireworks');
   assert.equal(s.rockets.length, 9);
-  assert.deepEqual(s.sparks, [LM.COLOURS.gold, '#ffffff', CP.PLAYER.teal]);
+  assert.deepEqual(s.sparks, [LM.COLOURS.gold, '#ffffff', PLAYER.teal]);
   const at = sheet.landmarkAt(p, 2, { allTimeMs: 25 * H }, { hall: 'whole', colour: 'teal' }), [cx, cy] = at.castle;
   for (const q of s.rockets) { // (from a point on the castle's walls, 20 px up)
     const ok = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([sx, sy]) => {
@@ -245,9 +246,9 @@ test('Fireworks: City\'s nine rockets, from the castle\'s walls, in gold, white 
   const rgb = (c) => { const m = c.match(/^#([0-9a-f]{6})$/i); if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); const n = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return n ? n.slice(1, 4).map(Number) : null; };
   const same = (a, b) => a && b && a.every((v, i) => v === b[i]);
   const allowed = (c) => { if (/^rgba\([^)]*,\s*0\)$/.test(c)) return true; const v = rgb(c); // (a glow's clear edge: no colour)
-    return v && (same(v, rgb(LM.COLOURS.gold)) || same(v, rgb(CP.PLAYER.teal)) || Math.min(...v) >= 200); };
+    return v && (same(v, rgb(LM.COLOURS.gold)) || same(v, rgb(PLAYER.teal)) || Math.min(...v) >= 200); };
   for (const c of [...r.used, ...r.glows]) assert.ok(allowed(c), `${c}: gold, white or the castle colour`);
-  assert.ok(r.used.some((c) => same(rgb(c), rgb(CP.PLAYER.teal))) && r.used.some((c) => same(rgb(c), rgb(LM.COLOURS.gold))), 'all three in it');
+  assert.ok(r.used.some((c) => same(rgb(c), rgb(PLAYER.teal))) && r.used.some((c) => same(rgb(c), rgb(LM.COLOURS.gold))), 'all three in it');
   SH.SHOWS.length = 0;
 });
 

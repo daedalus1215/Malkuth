@@ -14,7 +14,8 @@ const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
 const { THEMES } = await import('../public/themes/index.js');
 const plan = await import('../public/themes/wc3town/js/castle-plan.js');
-const { PLAYER, castleColour, variantOf, specOf, geomOf, ringAt, lookName, massOf, windowsOf, COLOURS, VARIANTS, RING_HOURS } = plan;
+const { PLAYER, castleColour } = await import('../public/themes/wc3town/js/players.js');
+const { variantOf, specOf, geomOf, ringAt, lookName, massOf, windowsOf, COLOURS, VARIANTS, RING_HOURS } = plan;
 const town = THEMES.wc3town;
 
 /** A 2D context that takes every call and does nothing (the stand-in's drawing, in node). */

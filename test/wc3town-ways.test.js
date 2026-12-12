@@ -18,7 +18,7 @@ globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v)
 const { setTheme } = await import('../public/world.js');
 const { THEMES } = await import('../public/themes/index.js');
 const WY = await import('../public/themes/wc3town/js/ways-plan.js');
-const { PLAYER } = await import('../public/themes/wc3town/js/castle-plan.js');
+const { PLAYER } = await import('../public/themes/wc3town/js/players.js');
 const { setTint, setDarkness, drawNight } = await import('../public/fieldguide/dim.js');
 
 const town = THEMES.wc3town;
