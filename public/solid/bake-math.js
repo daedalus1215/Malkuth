@@ -7,8 +7,17 @@
 
 /** The zoom steps a look is baked at: 0.5, 1, 2 and 3 (the map's top zoom). */
 export const STEPS = Object.freeze([0.5, 1, 2, 3]);
-/** The cache's cap: 64 MB of pixels (Park's limit). */
+/** The cache's cap: 64 MB of pixels (Park's limit). Soft for what's in view (IN_VIEW_FRAMES), up to CACHE_CEILING. */
 export const CACHE_BYTES = 64 * 2 ** 20;
+/**
+ * An image drawn in the last this many frames (about 2 s) is in view: never thrown out to make room, so a view that
+ * needs more than the cap (a close zoom at dpr 2, its moving parts' phases and all) takes the cache over it, rather
+ * than throwing out what's on screen to bake it again, frame after frame (a flicker). Long enough for a moving part's
+ * loop to come round.
+ */
+export const IN_VIEW_FRAMES = 120;
+/** Past this many times the cap, the least recently used goes, in view or not: the cache never grows without end. */
+export const CACHE_CEILING = 4;
 /** Baking's share of a frame, in ms (Park's limit). */
 export const BUDGET_MS = 4;
 /** A big look is baked in parts of this many solids, one part a frame. */
@@ -68,35 +77,32 @@ const stepGap = (a, b) => Math.abs(Math.log(a / b));
 /**
  * The cache: images by bake key, least-recently-used first out, capped at maxBytes of pixels (an image's bytes are
  * its w × h × 4). An entry is { bytes, step, look parts..., ...whatever the caller keeps }. dropped(entry) is told of
- * each entry thrown out (to free its canvas).
+ * each entry thrown out (to free its canvas). inView: frames an image counts as in view after it's last used (0: none
+ * is, the cap is hard); the caller counts the frames (frame). ceiling: times the cap past which what's in view goes too.
  */
 export class BakeCache {
-  constructor(maxBytes = CACHE_BYTES, dropped = () => {}) {
-    this.max = maxBytes; this.dropped = dropped;
+  constructor(maxBytes = CACHE_BYTES, dropped = () => {}, { inView = 0, ceiling = CACHE_CEILING } = {}) {
+    this.max = maxBytes; this.dropped = dropped; this.inView = inView; this.ceiling = maxBytes * ceiling;
     this.map = new Map();   // (key → entry, least recently used first)
     this.loops = new Map(); // (loopOf → its keys, to find a stand-in)
     this.bytes = 0; this.evictions = 0; this.peak = 0;
+    this.frame = 0; // (the caller's frame count: an entry's used is the frame it was last used in)
   }
   get size() { return this.map.size; }
   has(key) { return this.map.has(key); }
   /** The entry, marked just used; undefined if it isn't kept. */
   get(key) {
     const e = this.map.get(key);
-    if (e) { this.map.delete(key); this.map.set(key, e); }
+    if (e) { this.map.delete(key); this.map.set(key, e); e.used = this.frame; }
     return e;
   }
   /** Keeps an entry ({ bytes, ...lookParts, step }), then drops the least recently used until under the cap (never it). */
   set(key, e) {
     if (this.map.has(key)) this.remove(key);
-    e.key = key; e.loop = loopOf(e);
+    e.key = key; e.loop = loopOf(e); e.used = this.frame;
     this.map.set(key, e); this.bytes += e.bytes;
     (this.loops.get(e.loop) || this.loops.set(e.loop, new Set()).get(e.loop)).add(key);
-    for (const k of this.map.keys()) {
-      if (this.bytes <= this.max) break;
-      if (k === key) continue;
-      this.remove(k); this.evictions++;
-    }
-    this.peak = Math.max(this.peak, this.bytes);
+    this.trim(key);
     return e;
   }
   /** An entry kept grew by bytes (a tinted copy made for it): counted, then the least recently used dropped until under the cap (never it). */
@@ -104,9 +110,17 @@ export class BakeCache {
     const e = this.map.get(key);
     if (!e) return;
     e.bytes += bytes; this.bytes += bytes;
-    for (const k of this.map.keys()) {
+    this.trim(key);
+  }
+  /**
+   * Drops the least recently used until under the cap, never keep (the entry just kept or grown). Under the ceiling, it
+   * stops at the first in view: what's after it in the map was used later, so it's all in view too.
+   */
+  trim(keep) {
+    for (const [k, e] of this.map) {
       if (this.bytes <= this.max) break;
-      if (k === key) continue;
+      if (k === keep) continue;
+      if (this.inView && this.bytes <= this.ceiling && this.frame - e.used < this.inView) break;
       this.remove(k); this.evictions++;
     }
     this.peak = Math.max(this.peak, this.bytes);

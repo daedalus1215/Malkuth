@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { inkZoom, lineWidth } from '../public/fieldguide/ink.js';
 import { projection, mapPoint, placeOf, squarePx, LINE } from '../public/solid/solid-math.js';
 import {
-  STEPS, CACHE_BYTES, BUDGET_MS, PART, FRAME_SOLIDS, stepFor, lineAt, lookParts, lookOf, loopOf, bakeKey, bakedSeason, phaseGap,
+  STEPS, CACHE_BYTES, IN_VIEW_FRAMES, CACHE_CEILING, BUDGET_MS, PART, FRAME_SOLIDS, stepFor, lineAt, lookParts, lookOf, loopOf, bakeKey, bakedSeason, phaseGap,
   BakeCache, BakeQueue, localBounds, projectBounds, cropPlace, massBox,
 } from '../public/solid/bake-math.js';
 
@@ -99,6 +99,50 @@ test('wc3town bake: a zoom sweep\'s worth of looks stays under 64 MB, evicting t
   assert.equal(c.size, 21);
   assert.equal(c.evictions, 52 - 21);
   assert.ok([...c.map.values()].every((e) => e.step >= 2), 'the oldest (the smallest steps here) went first');
+});
+
+test('wc3town bake: what was drawn in the last IN_VIEW_FRAMES frames stays, the cache going over its cap meanwhile', () => {
+  const gone = [];
+  const c = new BakeCache(1000, (e) => gone.push(e.key), { inView: IN_VIEW_FRAMES });
+  const a = { subject: 'a' }, b = { subject: 'b' }, d = { subject: 'd' };
+  c.frame = 10;
+  put(c, a, 1, 400); put(c, b, 1, 400);
+  c.frame = 11; // (a close view at dpr 2: both on screen, and a third look in it asks for room)
+  c.get(bakeKey(a, 1)); c.get(bakeKey(b, 1));
+  put(c, d, 1, 400);
+  assert.deepEqual(gone, [], 'nothing on screen is thrown out');
+  assert.equal(c.bytes, 1200); assert.equal(c.evictions, 0); assert.equal(c.peak, 1200);
+  // a is still drawn; b has left the view: once it's been out of it for IN_VIEW_FRAMES frames, it's the one to go
+  c.frame = 11 + IN_VIEW_FRAMES - 1;
+  c.get(bakeKey(a, 1));
+  c.grow(bakeKey(d, 1), 0); // (anything that trims)
+  assert.deepEqual(gone, [], `b was drawn ${IN_VIEW_FRAMES - 1} frames ago: still in view`);
+  c.frame = 11 + IN_VIEW_FRAMES;
+  c.get(bakeKey(a, 1)); c.get(bakeKey(d, 1));
+  c.grow(bakeKey(d, 1), 0);
+  assert.deepEqual(gone, [bakeKey(b, 1)]);
+  assert.equal(c.bytes, 800); assert.equal(c.evictions, 1);
+});
+
+test('wc3town bake: past CACHE_CEILING times the cap, what\'s in view goes too, least recently used first', () => {
+  const gone = [];
+  const c = new BakeCache(1000, (e) => gone.push(e.key), { inView: IN_VIEW_FRAMES });
+  assert.equal(c.ceiling, 1000 * CACHE_CEILING);
+  c.frame = 5;
+  for (let i = 0; i < CACHE_CEILING * 2; i++) put(c, { subject: `s${i}` }, 1, 500); // (all of it on screen)
+  assert.equal(c.bytes, c.ceiling);
+  assert.deepEqual(gone, [], 'up to the ceiling exactly: nothing thrown out');
+  put(c, { subject: 'one more' }, 1, 500);
+  assert.deepEqual(gone, [bakeKey({ subject: 's0' }, 1)], 'the oldest in view, once past the ceiling');
+  assert.ok(c.has(bakeKey({ subject: 'one more' }, 1)));
+  assert.equal(c.bytes, c.ceiling);
+});
+
+test('wc3town bake: with no inView (the default), the cap is hard, as it always was', () => {
+  const c = new BakeCache(1000);
+  c.frame = 3;
+  put(c, { subject: 'a' }, 1, 600); put(c, { subject: 'b' }, 1, 600);
+  assert.equal(c.size, 1); assert.equal(c.evictions, 1);
 });
 
 test('wc3town bake: the stand-in is the same look at the nearest other step, larger on a tie', () => {

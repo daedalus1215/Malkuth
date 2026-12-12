@@ -33,7 +33,7 @@ import * as THREE from './vendor/three.module.js';
 import { iso, faceCols } from '../draw.js';
 import { box } from '../fieldguide/ink.js';
 import { UNIT, LINE, squarePx, projection } from './solid-math.js';
-import { STEPS, CACHE_BYTES, BUDGET_MS, PART, FRAME_SOLIDS, RECORD_MS, stepFor, lineAt, lookParts, lookOf, bakeKey, bakedSeason, BakeCache, BakeQueue, massBox, projectBounds, cropPlace } from './bake-math.js';
+import { STEPS, CACHE_BYTES, IN_VIEW_FRAMES, BUDGET_MS, PART, FRAME_SOLIDS, RECORD_MS, stepFor, lineAt, lookParts, lookOf, bakeKey, bakedSeason, BakeCache, BakeQueue, massBox, projectBounds, cropPlace } from './bake-math.js';
 
 export { STEPS, stepFor, bakeKey, lookOf };
 
@@ -51,7 +51,7 @@ export function bakery(S, { dpr = 1, maxBytes = CACHE_BYTES, frameSolids = FRAME
   dpr = Math.min(dpr || 1, 2);
   tintRes ??= dpr >= 2 ? 0.5 : 1; // (at dpr 2 a mask at half the look's resolution is still a map pixel's worth: it fits the cache)
   const free = (x) => { if (!x) return; x.gone = true; if (x.bm) x.bm.close(); if (x.canvas) { x.canvas.width = 0; x.canvas.height = 0; } };
-  const cache = new BakeCache(maxBytes, (e) => { free(e); e.shades?.forEach(free); e.views?.forEach(free); if (e.mask) { free(e.mask); e.mask.tints.forEach(free); } }); // (frees its pixels)
+  const cache = new BakeCache(maxBytes, (e) => { free(e); e.shades?.forEach(free); e.views?.forEach(free); if (e.mask) { free(e.mask); e.mask.tints.forEach(free); } }, { inView: IN_VIEW_FRAMES }); // (frees its pixels; what's in view stays, §18)
   /** An image kept: its canvas, swapped for an ImageBitmap of it once that's made (and the canvas freed). */
   const kept = (canvas, x = {}) => {
     x.canvas = canvas;
@@ -166,7 +166,7 @@ export function bakery(S, { dpr = 1, maxBytes = CACHE_BYTES, frameSolids = FRAME
    */
   function run() {
     stats.bakeMs = cur.run + cur.record; stats.runMs = cur.run; stats.recordMs = cur.record; stats.steps = cur.steps; stats.solids = cur.solids;
-    frameNo++;
+    frameNo++; cache.frame = frameNo; // (what's drawn from here on is used in this frame)
     const t0 = now();
     let left = queue.frame, s, steps = 0, solids = 0;
     if (tq) readTimes();
