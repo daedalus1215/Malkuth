@@ -79,9 +79,44 @@ function recorder() {
   };
 }
 
-/** Runs kind's build for stage st into putter Q, clipped while it's going up. */
+/**
+ * A point (x, y) about a building's middle, turned a quarter turn at a time (turn 0–3): what's built toward -x comes to
+ * face -x, -y, +x or +y (a harbour building's water side, turned to its basin: §16.8).
+ */
+export function turnPt(turn, x, y) {
+  switch (turn & 3) {
+    case 1: return [-y, x];
+    case 2: return [-x, -y];
+    case 3: return [y, -x];
+    default: return [x, y];
+  }
+}
+/** A rectangle [x, y, w, d] about a building's middle, turned as turnPt: [x, y, w, d] again. */
+export function turnRect(turn, x, y, w, d) {
+  const [ax, ay] = turnPt(turn, x, y), [bx, by] = turnPt(turn, x + w, y + d);
+  return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
+}
+/** Putter Q, everything put into it turned (turnPt): a gable's ridge turned with it. */
+function turned(Q, turn) {
+  if (!(turn & 3)) return Q;
+  const odd = (turn & 1) === 1;
+  return {
+    ...Q,
+    box: (x, y, w, d, z, h, m, ink) => { const [a, b, c, e] = turnRect(turn, x, y, w, d); Q.box(a, b, c, e, z, h, m, ink); },
+    cyl: (x, y, r0, r1, z0, z1, m, ink) => { const [a, b] = turnPt(turn, x, y); Q.cyl(a, b, r0, r1, z0, z1, m, ink); },
+    gable: (x0, y0, w, d, z, h, m, alongY = false) => { const [a, b, c, e] = turnRect(turn, x0, y0, w, d); Q.gable(a, b, c, e, z, h, m, odd ? !alongY : alongY); },
+    pyr: (x, y, side, z0, h, m) => { const [a, b] = turnPt(turn, x, y); Q.pyr(a, b, side, z0, h, m); },
+    ball: (x, y, z, r, m) => { const [a, b] = turnPt(turn, x, y); Q.ball(a, b, z, r, m); },
+    barrel: (x, y, z = 0) => { const [a, b] = turnPt(turn, x, y); Q.barrel(a, b, z); },
+  };
+}
+/** How a building stands where it is, as its look's name and its solids' key have it: turned (t1–t3), on dry ground (d). */
+const sited = (st) => `${st.turn & 3 ? `t${st.turn & 3}` : ''}${st.strip === false ? 'd' : ''}`;
+
+/** Runs kind's build for stage st into putter Q, clipped while it's going up, and turned as it stands (st.turn). */
 function run(set, st, Q) {
   const K = set.KINDS[st.kind];
+  Q = turned(Q, st.turn || 0);
   if (!st.built) {
     const R = recorder();
     K.build(R, { ...st, built: true, level: 0, annex: 0 });
@@ -175,7 +210,7 @@ export function quarter(id, KINDS) {
   const GEOMS = new Map();
   /** Its stage's solids recorded, and its apex: { parts, apex, L (its kind) }. */
   function geomOf(st) {
-    const key = `${st.kind}|${st.built}|${st.floors}|${st.level}|${st.annex}|${st.part}`;
+    const key = `${st.kind}|${st.built}|${st.floors}|${st.level}|${st.annex}|${st.part}${sited(st)}`;
     let g = GEOMS.get(key);
     if (!g) {
       const R = recorder();
@@ -198,22 +233,23 @@ export function quarter(id, KINDS) {
   /** Its shadow on its block, long by day and faint at night. */
   const drawShadow = (ctx, cx, cy, g) => castShadow(ctx, cx - 0.85, cy - 0.85, 1.7, 1.7, Math.max(16, g.apex * 0.55 - 18), 0.22 * (1 - darkness() * 0.75));
   /** The bake key's stage part (quarters.js passes it to the bake's keys(), never a key by hand). */
-  const lookName = (st, p = 'A') => `${p}.${id}.${st.kind}.${st.built ? `l${st.level}` : `f${st.floors}`}p${st.part}a${st.annex}`;
+  const lookName = (st, p = 'A') => `${p}.${id}.${st.kind}.${st.built ? `l${st.level}` : `f${st.floors}`}p${st.part}a${st.annex}${sited(st)}`;
   /** Runs its build into a putter (quarters.js's, putting solids). */
   const put = (Q, st) => run(set, st, Q);
 
   /**
    * Draws an agent's building at map point (cx, cy): tokens, vs, t, team, kind, palette, place (its own key), panel
-   * (its picture: no peasant, nothing at work). m: the 3D module (quarters.js) once loaded; till then (and with no
-   * WebGL) its solids flat. Returns { st, g, top, spark }.
+   * (its picture: no peasant, nothing at work), turn (0–3: how it's turned where it stands, turnPt) and strip (false: it
+   * keeps no strip of water of its own, a harbour building by its block's basin: §16.8). m: the 3D module (quarters.js)
+   * once loaded; till then (and with no WebGL) its solids flat. Returns { st, g, top, spark }.
    */
-  function drawAgent(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, team, kind, palette = 'A', place = '', panel = false }, m = null) {
-    const st = stage(tokens, kind), g = geomOf(st), busy = BUSY.has(vs) && !panel, asleep = vs === 'asleep', seed = hash(String(place)) % 97;
+  function drawAgent(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, team, kind, palette = 'A', place = '', panel = false, turn = 0, strip = true }, m = null) {
+    const s0 = stage(tokens, kind), st = turn & 3 || strip === false ? { ...s0, turn: turn & 3, strip } : s0, g = geomOf(st), busy = BUSY.has(vs) && !panel, asleep = vs === 'asleep', seed = hash(String(place)) % 97;
     if (!m || m.drawQuarter(ctx, cx, cy, set, st, g, { palette, team, place, asleep }) === false) drawFlat(ctx, cx, cy, g.parts, coloursOf(palette, team), asleep ? 0.6 : 1);
-    const K = KINDS[st.kind], dark = darkness();
+    const K = KINDS[st.kind], dark = darkness(), T = (dx, dy) => turnPt(st.turn || 0, dx, dy), door = T(...K.door);
     if (st.built && !asleep) {
-      K.live?.(ctx, cx, cy, st, g, { t, busy, seed, dark, team, panel });
-      const [x, y] = iso(cx + K.door[0] + 0.2, cy + K.door[1] + 0.04, 16), s = Math.sin(t * 2 + seed) * 1.2 * (busy ? 1 : 0.3);
+      K.live?.(ctx, cx, cy, st, g, { t, busy, seed, dark, team, panel, T });
+      const [x, y] = iso(cx + door[0] + 0.2, cy + door[1] + 0.04, 16), s = Math.sin(t * 2 + seed) * 1.2 * (busy ? 1 : 0.3);
       inkPoly(ctx, [[x, y], [x + 6, y + 3], [x + 6, y + 11 + s], [x + 3, y + 8.5 + s], [x, y + 8]], dim(team), dim(team), 0.6); // (its banner, in its model's colour: §11.2)
     }
     if (!st.built && busy) { // (dust off its walls going up)
@@ -223,12 +259,12 @@ export function quarter(id, KINDS) {
       }
     }
     if (dark > 0.05 && st.built && !asleep) { // (a lantern by its door, lit over the night: §11.1)
-      const [lx, ly] = iso(cx + K.door[0] - 0.1, cy + K.door[1] + 0.03, 12);
+      const [lx, ly] = iso(cx + door[0] - 0.1, cy + door[1] + 0.03, 12);
       ctx.fillStyle = '#3a3530'; ctx.fillRect(lx - 1.6, ly - 3.2, 3.2, 4.6);
       overNight(ctx, (c) => { glow(c, lx, ly, 20, lightOf(palette, (0.6 * dark).toFixed(3))); c.fillStyle = lightOf(palette); c.fillRect(lx - 1, ly - 2.4, 2, 3); });
     }
     if (vs === 'error') { // (the shared flames on its main block, smoke off its top)
-      const [x0, y0, w, d] = K.main, zh = Math.min(g.apex, 40);
+      const [x0, y0, w, d] = turnRect(st.turn || 0, ...K.main), zh = Math.min(g.apex, 40);
       drawError(ctx, [[x0 + w * 0.3, y0 + d + 0.02, zh * 0.4, 1.1], [x0 + w + 0.02, y0 + d * 0.5, zh * 0.65, 0.9], [x0 + w * 0.75, y0 + d + 0.02, zh * 0.9, 0.8]]
         .map(([x, y, z, s]) => [cx + x, cy + y, z, s]), iso(cx, cy, Math.max(20, Math.min(g.apex, 60)) + 10), t, m);
     }

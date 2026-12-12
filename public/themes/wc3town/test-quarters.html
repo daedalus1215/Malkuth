@@ -11,6 +11,9 @@
     set=homes      which quarter (homes, trade, harbour, civic)
     flat=1         its stand-in, drawn flat (no WebGL)
     zoom=z  dark=d  palette=A|B|C  busy=0
+    turn=0-3       each building turned so what's built toward -x faces -x, -y, +x or +y (a harbour building's water
+                   side, turned to its basin: §16.8)
+    strip=0        no strip of water of its own (a harbour building on a harbour block, by its basin)
   window.__quarters: { ready, baked, apexes: [{ kind, tokens, apex }] }
 -->
 <html lang="en">
@@ -40,7 +43,7 @@ const q = new URLSearchParams(location.search);
 const SETS = { homes: () => import('./js/homes-plan.js'), trade: () => import('./js/trade-plan.js'), harbour: () => import('./js/harbour-plan.js'), civic: () => import('./js/civic-plan.js') };
 const set = (await (SETS[q.get('set')] || SETS.homes)()).default;
 const Q3D = q.get('flat') === '1' ? null : await import('./js/quarters.js');
-const zoom = +q.get('zoom') || 1, palette = q.get('palette') || 'A', busyAll = q.get('busy') !== '0';
+const zoom = +q.get('zoom') || 1, palette = q.get('palette') || 'A', busyAll = q.get('busy') !== '0', turn = +q.get('turn') || 0, strip = q.get('strip') !== '0';
 setDarkness(+q.get('dark') || 0);
 const dpr = Math.min(devicePixelRatio || 1, 2);
 const K = 1e3, S = 2.1, ents = [];
@@ -72,7 +75,7 @@ function frame(ms) {
   for (const e of ents) {
     e.drawn = e.tower
       ? drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: '#2a5cff', kind: e.kind, palette, place: e.id }, T3D)
-      : set.drawAgent(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id }, Q3D);
+      : set.drawAgent(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id, turn, strip }, Q3D);
     apexes.push({ kind: e.kind, tokens: e.tokens, apex: e.drawn.g.apex });
   }
   for (const e of ents) {

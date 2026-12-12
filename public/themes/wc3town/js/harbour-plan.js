@@ -11,7 +11,9 @@
 //                a level more: a storey more;                                  annexes: a bonded store, a watch turret
 //   fishmarket   an open fish market under a long roof, its slabs and baskets, nets hung to dry;
 //                a level more: its roof longer;                                annexes: a smokehouse, a moored fishing boat
-// Every one stands at the water: a strip of harbour along its plot's back edge. Its motion, live over it while its agent
+// Every one stands at the water: a strip of harbour along its plot's back edge, or on a harbour block, where the castle
+// has its basin, none of its own (§16.8): one bordering the basin turns its water side to it (quarters-plan.js turnPt,
+// as the town says: st.turn, st.strip false), and one that doesn't stands on dry ground. Its motion, live over it while its agent
 // works: gulls wheel, the lighthouse's lamp turns, the wharf's crane swings a bale, the shipwright's mallet, the smokehouse.
 import { iso } from '../../../draw.js';
 import { stroke, inkPoly } from '../../../fieldguide/ink.js';
@@ -20,8 +22,9 @@ import { quarter, LEVEL, plume, folk } from './quarters-plan.js';
 import { windowsY, windowsX, doorY, chimney } from './homes-plan.js';
 
 const FOLK = ['#6b4a2e', '#3f6e9a', '#9a3a30', '#4f7d5a', '#d6a548'];
-/** The harbour along the plot's back (-x) edge, and its quay. */
-function quay(Q, x1 = -0.5) {
+/** The harbour along the plot's back (-x) edge, and its quay: none where it keeps no strip of its own (st.strip false). */
+function quay(Q, st, x1 = -0.5) {
+  if (st.strip === false) return;
   Q.box(-0.92, -0.92, x1 + 0.92, 1.84, 0, 0.6, 'water', false);
   Q.box(x1, -0.92, 0.08, 1.84, 0, 3, 'stone');
 }
@@ -32,8 +35,13 @@ function cog(Q, x, y, len = 0.7, mast = true) {
   Q.box(x - 0.08, y - len / 2 + 0.06, 0.16, len - 0.12, 5.6, 0.6, 'wood', false);
   if (mast) { Q.cyl(x, y, 0.02, 0.016, 6, 40, 'wood'); Q.box(x - 0.012, y - 0.16, 0.024, 0.32, 18, 18, 'canvas'); }
 }
-/** Gulls wheeling over (x, y, z). */
-function gulls(ctx, cx, cy, [x, y, z], o, n = 3) {
+/** Offset (dx, dy) from a building's middle, turned as it stands (o.T: quarters-plan.js turnPt). */
+const off = (o, dx, dy) => (o.T ? o.T(dx, dy) : [dx, dy]);
+/** A rectangle [x0, y0, x1, y1] about its middle, turned as it stands. */
+const area = (o, [x0, y0, x1, y1]) => { const [ax, ay] = off(o, x0, y0), [bx, by] = off(o, x1, y1); return [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)]; };
+/** Gulls wheeling over (x, y, z) from its middle. */
+function gulls(ctx, cx, cy, [x0, y0, z], o, n = 3) {
+  const [x, y] = off(o, x0, y0);
   for (let i = 0; i < n; i++) {
     const a = o.t * 0.7 + i * 2.1 + o.seed, [gx, gy] = iso(cx + x + Math.cos(a) * 0.35, cy + y + Math.sin(a) * 0.35, z + 6 * Math.sin(a * 1.3));
     const f = Math.sin(o.t * 8 + i) * 1.5;
@@ -47,7 +55,7 @@ const wharfS = (st) => 2 + Math.min(st.level, 3);
 const WHARFSTORE = {
   title: 'wharf storehouse', annexes: ['a bollarded jetty', 'a moored cog'], door: [-0.1, 0.62], main: [-0.42, -0.6, 0.9, 1.2],
   build(Q, st) {
-    quay(Q);
+    quay(Q, st);
     const n = wharfS(st), [x0, y0, w, d] = [-0.42, -0.6, 0.9, 1.2], H = n * LEVEL;
     Q.box(x0, y0, w, d, 0, H, 'stone');
     for (let s = 1; s < n; s++) Q.box(x0 - 0.004, y0 - 0.004, w + 0.008, d + 0.008, s * LEVEL, 1, 'course', false);
@@ -61,7 +69,7 @@ const WHARFSTORE = {
   },
   live(ctx, cx, cy, st, g, o) {
     const H = wharfS(st) * LEVEL, z = o.busy ? 6 + (0.5 + 0.5 * Math.sin(o.t * 0.9 + o.seed)) * (H - 14) : H - 10;
-    const [hx, hy] = iso(cx - 0.68, cy, H - 2), [lx, ly] = iso(cx - 0.68, cy, z);
+    const [ax, ay] = off(o, -0.68, 0), [hx, hy] = iso(cx + ax, cy + ay, H - 2), [lx, ly] = iso(cx + ax, cy + ay, z);
     ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(lx, ly); stroke(ctx, dim('#3a3530'), 0.6);
     inkPoly(ctx, [[lx - 3, ly], [lx + 3, ly], [lx + 3, ly + 4], [lx - 3, ly + 4]], dim('#d8c9a3'), dim('#3a3530'), 0.5);
     if (o.busy) gulls(ctx, cx, cy, [-0.6, 0, H + 18], o);
@@ -72,7 +80,7 @@ const lightT = (st) => 46 + 18 * Math.min(st.level, 4);
 const LIGHTHOUSE = {
   title: 'lighthouse', annexes: ["the keeper's cottage", 'a bell buoy'], door: [0.1, 0.3], main: [-0.3, -0.3, 0.6, 0.6],
   build(Q, st) {
-    quay(Q, -0.62);
+    quay(Q, st, -0.62);
     Q.cyl(0, 0, 0.42, 0.36, 0, 6, 'darkstone'); // (its rock)
     const T = lightT(st);
     Q.cyl(0, 0, 0.21, 0.21, 6, T, 'whitewash');
@@ -102,7 +110,7 @@ const LIGHTHOUSE = {
 const SLIP = {
   title: "shipwright's slip", annexes: ['its saw-pit shed', "the hull's masts stepped"], door: [0.4, 0.5], main: [-0.5, -0.3, 1.1, 0.6],
   build(Q, st) {
-    quay(Q, -0.6);
+    quay(Q, st, -0.6);
     Q.box(-0.6, -0.36, 1.3, 0.72, 0, 1.2, 'wood'); // (the slip, down to the water)
     for (let i = 0; i < 6; i++) Q.box(-0.5 + i * 0.2, -0.3, 0.04, 0.6, 1.2, 1, 'beam', false);
     // the hull on its stocks: ribs, then planked further a level at a time
@@ -119,10 +127,10 @@ const SLIP = {
   },
   live(ctx, cx, cy, st, g, o) {
     if (!o.busy) return;
-    const hit = Math.max(0, Math.sin(o.t * 6 + o.seed)), [x, y] = iso(cx + 0.1, cy + 0.2, 20 + hit * 5);
+    const hit = Math.max(0, Math.sin(o.t * 6 + o.seed)), [mx, my] = off(o, 0.1, 0.2), [x, y] = iso(cx + mx, cy + my, 20 + hit * 5);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y - 3); stroke(ctx, dim('#6b4a2e'), 1.2); // (the shipwright's mallet)
     if (hit > 0.95) { ctx.fillStyle = 'rgba(230,210,170,0.8)'; ctx.fillRect(x - 3, y + 2, 1.5, 1.5); ctx.fillRect(x + 2, y + 3, 1.5, 1.5); }
-    if (!o.panel) folk(ctx, cx, cy, [0.2, 0.3, 0.8, 0.8], 2, o.t, o.seed, FOLK);
+    if (!o.panel) folk(ctx, cx, cy, area(o, [0.2, 0.3, 0.8, 0.8]), 2, o.t, o.seed, FOLK);
   },
 };
 
@@ -130,7 +138,7 @@ const custS = (st) => 2 + Math.min(st.level, 2);
 const CUSTOMS = {
   title: 'customs house', annexes: ['a bonded store', 'a watch turret'], door: [0.12, 0.66], main: [-0.4, -0.56, 1.1, 1.0],
   build(Q, st) {
-    quay(Q, -0.6);
+    quay(Q, st, -0.6);
     const n = custS(st), [x0, y0, w, d] = [-0.4, -0.56, 1.1, 1.0], H = n * LEVEL + 2;
     Q.box(x0 - 0.02, y0 - 0.02, w + 0.04, d + 0.04, 0, 3, 'plinth');
     Q.box(x0, y0, w, d - 0.18, 3, H - 3, 'stone');
@@ -147,10 +155,10 @@ const CUSTOMS = {
     if (st.annex >= 2) { Q.cyl(x0 + w - 0.02, y0 + 0.02, 0.14, 0.12, H, H + 24, 'stone'); Q.cyl(x0 + w - 0.02, y0 + 0.02, 0.16, 0.001, H + 24, H + 38, 'slate'); } // (a watch turret)
   },
   live(ctx, cx, cy, st, g, o) {
-    const n = custS(st), H = n * LEVEL + 2, [px, py] = iso(cx + 0.15, cy - 0.06, H + 32);
+    const n = custS(st), H = n * LEVEL + 2, [fx, fy] = off(o, 0.15, -0.06), [px, py] = iso(cx + fx, cy + fy, H + 32);
     const f = o.busy ? Math.sin(o.t * 4 + o.seed) * 1.6 : 0.6, out = o.busy ? 11 : 5;
     inkPoly(ctx, [[px, py], [px + out, py + 2 + f], [px + out, py + 6 + f], [px, py + 6]], dim(o.team), dim(o.team), 0.6);
-    if (o.busy && !o.panel) folk(ctx, cx, cy, [-0.3, 0.5, 0.6, 0.85], 3, o.t, o.seed, FOLK);
+    if (o.busy && !o.panel) folk(ctx, cx, cy, area(o, [-0.3, 0.5, 0.6, 0.85]), 3, o.t, o.seed, FOLK);
   },
 };
 
@@ -158,7 +166,7 @@ const fishLen = (st) => 0.8 + 0.18 * Math.min(st.level, 4) / 2;
 const FISHMARKET = {
   title: 'fish market', annexes: ['a smokehouse', 'a moored fishing boat'], door: [0.1, 0.3], main: [-0.3, -0.3, 0.7, 0.6],
   build(Q, st) {
-    quay(Q, -0.6);
+    quay(Q, st, -0.6);
     const L = fishLen(st), [x0, y0] = [-0.4, -L / 2 - 0.04], w = 0.64, P = 16 + 2 * Math.min(st.level, 4);
     for (const u of [0, w - 0.06]) for (let i = 0; i <= 4; i++) Q.box(x0 + u, y0 + (i * (L - 0.06)) / 4, 0.06, 0.06, 0, P, 'timber');
     Q.gable(x0 - 0.04, y0 - 0.04, w + 0.08, L + 0.08, P, 12, 'shingle', true);
@@ -172,8 +180,9 @@ const FISHMARKET = {
     if (st.annex >= 2) cog(Q, -0.76, 0.4, 0.5, false);
   },
   live(ctx, cx, cy, st, g, o) {
-    if (st.annex >= 1 && (o.busy || o.t % 9 < 3)) plume(ctx, ...iso(cx + 0.56, cy - 0.68, 28), o.t, o.busy ? 0.8 : 0.3, o.seed);
-    if (o.busy) { gulls(ctx, cx, cy, [-0.2, 0, 44], o, 4); if (!o.panel) folk(ctx, cx, cy, [-0.3, -0.3, 0.3, 0.3], 3, o.t, o.seed, FOLK); }
+    const [sx, sy] = off(o, 0.56, -0.68); // (its smokehouse's chimney)
+    if (st.annex >= 1 && (o.busy || o.t % 9 < 3)) plume(ctx, ...iso(cx + sx, cy + sy, 28), o.t, o.busy ? 0.8 : 0.3, o.seed);
+    if (o.busy) { gulls(ctx, cx, cy, [-0.2, 0, 44], o, 4); if (!o.panel) folk(ctx, cx, cy, area(o, [-0.3, -0.3, 0.3, 0.3]), 3, o.t, o.seed, FOLK); }
   },
 };
 
