@@ -193,6 +193,10 @@ The rule: **the game's own upgrade line where it has one; tiers made up in the r
 
 Considered and not chosen for what an agent is: always under construction to 500K; tiers only, with no construction; each agent its own kind of building; a soldier at a farm.
 
+**Why Undead is second** (*which race is second, and how it starts*). The second race is there to prove the race seam, not to be the cheapest win. Undead tests the most of the sheet contract: blighted ground, stepped and sloped stone, and the game's own three-tier line. It still fits the existing kit and the humanoid rig. Orc is closest to Human and tests the least. Night Elf comes later, with kit work of its own: branching forms, and a figure that isn't humanoid for its wisp.
+
+**A race's prototype,** when one is needed, is a single dev page on a `prototype/*` branch that's never merged, as Undead's was. It isn't a long-lived branch like `prototype/race-agent` (§4.2), which answered the questions every race shares.
+
 ### 5.4 The upgrade moment
 
 Decided in *Human's tower ladder: the storey count, the upgrade moment, and cannon or arcane*, in place of the baked `-upgrade` strip in *What an agent is in a race*.
@@ -625,6 +629,7 @@ A cell zoned industrial is a **wagon yard**, mapped from City's estate one for o
 ### 16.7 Zone words and Change look
 - **Zone labels** in the block's card: ***Market quarter*** and ***Works quarter***, in place of *Downtown* and *Industrial* (§10).
 - **Change look** goes on through the five works after the two tower Kinds (§5.5), as City's does, so any Human agent can be a works anywhere.
+- **Zones stay a default** (the owner, in *which race is second, and how it starts*). A zone picks an agent's default building, towers on a Market quarter and works on a Works quarter, and Change look can overrule it, as City's does. Strict zoning, and new zones with buildings of their own, would be Town-flow changes for every theme, and they aren't planned for the races.
 
 ### 16.8 The other zones: Human's quarters
 From the zone building sets. A block zoned residential, commercial, harbor or civic gives its agents that quarter's five buildings in place of towers, handed out by place so neighbours differ. They're built the way the works are:

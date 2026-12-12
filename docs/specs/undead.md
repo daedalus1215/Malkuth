@@ -8,7 +8,7 @@ Words in **bold** that are capitalised (Theme, Sheet, Race, Town flow, Town, Cor
 
 **Core first** (decision 2): Undead ships Town flow's core features and **one palette**. Seasons (§15), extra palettes, a split of the top tier into **Kinds**, and zone sets for the other zones (§10.7) are follow-ups. **The art is a first representation, enough to build from; it can be tweaked during and after the build**, as Human's sheet says of its own.
 
-The prototype is branch `prototype/undead-agent`, commit fbfd4b13, never merged: `public/prototype-undead.html` with `public/prototype-undead/{mound,town,folk}.js`, the shots in `prototype-undead-shots/`. It edits no shared file; the one shared change it proposes is the flat-shaded taper (§2), which lands with the build.
+The prototype is branch `prototype/undead-agent`, commit fbfd4b13, never merged: `public/prototype-undead.html` with `public/prototype-undead/{mound,town,folk}.js`, the shots in `prototype-undead-shots/`. It edits no shared file; the one shared change it proposes is the flat-shaded taper (§2), which lands with the build. To run it, serve `public/` statically on a scratch port (never the live 4747) and open `/prototype-undead.html`. `?view=` takes `ladder`, `lots`, `kit`, `towers`, `team`, `blight` (`&play=1`), `hq`, `works`, `pieces`, `town`, `folk` and `figcost`, and `all` is the default. `?kit=smooth` shows the kit's old taper, and `?bench=1` and `?sweep=1` give the timings of §2.1.
 
 ## 1. What is being built
 
