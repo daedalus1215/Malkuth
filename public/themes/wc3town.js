@@ -62,11 +62,8 @@ const lazy = (load, what) => {
   };
 };
 
-/**
- * A block's scenery, City's (its trees, its car park, its lamps); on an industrial block its car park's lorries and
- * bays left out, the castle's wagon yard by its gate standing for City's lorry yard (§16.5).
- */
-const yardScenery = (p, lot) => { const s = CITY.features.headquarters.plotScenery(p, lot); return zoneOf(p.key) === 'industry' ? s.filter((x) => x.kind !== 'lorry' && x.kind !== 'bays') : s; };
+/** City's car park on a block (block.js plotScenery): its bays, and a car or a lorry in each. No race shows it. */
+const CAR_PARK = new Set(['bays', 'car', 'lorry']);
 
 // ---------- what's the page's, whichever race is worn ----------
 
@@ -178,14 +175,29 @@ function raceTown(R) {
   const buildings3d = lazy(art.buildings, 'Buildings pieces');
   const folk3d = lazy(art.folk, 'figures on the roads');
   const landmarks3d = lazy(art.landmarks, 'landmarks');
+  const carpark3d = art.carpark ? lazy(art.carpark, 'hitching rail') : () => null;
+
+  const CP = R.modules.carpark; // (what it has for City's car park: Human's hitching rail; none, nothing)
+  /**
+   * A block's scenery: City's (its trees, its lamps), never its car park (bays, cars or lorries: nothing out of the
+   * race's world, §14.6). In the car park's place, the race's own (CP: Human's hitching rail, a horse for each car City
+   * would park, §12.1), unless its setting (carpark) says none; on an industrial block, nothing, the castle's wagon yard
+   * by its gate standing for City's lorry yard (§16.5).
+   */
+  function yardScenery(p, lot, { palette, carpark }) {
+    const city = CITY.features.headquarters.plotScenery(p, lot), out = city.filter((x) => !CAR_PARK.has(x.kind));
+    if (!CP || carpark === 'none') return out;
+    for (const pc of CP.piecesOf(p, city, zoneOf(p.key) === 'industry')) out.push({ kind: pc.kind, d: CP.depthOf(pc), draw: (ctx) => CP.drawCarpark(ctx, pc, palette, carpark3d()) });
+    return out;
+  }
 
   /**
    * Its headquarters (§12): the castle on City's 3×3 headquarters squares, on every block whatever its zone. hall:
    * the Hall setting ('whole', the same every day, seeded; 'rings', ring by ring at the landmark hours); colour: the
-   * Castle colour setting (§11.2). On an industrial block (§16.5) its ward and yard are packed earth and cinders, and a
-   * wagon yard stands outside its gate.
+   * Castle colour setting (§11.2); carpark: what stands in City's car park (§12.1). On an industrial block (§16.5) its
+   * ward and yard are packed earth and cinders, and a wagon yard stands outside its gate.
    */
-  function castleHooks({ hall, colour, palette }, towers) {
+  function castleHooks({ hall, colour, palette, carpark }, towers) {
     const at = (p) => [p.ox + HQ[0] + HQ[2] / 2, p.oy + HQ[1] + HQ[3] / 2];
     const castleOf = (p, lot) => { const o = { ...specOf(hall, (lot?.allTimeMs || 0) / HOUR_MS, variantOf(p.key)), works: zoneOf(p.key) === 'industry' }; return { o, g: geomOf(o) }; };
     return {
@@ -199,7 +211,7 @@ function raceTown(R) {
         const [hx, hy] = iso(cx, cy), [, ty] = iso(cx, cy, (crowned ? LM.crownTop(g) : g.apex) + 22);
         return { x0: hx - 100, y0: ty, x1: hx + 100, y1: hy + 50 };
       },
-      plotScenery: yardScenery,
+      plotScenery: (p, lot) => yardScenery(p, lot, { palette, carpark }),
       drawPlotShadow(ctx, p, o) { const [cx, cy] = at(p), c = castleOf(p, o?.lot); if (c.o.works) drawYard(ctx, p.ox, p.oy, palette); drawShadow(ctx, cx, cy, c.g); towers.shadows(ctx, p); }, // (an industrial block's yard; the castle's shadow, and each agent's tower's)
     };
   }
@@ -722,9 +734,11 @@ function raceTown(R) {
       const painted = paletteHooks(palette, sheet.features);
       const { shadows, drawOverlay, kindOf, teamOf, ...building } = towers;
       const hall = setting('hall');
+      const carpark = R.settings.some((x) => x.key === 'carpark') ? setting('carpark') : null; // (none: its own, if it has one)
       return {
         ...sheet,
         hallWord: (lot) => hallWordOf(hall, lot),
+        mapKey: R.modules.key(CITY.mapKey, { carpark }), // (what stands in City's car park, as its setting has it)
         /** Each time it's put on: City's, then its palette's night (one multiply), sky and lights, and its pieces in it. */
         wear(ctx) {
           CITY.wear.call(this, ctx);
@@ -742,7 +756,7 @@ function raceTown(R) {
           rim: { ...painted.rim, ...rimOf(palette) },
           building: { ...sheet.features.building, ...building },
           shows: { ...sheet.features.shows, drawOverlay },
-          headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)
+          headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette, carpark }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)
           zoning: { ...sheet.features.zoning, zones: ZONES }, // (its zones in its words: §10, §16.7)
           pulse: { ...painted.pulse, backdropKey: (w) => { const k = painted.pulse.backdropKey(w); watchLandmarks(w, { celebration: setting('celebration'), hall, colour: setting('castleColour') }); return k; } },
           landmarks: { landmarksOf: landmarksOf(hall), drawAir }, // (its four, City's hours; the moment one's earned, its celebration)
