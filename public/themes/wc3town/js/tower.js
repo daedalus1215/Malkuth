@@ -6,7 +6,7 @@
 // nothing till it settles. While a tower's new look bakes (a sixth went up), the look it last showed stays up.
 //
 // Its moving parts are baked as steps (§18): the cannon in 16 facings, the arcane crystal's turn in 12, and the
-// error's flames, one flame shared by every race, in a loop of 8. The busy peasant is the figures' (figures.js).
+// error's flames are Warcraft Town's own, shared by every race (flame.js). The busy peasant is the figures' (figures.js).
 import { seg, at, AXES } from '../../../solid/solid.js';
 import { mapPoint } from '../../../solid/solid-math.js';
 import { dim, viewState } from '../../../fieldguide/dim.js';
@@ -14,8 +14,9 @@ import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, mulShade, heldZoom, showLook } from './bakery.js';
 import { figures } from './figures.js';
 import { PL, SH, SIXTHS, SQUARE, coloursOf, lookName, massOf, ASLEEP } from './tower-plan.js';
+export { drawFlame } from './flame.js'; // (the shared flame, for drawAgentTower's error)
 
-const PARTS = Object.freeze({ gun: '#4a4e57', oak: '#7a5233', eye: '#121214', 'flame.o': '#ff8a2a', 'flame.y': '#ffd35a', 'flame.r': '#e0461e' });
+const PARTS = Object.freeze({ gun: '#4a4e57', oak: '#7a5233', eye: '#121214' });
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
 
 /** A timber scaffold round a drum of radius r, from z, h high (the storey or the top going up inside it). */
@@ -127,15 +128,6 @@ export function putCrystal(S, f) {
   f.put(S.G.octa, 'crystal', at([0, 0, 10], AXES, [5.2, 5.2, 9]));
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; f.put(S.G.octa, 'crystal', at([Math.cos(a) * 9.5, Math.sin(a) * 9.5, 11 + Math.sin(i * 2) * 2], AXES, [1.4, 1.4, 2.6])); }
 }
-/** One flame (§5.2: shared by every race), phase p of its loop of 8: three tongues licking up. */
-export function putFlame(S, f, p) {
-  const ph = (p / 8) * Math.PI * 2;
-  for (const [x, y, s, o] of [[0, 0, 1, 0], [-3.5, 2.5, 0.7, 2.1], [3, -2.5, 0.75, 4.2]]) {
-    const h = 15 * s * (0.85 + 0.25 * Math.sin(ph + o)), lean = 2.2 * Math.sin(ph * 2 + o);
-    f.put(S.G.cone, 'flame.o', seg([x, y, 0], [x + lean, y, h], [0, 1, 0], 4.2 * s, 4.2 * s));
-    f.put(S.G.cone, 'flame.y', seg([x, y + 0.6, 0], [x + lean * 0.7, y + 0.6, h * 0.6], [0, 1, 0], 2.4 * s, 2.4 * s), false);
-  }
-}
 
 const LOOKS = new Map(); // (a look's id → { keys, put, colours, mass })
 let F = null;
@@ -165,24 +157,24 @@ export function drawTower(ctx, cx, cy, st, g, { palette = 'A', team, rise = null
   return showLook(bk, ctx, `tower|${place}`, l, { wx: cx, wy: cy, ...SQUARE, zoom: heldZoom(zoomOf(ctx)), shade });
 }
 
-/** A moving part's look, phase p (cannon: its facing step; crystal: its turn; flame: its loop). */
+/** A moving part's look, phase p (cannon: its facing step; crystal: its turn). */
 function partLook(S, bk, kind, p) {
   const id = `${kind}|${p}`;
   let l = LOOKS.get(id);
   if (!l) {
     looksFull();
     ensure(S, PARTS); ensure(S, coloursOf('A', '#ffffff'));
-    const n = kind === 'cannon' ? 16 : kind === 'crystal' ? 12 : 8;
-    const put = kind === 'cannon' ? (f) => putCannon(S, f) : kind === 'crystal' ? (f) => putCrystal(S, f) : (f) => putFlame(S, f, p);
-    const psi = kind === 'flame' ? 0 : (p / n) * Math.PI * 2, K = kind === 'flame' ? 1.5 : 1; // (a flame a little over the prototype's size)
-    const sq = kind === 'cannon' ? { B: 40, cy: -14 } : kind === 'crystal' ? { B: 28, cy: -14 } : { B: 32, cy: -18 };
-    const colours = kind === 'cannon' ? { gun: PARTS.gun, oak: PARTS.oak, eye: PARTS.eye, copper: '#bf7d3c' } : kind === 'crystal' ? { crystal: '#9fe3ff' } : { 'flame.o': PARTS['flame.o'], 'flame.y': PARTS['flame.y'] };
+    const n = kind === 'cannon' ? 16 : 12;
+    const put = kind === 'cannon' ? (f) => putCannon(S, f) : (f) => putCrystal(S, f);
+    const psi = (p / n) * Math.PI * 2, K = 1;
+    const sq = kind === 'cannon' ? { B: 40, cy: -14 } : { B: 28, cy: -14 };
+    const colours = kind === 'cannon' ? { gun: PARTS.gun, oak: PARTS.oak, eye: PARTS.eye, copper: '#bf7d3c' } : { crystal: '#9fe3ff' };
     l = { keys: bk.keys({ subject: kind, stage: 'part', phase: p }), put, colours, frame: { K, psi }, period: n, sq, mass: () => [] };
     LOOKS.set(id, l);
   }
   return l;
 }
-/** Lays a moving part (kind, phase p) at map point (wx, wy, z); shade: the night's (none for a flame: it's alight). */
+/** Lays a moving part (kind, phase p) at map point (wx, wy, z); shade: the night's. */
 function drawPart(ctx, kind, p, wx, wy, z, shade = null) {
   const b = bakery();
   if (!b) return false;
@@ -200,10 +192,6 @@ export function drawCannon(ctx, wx, wy, z, psi) {
 export function drawCrystal(ctx, wx, wy, z, t, seed = 0) {
   const p = ((Math.floor(((t * 0.7 + seed) / (2 * Math.PI)) * 12) % 12) + 12) % 12;
   return drawPart(ctx, 'crystal', p, wx, wy, z + Math.sin(t * 1.8 + seed) * 1.4);
-}
-/** A flame at (wx, wy, z), flickering (t: seconds; ph: its own phase). */
-export function drawFlame(ctx, wx, wy, z, t, ph = 0) {
-  return drawPart(ctx, 'flame', Math.floor(t * 10 + ph) % 8, wx, wy, z);
 }
 /** The agent's peasant (figures.js): fig { wx, wy, z, pose, facing }, in team, at t. */
 export function drawPeasant(ctx, fig, team, t, off = 0) {

@@ -7,8 +7,8 @@
 // one place (§17.4). A zoom under way bakes nothing till it settles; while a works' new look bakes, the look it last
 // showed stays up. A big look is baked in parts by the cache (about 40 solids a frame), its silhouette standing in.
 //
-// The busy peasant and the error's flames are the towers' (tower.js: the figures' peasant, the flame shared by every
-// race).
+// The busy peasant is the tower's (tower.js: the figures' peasant). The error's flame is Warcraft Town's, shared by
+// every race (flame.js).
 import { seg, at, AXES } from '../../../solid/solid.js';
 import { UNIT } from '../../../solid/solid-math.js';
 import { dim } from '../../../fieldguide/dim.js';
@@ -17,7 +17,8 @@ import { bakery, frameStart, zoomOf, nightShade, mulShade, heldZoom, showLook } 
 import { ASLEEP, SIXTHS } from './tower-plan.js';
 import { SQUARE, coloursOf, lookName, massOf, annexAt } from './works-plan.js';
 
-export { drawFlame, drawPeasant } from './tower.js';
+export { drawFlame } from './flame.js';
+export { drawPeasant } from './tower.js';
 
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
 

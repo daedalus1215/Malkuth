@@ -20,6 +20,7 @@ import { iso, hash, glow, castShadow, faceCols, clamp, alpha } from '../../../dr
 import { inkPoly, stroke, box } from '../../../fieldguide/ink.js';
 import { dim, darkness, overNight } from '../../../fieldguide/dim.js';
 import { materialsOf, lightOf } from './palettes.js';
+import { puff, SMOKE, drawError } from './flame-plan.js';
 
 const K = 1e3, M = 1e6;
 /** The tokens at each step (§5.1): 0, 20K, 40K, 60K (built), 220K, 380K, 540K, 700K (guard), 2M (the top). */
@@ -197,18 +198,12 @@ export function cannonAim(t, seed = 0, busy = false) {
 /** The cannon's facing as one of steps baked steps (its turntable's). */
 export const facingStep = (psi, steps = 16) => ((Math.round((psi / (2 * Math.PI)) * steps) % steps) + steps) % steps;
 
-const POLE = '#6b4a2e', DUST = '#e4dccb', SMOKE = '#8d8a86';
+const POLE = '#6b4a2e', DUST = '#e4dccb';
 /** A flag on a pole from (x, y) on the screen, h high, stirring (id: its own phase). */
 export function flag(ctx, x, y, h, team, t, id) {
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); stroke(ctx, dim(POLE), 1.3);
   const w = Math.sin(t * 5 + id) * 1.6;
   inkPoly(ctx, [[x, y - h + 1], [x + 14, y - h + 3 + w], [x + 10.5, y - h + 6 + w * 0.6], [x + 14, y - h + 9 + w], [x, y - h + 9]], team, team, 0.8);
-}
-/** A puff (dust, smoke) at (x, y), radius r, opacity a. */
-function puff(ctx, x, y, r, col, a) {
-  const was = ctx.globalAlpha;
-  ctx.globalAlpha = was * a; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill(); stroke(ctx, col, 0.6);
-  ctx.globalAlpha = was;
 }
 /** A star (the gold glint). */
 function star(ctx, x, y, r, fill) {
@@ -272,19 +267,8 @@ export function crystalFlat(ctx, cx, cy, z, t) {
   const [x, y] = iso(cx, cy, z + 10 + Math.sin(t * 1.8) * 1.4);
   inkPoly(ctx, [[x, y - 9], [x + 5, y], [x, y + 7], [x - 5, y]], dim('#9fe3ff'), dim('#9fe3ff'), 0.8);
 }
-/** Flames (with no WebGL), at (x, y) on the screen. */
-export function flameFlat(ctx, x, y, s, t, ph) {
-  const fl = Math.sin(t * 13 + ph) * 2 + Math.sin(t * 7.3 + ph * 2) * 1.5;
-  const path = (k) => { ctx.beginPath(); ctx.moveTo(x - s * 4 * k, y); ctx.quadraticCurveTo(x - s * 5.5 * k, y - s * 8 * k, x + fl * 0.4, y - s * 15 * k - fl); ctx.quadraticCurveTo(x + s * 5.5 * k, y - s * 8 * k, x + s * 4 * k, y); ctx.closePath(); };
-  path(1); ctx.fillStyle = '#ff8a2a'; ctx.fill(); stroke(ctx, '#e0461e', 0.9);
-  path(0.55); ctx.fillStyle = '#ffd35a'; ctx.fill();
-}
 /** Where the error's flames sit on the tower (§5.2): [the angle round it (π/4 faces you), fraction up its wall, size]. */
 export const FLAMES = Object.freeze([[Math.PI / 4 + 0.6, 0.4, 1.1], [Math.PI / 4 - 0.55, 0.62, 0.9], [Math.PI / 4 + 0.1, 0.88, 0.8]]);
-/** The error's smoke, rising off the top (y: its top on the screen). */
-export function errorSmoke(ctx, x, y, t) {
-  for (let i = 0; i < 3; i++) { const ph = (t * 0.6 + i / 3) % 1; puff(ctx, x + Math.sin(ph * 6 + i) * 6, y - ph * 40, 4 + ph * 8, dim(SMOKE), 0.55 * (1 - ph)); }
-}
 
 /**
  * The signs over it (§5.2), at x on the screen over its top (top): needs you, a gold "!" bobbing; done, a gold glint;
@@ -336,12 +320,11 @@ export function drawAgentTower(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, te
       if (!m || m.drawCrystal(ctx, cx, cy, g.top, t, seed) === false) crystalFlat(ctx, cx, cy, g.top, t);
     }
   }
-  if (vs === 'error') { // (the shared 3D flames on it, and smoke off its top)
-    FLAMES.forEach(([ang, up, s], i) => {
-      const z = PL + up * (g.zb - PL), r = g.rAt(z) + 0.02, x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
-      overNight(ctx, (c) => { if (!m || m.drawFlame(c, x, y, z, t, i * 3) === false) flameFlat(c, ...iso(x, y, z), s, t, i * 2); }); // (alight: over the night)
-    });
-    errorSmoke(ctx, ...iso(cx, cy, g.apex), t);
+  if (vs === 'error') { // (the shared flames on it, and smoke off its top)
+    drawError(ctx, FLAMES.map(([ang, up, s]) => {
+      const z = PL + up * (g.zb - PL), r = g.rAt(z) + 0.02;
+      return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, z, s];
+    }), iso(cx, cy, g.apex), t, m);
   }
   let spark = null;
   if ((busy || moment) && !panel) { // (its peasant hammering at its foot; in the moment, up on the scaffold)
