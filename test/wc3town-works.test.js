@@ -195,11 +195,13 @@ test('the castle stays on an industrial lot: never swapped, its ward and yard pa
   assert.ok(!ym.fills.includes(C.CINDER.A[0]), 'flagstones as ever elsewhere');
   const src = read('public/themes/wc3town/js/castle.js');
   assert.match(src, /o\.works \? 'cinder'/, 'its ward in cinders');
-  // City's lorry yard: its lorries and bays left out on an industrial block (the castle's wagon yard stands for them)
+  // City's lorry yard: its lorries and bays left out on an industrial block (the castle's wagon yard stands for them),
+  // and no hitching rail there either; elsewhere City's car park is a hitching rail, a horse for each car (§12.1)
   const busy = (key) => ({ key, ox: 0, oy: 0, ents: [1, 2, 3].map((i) => ({ id: `s${i}`, a: {} })) });
   const kinds = (key) => town.plotScenery(busy(key), { allTimeMs: 0 }).map((x) => x.kind);
-  assert.ok(!kinds(INDUSTRY).some((k) => k === 'lorry' || k === 'bays'), 'no lorries on an industrial block');
-  assert.deepEqual(kinds(MARKET), THEMES.city.plotScenery(busy(MARKET), { allTimeMs: 0 }).map((x) => x.kind), "City's as ever elsewhere");
+  assert.ok(!kinds(INDUSTRY).some((k) => ['lorry', 'bays', 'rail', 'horse'].includes(k)), 'no lorries on an industrial block, and no hitching rail');
+  const city = THEMES.city.plotScenery(busy(MARKET), { allTimeMs: 0 }).map((x) => x.kind);
+  assert.deepEqual(kinds(MARKET), [...city.filter((k) => k !== 'car' && k !== 'bays'), 'horse', 'horse', 'horse', 'rail'], "City's elsewhere, its car park a hitching rail");
 });
 
 test('the estate is a wagon yard: each of City\'s estate pieces in its place, one for one; its braziers low, on the ground', () => {

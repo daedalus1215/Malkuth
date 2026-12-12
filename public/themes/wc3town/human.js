@@ -18,6 +18,7 @@ import harbor from './js/harbour-plan.js';
 import civic from './js/civic-plan.js';
 import * as hall from './js/castle-plan.js';
 import * as estate from './js/estate-plan.js';
+import * as hitch from './js/hitch-plan.js';
 import * as ways from './js/ways-plan.js';
 import * as country from './js/country-plan.js';
 import * as buildings from './js/buildings-plan.js';
@@ -102,6 +103,7 @@ export const HUMAN = {
     ] },
     { key: 'hall', label: 'Castle', default: 'whole', choices: [['whole', 'Whole'], ['rings', 'Ring by ring']] }, // (the Hall setting, in Human's word)
     { key: 'celebration', label: 'Celebration', default: 'light', choices: [['light', 'Level-up light'], ['fireworks', 'Fireworks']] }, // (§15.5)
+    { key: 'carpark', label: 'Hitching rail', default: 'horses', choices: [['horses', 'A horse for each agent'], ['none', 'None']] }, // (City's car park, in Human's place: §12.1)
   ],
   // what Warcraft Town's hooks draw it with (wc3town.js raceTown)
   modules: {
@@ -109,6 +111,7 @@ export const HUMAN = {
     quarters: { residential, commercial, harbor, civic }, // (each zone's own set of buildings)
     hall, // (its castle)
     palettes, ways, country, estate,
+    carpark: hitch, // (its counterpart to City's car park: the hitching rail before its castle)
     pieces: { buildings, trades }, // (its Build menu's two rows)
     landmarks, // (its four)
     roster: humanRoster, voices: voicesOf, ambience: ambienceOf, key: humanKey, does: humanDoes,
@@ -120,6 +123,7 @@ export const HUMAN = {
       works: () => import('./js/works.js'),
       quarters: () => import('./js/quarters.js'),
       estate: () => import('./js/estate.js'),
+      carpark: () => import('./js/hitch.js'),
       trades: () => import('./js/trades.js'),
       ways: () => import('./js/ways.js'),
       country: () => import('./js/country.js'),
