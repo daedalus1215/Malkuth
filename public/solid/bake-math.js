@@ -225,6 +225,8 @@ export class BakeQueue {
     this.jobs.set(key, job);
     return job;
   }
+  /** Drops every look asked for (the big one under way too). */
+  clear() { for (const key of [...this.jobs.keys()]) this.drop(key); }
   /** Marks a look still wanted this frame. */
   seen(key, now) { const j = this.jobs.get(key); if (j) j.seen = now; }
   drop(key) {
