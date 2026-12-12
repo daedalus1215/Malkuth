@@ -43,6 +43,7 @@ import { PLAYER, BANDS, modelBand, castleColour, variantOf, specOf, geomOf, mass
 import * as T from './wc3town/js/tower-plan.js';
 import { drawSigns } from './wc3town/js/signs.js';
 import { momentOf } from './wc3town/js/ladder.js';
+import { SHOWS, launch, fullAt, showing, drawShows } from './wc3town/js/shows.js';
 import * as W from './wc3town/js/works-plan.js';
 import HOMES from './wc3town/js/homes-plan.js';
 import TRADE from './wc3town/js/trade-plan.js';
@@ -109,7 +110,7 @@ function castleHooks({ hall, colour, palette }, towers) {
       if (p.roof) HUES.set(p.key, p.roof); // (its project's hue: for its towers' pictures in their panels)
       const m = castle3d(), crowned = earnedOf(TIERS, lot?.allTimeMs) >= 4; // (the Royal crown: its own piece over the keep, §15)
       if (!m || m.drawCastle(ctx, cx, cy, o, g, team, p.key, palette) === false) drawMass(ctx, cx, cy, massOf(o, g), { ...castleColoursIn(palette), team });
-      drawLive(ctx, cx, cy, o, g, team, { t, busy: active, hour: hourNow(), key: p.key, palette, full: LM.fullAt(p.key, LM_NOW), crowned });
+      drawLive(ctx, cx, cy, o, g, team, { t, busy: active, hour: hourNow(), key: p.key, palette, full: fullAt(p.key, LM_NOW), crowned });
       if (crowned) LM.drawCrown(ctx, cx, cy, o, g, team, { palette, t, place: p.key }, landmarks3d());
       const [hx, hy] = iso(cx, cy), [, ty] = iso(cx, cy, (crowned ? LM.crownTop(g) : g.apex) + 22);
       return { x0: hx - 100, y0: ty, x1: hx + 100, y1: hy + 50 };
@@ -649,10 +650,10 @@ function landmarkAt(p, n, lot, { hall, colour }) {
 function watchLandmarks(w, { celebration, hall, colour }) {
   LM_NOW = w?.t ?? LM_NOW;
   useSeason(seasonNow()); // (the models' season, for their next bake: Town flow's, turned this frame)
-  if (LM.showing(LM_NOW) || drifting()) w?.wake?.(); // (smooth while one's up, or while the season's drifting down)
+  if (showing(LM_NOW) || drifting()) w?.wake?.(); // (smooth while one's up, or while the season's drifting down)
   if (!w?.date || !w.plots) return 0; // (nothing till the day's in from the server)
   let started = 0;
-  for (const { p, n } of crossings(TIERS, LM_SEEN, w.plots, (k) => w.lotInfo(k))) started += LM.launch(celebration, landmarkAt(p, n, w.lotInfo(p.key), { hall, colour }), LM_NOW, hash(`${p.key}:${n}`));
+  for (const { p, n } of crossings(TIERS, LM_SEEN, w.plots, (k) => w.lotInfo(k))) started += launch(celebration, landmarkAt(p, n, w.lotInfo(p.key), { hall, colour }), LM_NOW, hash(`${p.key}:${n}`));
   return started;
 }
 /**
@@ -662,11 +663,11 @@ function watchLandmarks(w, { celebration, hall, colour }) {
 function drawAir(ctx) {
   CITY_SHOWS.length = 0;
   drawWeather(ctx, seasonNow(), LM_NOW, { falls: snowFalls() });
-  LM.drawShows(ctx, LM_NOW);
+  drawShows(ctx, LM_NOW);
 }
 /** Whether anything's drifting in the air this season (the map kept moving while it is). */
 const drifting = () => specksOf(seasonNow(), 0, 1600, 1000, { falls: snowFalls() }).length > 0;
-onWear(() => { LM_SEEN.clear(); LM.SHOWS.length = 0; LM_NOW = 0; }); // (worn again: as on a fresh page; no show up)
+onWear(() => { LM_SEEN.clear(); SHOWS.length = 0; LM_NOW = 0; }); // (worn again: as on a fresh page; no show up)
 
 // Human, the Alliance (§1, §2.2). Its castle, its agents' towers, its palettes, its Build
 // menu's two rows, Buildings and Trades, paid in gold, and its ways, river, suburbs, country and rim,
