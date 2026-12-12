@@ -17,6 +17,7 @@ import { siteOf, chosenLook, chooseLook, zoneOf } from '../townflow/stores.js';
 import { cue } from '../townflow/sound.js';
 import { SHEET as CITY } from './city.js';
 import { HQ } from './city/js/tower.js';
+import { towersOf } from './city/js/block.js';
 import { AT, FOOT } from './city/js/sites.js';
 import { STATE, BUSY, HARNESS, GROUND as CITY_GROUND } from './city/js/palette.js';
 import { groundOf, isStreet } from './city/js/streets.js';
@@ -67,6 +68,13 @@ const lazy = (load, what) => {
  * bays left out, the castle's wagon yard by its gate standing for City's lorry yard (§16.5).
  */
 const yardScenery = (p, lot) => { const s = CITY.features.headquarters.plotScenery(p, lot); return zoneOf(p.key) === 'industry' ? s.filter((x) => x.kind !== 'lorry' && x.kind !== 'bays') : s; };
+
+// PROTOTYPE #23: the harbour's basin, as the page's query has it (?basin=castle|shared|off, &boats=n, &light=0, &strip=1)
+const PROTO = (() => {
+  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+  const basin = q?.get('basin') || 'off';
+  return { basin, boats: q?.has('boats') ? +q.get('boats') : 2, light: q?.get('light') !== '0', strip: basin === 'off' || q?.get('strip') === '1' };
+})();
 
 // ---------- what's the page's, whichever race is worn ----------
 
@@ -179,6 +187,29 @@ function raceTown(R) {
   const folk3d = lazy(art.folk, 'figures on the roads');
   const landmarks3d = lazy(art.landmarks, 'landmarks');
 
+  // PROTOTYPE #23: a harbour block's basin (its sheet's basin module), worked out again when what stands on it moves
+  const BS = PROTO.basin !== 'off' ? R.modules.basin : null;
+  if (R.modules.basin) R.modules.basin.STRIP.on = PROTO.strip;
+  const BASINS = new Map();
+  function basinFor(p) {
+    const towers = towersOf(p), items = [...ITEMS.values()].map((it) => { const [w, d] = footOf(it.kind, it.side); return [it.at[0], it.at[1], it.at[0] + w, it.at[1] + d]; })
+      .filter(([x0, y0, x1, y1]) => x1 > p.ox && x0 < p.ox + 10 && y1 > p.oy && y0 < p.oy + 10);
+    const sig = `${p.ox},${p.oy}|${towers.map((b) => b.join(',')).join(';')}|${items.map((b) => b.join(',')).join(';')}`;
+    let b = BASINS.get(p.key);
+    if (!b || b.sig !== sig) { b = { sig, ...BS.basinOf(p, PROTO.basin, BS.keptOf(p, { towers, landmarks: Object.values(LM.PLACES), items }), { boats: PROTO.boats }) }; BASINS.set(p.key, b); }
+    return b;
+  }
+  const onBasin = (p) => BS && !!QUARTERS.harbor && kindsOn(p.key) === QUARTERS.harbor.NAMES; // (a block handing out the harbour's buildings)
+  function basinScenery(p, palette) {
+    if (!onBasin(p)) return [];
+    const b = basinFor(p), out = [];
+    for (const bt of b.boats) {
+      const cx = p.ox + bt.cx, cy = p.oy + bt.cy, o = { ...WY.bargeOf(bt.n), facing: WY.facingOf(bt.ux, bt.uy) };
+      out.push({ kind: 'boat', d: cx + cy, draw: (ctx, t) => { piece(ctx, 'barge', cx, cy, palette, o, `moored${p.key}${bt.n}`, -3); WY.drawStern(ctx, { cx, cy, ux: bt.ux, uy: bt.uy }, t || 0, palette); } });
+    }
+    return [...out, ...BS.mouthScenery(p, b, { light: PROTO.light, lightOf: (a) => P.lightOf(palette, a) })];
+  }
+
   /**
    * Its headquarters (§12): the castle on City's 3×3 headquarters squares, on every block whatever its zone. hall:
    * the Hall setting ('whole', the same every day, seeded; 'rings', ring by ring at the landmark hours); colour: the
@@ -199,8 +230,13 @@ function raceTown(R) {
         const [hx, hy] = iso(cx, cy), [, ty] = iso(cx, cy, (crowned ? LM.crownTop(g) : g.apex) + 22);
         return { x0: hx - 100, y0: ty, x1: hx + 100, y1: hy + 50 };
       },
-      plotScenery: yardScenery,
-      drawPlotShadow(ctx, p, o) { const [cx, cy] = at(p), c = castleOf(p, o?.lot); if (c.o.works) drawYard(ctx, p.ox, p.oy, palette); drawShadow(ctx, cx, cy, c.g); towers.shadows(ctx, p); }, // (an industrial block's yard; the castle's shadow, and each agent's tower's)
+      plotScenery: (p, lot) => [...yardScenery(p, lot), ...basinScenery(p, palette)],
+      drawPlotShadow(ctx, p, o) {
+        const [cx, cy] = at(p), c = castleOf(p, o?.lot);
+        if (c.o.works) drawYard(ctx, p.ox, p.oy, palette);
+        if (onBasin(p)) BS.drawBasin(ctx, p, basinFor(p), BS.coloursOf(P.paletteOf(palette).ground.river, WY.WAYS[palette] || WY.WAYS.A), (typeof performance !== 'undefined' ? performance.now() : 0) / 1000); // (PROTOTYPE #23)
+        drawShadow(ctx, cx, cy, c.g); towers.shadows(ctx, p);
+      }, // (an industrial block's yard; the castle's shadow, and each agent's tower's)
     };
   }
 

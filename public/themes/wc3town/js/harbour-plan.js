@@ -18,10 +18,12 @@ import { stroke, inkPoly } from '../../../fieldguide/ink.js';
 import { dim } from '../../../fieldguide/dim.js';
 import { quarter, LEVEL, plume, folk } from './quarters-plan.js';
 import { windowsY, windowsX, doorY, chimney } from './homes-plan.js';
+import { STRIP } from './basin-proto.js'; // (PROTOTYPE #23: with a basin, no strip of its own)
 
 const FOLK = ['#6b4a2e', '#3f6e9a', '#9a3a30', '#4f7d5a', '#d6a548'];
 /** The harbour along the plot's back (-x) edge, and its quay. */
 function quay(Q, x1 = -0.5) {
+  if (!STRIP.on) return;
   Q.box(-0.92, -0.92, x1 + 0.92, 1.84, 0, 0.6, 'water', false);
   Q.box(x1, -0.92, 0.08, 1.84, 0, 3, 'stone');
 }

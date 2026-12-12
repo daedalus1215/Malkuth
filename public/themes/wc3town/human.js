@@ -28,6 +28,7 @@ import { voicesOf, ambienceOf } from './js/sound.js';
 import { humanKey } from './js/key.js';
 import { humanDoes } from './js/does.js';
 import { HUMAN_FIGURES } from './js/human-figures-plan.js';
+import * as basin from './js/basin-proto.js'; // (PROTOTYPE #23: the harbour's basin, ?basin=)
 
 const HOUR_MS = 3.6e6;
 const { PALETTES } = palettes;
@@ -109,6 +110,7 @@ export const HUMAN = {
     quarters: { residential, commercial, harbor, civic }, // (each zone's own set of buildings)
     hall, // (its castle)
     palettes, ways, country, estate,
+    basin, // (PROTOTYPE #23)
     pieces: { buildings, trades }, // (its Build menu's two rows)
     landmarks, // (its four)
     roster: humanRoster, voices: voicesOf, ambience: ambienceOf, key: humanKey, does: humanDoes,
