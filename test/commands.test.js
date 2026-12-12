@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   frontmatter, skillsIn, commandsIn, projectDirs, listingDescriptions, transcriptSkills, claudeCommands, commandsFor, BUILTIN,
-  OPENCODE_BUILTIN, opencodeCommands, opencodeConfigEntries, opencodeSkillsIn,
+  OPENCODE_BUILTIN, opencodeCommands, opencodeConfigEntries, opencodeSkillsIn, ompCommands, ompOnDisk,
 } from '../lib/commands.js';
 import { slashQuery, rankCommands, SlashMenu } from '../public/slash.js';
 import { fakeOpencode } from './fake-opencode.js';
+import { fakeOmp } from './fake-omp.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-cmds-'));
 const put = (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
@@ -161,8 +162,20 @@ test('claudeCommands: no listing yet borrows Claude\'s own skills from another s
   assert.ok(!names.includes('their-deploy'), 'the other project\'s stays there');
 });
 
-test('commandsFor: Claude as before; opencode from disk, config and its builtins; others []', async () => {
-  assert.deepEqual(await commandsFor({ harness: 'omp', cwd: '/tmp' }), []);
+test('commandsFor: Claude as before; opencode from disk, config and its builtins; omp from its CLI; others []', async () => {
+  {
+    const fo = fakeOmp();
+    try {
+      const proj = tmp();
+      fo.reply({ skills: [{ name: 'from-cli', description: 'Reported by omp.', hide: false }] });
+      assert.deepEqual(await commandsFor({ harness: 'omp', cwd: proj, profile: 'andromeda' }),
+        [{ name: 'from-cli', description: 'Reported by omp.', kind: 'skill' }]);
+      const call = fo.calls()[0];
+      assert.deepEqual(call.args, ['--profile', 'andromeda', 'skill', 'list', '--json'], 'the profile flag before the subcommand');
+      assert.equal(call.cwd, proj, "asked about the session's own folder");
+    } finally { fo.restore(); }
+  }
+  assert.deepEqual(await commandsFor({ harness: 'pi', cwd: tmp() }), [], "a harness this doesn't know yet");
   assert.ok((await commandsFor({ harness: 'claude', cwd: tmp(), transcript: null })).some((c) => c.name === 'compact'));
 
   const home = tmp();
@@ -211,6 +224,61 @@ test('opencodeCommands: the service is asked about the session\'s folder, in the
     assert.deepEqual(by.get('proj-cmd'), { name: 'proj-cmd', description: 'Its own command', kind: 'command' });
     assert.deepEqual(oc.calls().map((a) => a.join(' ')).sort(), [`api get ${at('/api/command')}`, `api get ${at('/api/skill')}`]);
   } finally { oc.restore(); }
+});
+
+test('ompCommands: what omp reports for the folder, the model-hidden ones included', async () => {
+  const fo = fakeOmp();
+  try {
+    const proj = tmp();
+    fo.reply({ skills: [
+      { name: 'grilling', description: ' Grill the user.\n', hide: false },
+      { name: 'wayfinder', description: 'Plan a huge chunk.', hide: true },
+      { description: 'No name: left out.' },
+    ] });
+    const cmds = await ompCommands({ cwd: proj });
+    assert.deepEqual(cmds, [
+      { name: 'grilling', description: 'Grill the user.', kind: 'skill' },
+      { name: 'wayfinder', description: 'Plan a huge chunk.', kind: 'skill' },
+    ], 'sorted and described, the one hidden from the model in');
+    assert.deepEqual(fo.calls()[0].args, ['skill', 'list', '--json'], 'no profile: no flag');
+  } finally { fo.restore(); }
+});
+
+test('ompCommands: the folders omp discovers on disk when its CLI can\'t answer', async () => {
+  const fo = fakeOmp(); // replies nothing: every call fails, as an omp that isn't there does
+  try {
+    const home = tmp();
+    const proj = path.join(home, 'Projects', 'app');
+    skill(path.join(proj, '.claude', 'skills'), 'claude-dir', 'name: claude-dir\ndescription: Claude folder.');
+    skill(path.join(proj, '.agents', 'skills'), 'agents-dir', 'description: The folder names it.');
+    skill(path.join(proj, '.omp', 'skills'), 'omp-dir', 'name: omp-dir\ndescription: Omp folder.');
+    put(path.join(proj, '.omp', 'config.yml'), 'skills:\n  customDirectories:\n    - ./extra\n');
+    skill(path.join(proj, 'extra'), 'from-config', 'name: from-config\ndescription: From the project config.');
+    skill(path.join(home, '.agents', 'skills'), 'yours', 'name: yours\ndescription: Yours, under home.');
+    put(path.join(home, '.omp', 'agent', 'config.yml'), 'skills:\n  customDirectories:\n    - "~/my-omp-skills"\n');
+    skill(path.join(home, 'my-omp-skills'), 'home-config', 'description: From the home config.');
+
+    const cmds = await ompCommands({ cwd: proj, home });
+    const names = cmds.map((c) => c.name);
+    for (const n of ['claude-dir', 'agents-dir', 'omp-dir', 'from-config', 'yours', 'home-config']) {
+      assert.ok(names.includes(n), `${n}, discovered as omp discovers it`);
+    }
+    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'sorted');
+  } finally { fo.restore(); }
+});
+
+test('ompOnDisk: a profile\'s config replaces the default\'s', () => {
+  const home = tmp();
+  const proj = path.join(home, 'Projects', 'app');
+  put(path.join(home, '.omp', 'agent', 'config.yml'), 'skills:\n  customDirectories:\n    - ./default-skills\n');
+  skill(path.join(home, 'default-skills'), 'default-only', 'description: Only without a profile.');
+  put(path.join(home, '.omp', 'profiles', 'andromeda', 'agent', 'config.yml'), 'skills:\n  customDirectories:\n    - ./profile-skills\n');
+  skill(path.join(home, 'profile-skills'), 'profile-only', 'description: Only with the profile.');
+
+  const plain = ompOnDisk(proj, null, home).map((c) => c.name);
+  assert.ok(plain.includes('default-only') && !plain.includes('profile-only'), 'the default config without a profile');
+  const profiled = ompOnDisk(proj, 'andromeda', home).map((c) => c.name);
+  assert.ok(profiled.includes('profile-only') && !profiled.includes('default-only'), "the profile's config on its own");
 });
 
 test('opencodeSkillsIn: flat files and grouped folders, by ID not display name', () => {
