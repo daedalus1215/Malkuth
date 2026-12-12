@@ -16,7 +16,7 @@ import { figures } from './figures.js';
 import { HUMAN } from './human-figures.js';
 import { PL, SH, SQUARE, coloursOf, lookName, massOf, ASLEEP } from './tower-plan.js';
 import { SIXTHS } from './ladder.js';
-export { drawFlame } from './flame.js'; // (the shared flame, for drawAgentTower's error)
+import { drawFlame as sharedFlame } from './flame.js';
 
 const PARTS = Object.freeze({ gun: '#4a4e57', oak: '#7a5233', eye: '#121214' });
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
@@ -194,6 +194,18 @@ export function drawCannon(ctx, wx, wy, z, psi) {
 export function drawCrystal(ctx, wx, wy, z, t, seed = 0) {
   const p = ((Math.floor(((t * 0.7 + seed) / (2 * Math.PI)) * 12) % 12) + 12) % 12;
   return drawPart(ctx, 'crystal', p, wx, wy, z + Math.sin(t * 1.8 + seed) * 1.4);
+}
+/**
+ * A flame at (wx, wy, z), flickering (t: seconds; ph: its own phase): Warcraft Town's (flame.js), for an error on the
+ * tower, its works and its quarters. Its first draws name the materials of the tower's moving parts and its colours,
+ * as they always did when the flame was the tower's own: three.js draws on the page's random numbers for each material
+ * it makes, and the golden images' are seeded, so made a moment later, every float over the town would come out
+ * different there.
+ */
+export function drawFlame(ctx, wx, wy, z, t, ph = 0) {
+  const b = bakery();
+  if (b) { frameStart(); ensure(b.S, PARTS); ensure(b.S, coloursOf('A', '#ffffff')); }
+  return sharedFlame(ctx, wx, wy, z, t, ph);
 }
 /** The agent's peasant (figures.js): fig { wx, wy, z, pose, facing }, in team, at t. */
 export function drawPeasant(ctx, fig, team, t, off = 0) {

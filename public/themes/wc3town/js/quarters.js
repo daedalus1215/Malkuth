@@ -12,8 +12,7 @@ import { ASLEEP } from './tower-plan.js';
 import { SQUARE } from './works-plan.js';
 import { coloursOf } from './quarters-plan.js';
 
-export { drawFlame } from './flame.js';
-export { drawPeasant } from './tower.js';
+export { drawFlame, drawPeasant } from './tower.js'; // (the shared flame as the tower draws it, and its peasant)
 
 const ensure = (S, colours) => { for (const [m, h] of Object.entries(colours)) if (!S.has(m)) S.material(m, h); };
 
