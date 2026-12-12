@@ -163,9 +163,9 @@ test('landmarks.js: every look keyed through bk.keys(parts) from one parts maker
   assert.doesNotMatch(src, /darkness\(\)/, 'no night in a bake key');
   const plan = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town/js/landmarks-plan.js'), 'utf8');
   assert.doesNotMatch(plan, /from '[^']*(solid\/solid|three|bake)\.js'/, 'the plan loads no renderer');
-  const wc3town = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town.js'), 'utf8');
-  assert.match(wc3town, /import\('\.\/wc3town\/js\/landmarks\.js'\)/, 'the 3D loaded only with import()');
-  assert.doesNotMatch(wc3town, /from '\.\/wc3town\/js\/landmarks\.js'/);
+  const wc3town = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town.js'), 'utf8'), race = fs.readFileSync(path.join(ROOT, 'public/themes/wc3town/human.js'), 'utf8');
+  assert.match(race, /import\('\.\/js\/landmarks\.js'\)/, 'the 3D loaded only with import(), by Human\'s sheet');
+  assert.doesNotMatch(wc3town + race, /from '\.\/(wc3town\/)?js\/landmarks\.js'/);
 });
 
 // ---------- the celebration ----------

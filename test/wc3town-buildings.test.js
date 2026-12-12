@@ -216,10 +216,10 @@ test("gold: tickets are called gold, and its icon is an inked gold coin, not the
   assert.equal(ticketWord(), 'tickets', 'City keeps its tickets');
 });
 
-test("wc3town.js loads the Buildings pieces' 3D only with import(); buildings-plan.js loads no renderer", () => {
-  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  assert.ok(!/^import[^;]*wc3town\/js\/buildings\.js/m.test(sheet), 'no static import of buildings.js');
-  assert.match(sheet, /import\('\.\/wc3town\/js\/buildings\.js'\)/);
+test("Human's sheet loads the Buildings pieces' 3D only with import(); buildings-plan.js loads no renderer", () => {
+  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8'), race = fs.readFileSync('public/themes/wc3town/human.js', 'utf8');
+  assert.ok(!/^import[^;]*['"]\.\/(wc3town\/)?js\/buildings\.js/m.test(sheet + race), 'no static import of buildings.js');
+  assert.match(race, /import\('\.\/js\/buildings\.js'\)/);
   const plan = fs.readFileSync('public/themes/wc3town/js/buildings-plan.js', 'utf8');
   assert.ok(!/solid\/|three|bakery|buildings\.js/.test(plan.split('\n').filter((l) => l.startsWith('import')).join('\n')));
 });

@@ -32,7 +32,7 @@ const TEAMS = [...Object.values(PLAYER)].map((c) => c.toLowerCase());
 
 test('Human keeps seasons: all four, as sheet data; its theme takes the Options\' Season', () => {
   setTheme('wc3town');
-  assert.match(read('public/themes/wc3town.js'), /keeps: \{ railway: false, supply: false, seasons: true \}/);
+  assert.match(read('public/themes/wc3town/human.js'), /keeps: \{ railway: false, supply: false, seasons: true \}/);
   assert.deepEqual(wc3town.seasons, SEASONS);
   assert.equal(typeof wc3town.setSeason, 'function');
   assert.equal(TF.seasonsKept(), true);

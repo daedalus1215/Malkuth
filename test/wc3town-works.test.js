@@ -254,10 +254,10 @@ test('lights over the night: a works\' furnace and lamp, the estate\'s braziers,
 });
 
 test('three.js comes only when a works or an estate piece is drawn; the plans read no renderer; looks go to keys() as parts', () => {
-  const src = read('public/themes/wc3town.js');
-  assert.match(src, /\bimport\(\s*['"]\.\/wc3town\/js\/works\.js['"]\s*\)/);
-  assert.match(src, /\bimport\(\s*['"]\.\/wc3town\/js\/estate\.js['"]\s*\)/);
-  assert.doesNotMatch(src, /^import[^;]*from\s*['"][^'"]*(wc3town\/js\/(works|estate)\.js)/m);
+  const src = read('public/themes/wc3town.js'), race = read('public/themes/wc3town/human.js');
+  assert.match(race, /\bimport\(\s*['"]\.\/js\/works\.js['"]\s*\)/);
+  assert.match(race, /\bimport\(\s*['"]\.\/js\/estate\.js['"]\s*\)/);
+  assert.doesNotMatch(src + race, /^import[^;]*from\s*['"][^'"]*(\.\/(wc3town\/)?js\/(works|estate)\.js)/m);
   for (const f of ['works-plan.js', 'estate-plan.js']) assert.doesNotMatch(read(`public/themes/wc3town/js/${f}`), /from\s*['"][^'"]*(solid\/|three|kit\.js|bakery\.js)/, `${f} reads no renderer`);
   for (const f of ['works.js', 'estate.js']) {
     const s = read(`public/themes/wc3town/js/${f}`);

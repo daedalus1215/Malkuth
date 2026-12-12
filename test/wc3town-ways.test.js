@@ -138,10 +138,10 @@ test("Human's sheet: its ground, braziers, market square and river style draw wi
   }
 });
 
-test("wc3town.js loads the ways' 3D only with import(); ways-plan.js loads no renderer; no night in a bake key", () => {
-  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8');
-  assert.ok(!/^import[^;]*wc3town\/js\/ways\.js/m.test(sheet), 'no static import of ways.js');
-  assert.match(sheet, /import\('\.\/wc3town\/js\/ways\.js'\)/);
+test("Human's sheet loads the ways' 3D only with import(); ways-plan.js loads no renderer; no night in a bake key", () => {
+  const sheet = fs.readFileSync('public/themes/wc3town.js', 'utf8'), race = fs.readFileSync('public/themes/wc3town/human.js', 'utf8');
+  assert.ok(!/^import[^;]*['"]\.\/(wc3town\/)?js\/ways\.js/m.test(sheet + race), 'no static import of ways.js');
+  assert.match(race, /import\('\.\/js\/ways\.js'\)/);
   assert.match(sheet, /useBridges\(riverStyle\(palette\)\)/, 'its bridges and barges, worn with its palette');
   const plan = fs.readFileSync('public/themes/wc3town/js/ways-plan.js', 'utf8');
   assert.ok(!/solid\/|three|bakery|ways\.js/.test(plan.split('\n').filter((l) => l.startsWith('import')).join('\n')));

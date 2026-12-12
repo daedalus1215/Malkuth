@@ -173,10 +173,10 @@ test('the sheet draws each agent\'s tower: every state, every step; the moment\'
   assert.equal(CUES.length, 0, 'skipped off the screen');
 });
 
-test('three.js comes only when a tower\'s drawn: wc3town.js loads tower.js by import(), the plan reads no renderer', () => {
-  const src = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town.js'), 'utf8');
-  assert.match(src, /\bimport\(\s*['"]\.\/wc3town\/js\/tower\.js['"]\s*\)/);
-  assert.doesNotMatch(src, /^import[^;]*from\s*['"][^'"]*(wc3town\/js\/tower\.js|bakery\.js|kit\.js|solid\/)/m);
+test('three.js comes only when a tower\'s drawn: Human\'s sheet loads tower.js by import(), the plan reads no renderer', () => {
+  const src = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town.js'), 'utf8'), race = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town/human.js'), 'utf8');
+  assert.match(race, /\bimport\(\s*['"]\.\/js\/tower\.js['"]\s*\)/);
+  assert.doesNotMatch(src + race, /^import[^;]*from\s*['"][^'"]*(\.\/(wc3town\/)?js\/tower\.js|bakery\.js|kit\.js|solid\/)/m);
   const planSrc = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town/js/tower-plan.js'), 'utf8');
   assert.doesNotMatch(planSrc, /from\s*['"][^'"]*(solid\/|three|kit\.js|bakery\.js)/, 'the plan reads no renderer');
 });

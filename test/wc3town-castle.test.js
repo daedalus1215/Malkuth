@@ -133,10 +133,10 @@ test('the favicon: the inked keep on Lordaeron blue in a thin gold rim, its cone
   assert.match(svg, /fill='#f2efe6'/, 'white stone');
 });
 
-test('three.js comes only when the castle\'s drawn: wc3town.js loads castle.js by import(), never statically', () => {
-  const src = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town.js'), 'utf8');
-  assert.match(src, /\bimport\(\s*['"]\.\/wc3town\/js\/castle\.js['"]\s*\)/);
-  assert.doesNotMatch(src, /^import[^;]*from\s*['"][^'"]*(castle\.js|bakery\.js|kit\.js|solid\/)/m);
+test('three.js comes only when the castle\'s drawn: Human\'s sheet loads castle.js by import(), never statically', () => {
+  const src = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town.js'), 'utf8'), race = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town/human.js'), 'utf8');
+  assert.match(race, /\bimport\(\s*['"]\.\/js\/castle\.js['"]\s*\)/);
+  assert.doesNotMatch(src + race, /^import[^;]*from\s*['"][^'"]*(castle\.js|bakery\.js|kit\.js|solid\/)/m);
   const planSrc = fs.readFileSync(path.join(import.meta.dirname, '../public/themes/wc3town/js/castle-plan.js'), 'utf8');
   assert.doesNotMatch(planSrc, /from\s*['"][^'"]*(solid\/|three|kit\.js|bakery\.js)/, 'the plan reads no renderer');
 });

@@ -115,24 +115,29 @@ async function aim(tab, look) {
 
 /**
  * Warcraft Town's 3D modules, in step with the frames. The theme loads each the first time it's drawn
- * (wc3town.js lazy()), by import(), and takes it up when that resolves: a task, not a microtask, and the frozen page's
+ * (wc3town.js lazy(), each race's from its sheet's art: wc3town/human.js), by import(), and takes it up when that resolves: a task, not a microtask, and the frozen page's
  * step() runs its frames as microtasks only (nothing loading, it never waits), so a module asked for mid-step would come
  * in whenever the runner next paused, riding on how the run was split, not on the frames. So, once the page has settled
- * and before any frame: every module the theme lazy-loads (read from its own lazy() list, so a new one is waited for
- * too) is loaded here, and window.__wc3town3d.step(n) steps n frames, each followed by an import() of all of them:
+ * and before any frame: every module the theme lazy-loads (read from its races' sheets, each () => import() there, so
+ * a new one is waited for too) is loaded here, and window.__wc3town3d.step(n) steps n frames, each followed by an import() of all of them:
  * done only once any the theme asked for in that frame has resolved (and the theme's taken it up, its asking first).
  * Each module then comes in the frame after its first is drawn, on every run.
  */
 async function load3d(tab, name) {
   const n = await tab.ev(`(async () => {
-    const src = await (await fetch('/themes/wc3town.js')).text();
-    const urls = [...src.matchAll(/lazy\\(\\(\\) => import\\('\\.\\/(wc3town\\/js\\/[\\w-]+\\.js)'\\)/g)].map((m) => '/themes/' + m[1]);
+    const theme = '/themes/wc3town.js', src = await (await fetch(theme)).text();
+    const sheets = [...src.matchAll(/^import[^;]*from '\\.\\/(wc3town\\/[\\w-]+\\.js)';/gm)].map((m) => '/themes/' + m[1]); // (its races' sheets, and its keys)
+    const urls = [];
+    for (const f of [theme, ...sheets]) {
+      const text = f === theme ? src : await (await fetch(f)).text();
+      for (const m of text.matchAll(/\\(\\) => import\\('(\\.\\/[\\w/-]+\\.js)'\\)/g)) urls.push(new URL(m[1], location.origin + f).pathname);
+    }
     const all = () => Promise.all(urls.map((u) => import(u)));
     await all();
     window.__wc3town3d = { async step(n = 1) { for (let i = 0; i < n; i++) { await __golden.step(1); await all(); } } };
     return urls.length;
   })()`);
-  if (!n) throw new Error(`${name}: no 3D modules found in wc3town.js's lazy() list`);
+  if (!n) throw new Error(`${name}: no 3D modules found in Warcraft Town's sheets`);
 }
 
 /**
