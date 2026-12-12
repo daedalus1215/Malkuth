@@ -4,6 +4,7 @@
 // (wc3town.js); with no WebGL, traffic-plan.js draws its flat stand-in.
 import { bakery, frameStart, zoomOf, heldZoom } from './bakery.js';
 import { figures } from './figures.js';
+import { HUMAN } from './human-figures.js';
 
 let F = null;
 
@@ -12,7 +13,7 @@ export function drawFolk(ctx, folk, t = 0) {
   const b = bakery();
   if (!b) return false;
   frameStart();
-  F ??= figures(b.S, b.bk);
+  F ??= figures(b.S, b.bk, HUMAN);
   const zoom = heldZoom(zoomOf(ctx));
   for (const p of folk) F.draw(ctx, { ...p, t: p.t ?? t }, { zoom });
   return true;

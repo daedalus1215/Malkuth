@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { rig } from '../public/fieldguide/figure.js';
 import { lookParts, bakeKey } from '../public/solid/bake-math.js';
 import {
-  FACINGS, PHASES, K, FIGURE, BUILD, POSES, SWING_AT, KINDS, STRIDE, facingIndex, facingAngle, heading, phaseIndex, phaseClock, frameOf, figureParts,
-  allFrames, skeleton, setBytes,
+  FACINGS, PHASES, K, FIGURE, BUILD, SWING_AT, STRIDE, facingIndex, facingAngle, heading, figureParts, setBytes,
 } from '../public/solid/figures-math.js';
+import { POSES, KINDS, phaseIndex, phaseClock, frameOf, allFrames, skeleton } from '../public/themes/wc3town/js/human-figures-plan.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);

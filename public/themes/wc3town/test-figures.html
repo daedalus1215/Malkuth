@@ -36,7 +36,10 @@
 <script type="module">
 import { solids } from '../../solid/solid.js';
 import { bakery } from '../../solid/bake.js';
-import { figures, heading, KINDS, FACINGS, facingAngle } from './js/figures.js';
+import { figures } from './js/figures.js';
+import { HUMAN } from './js/human-figures.js';
+import { KINDS } from './js/human-figures-plan.js';
+import { heading, FACINGS, facingAngle } from '../../solid/figures-math.js';
 import { materials, scoutTower } from './dev-models.js';
 import { inkZoom } from '../../fieldguide/ink.js';
 import { iso, TW, TH } from '../../draw.js';
@@ -52,7 +55,7 @@ const big = prewarm ? { frameSolids: 1e9, budgetMs: 1e9, recordMs: 1e9 } : {};
 const tintRes = q.has('tintres') ? +q.get('tintres') : dpr >= 2 ? 0.5 : 1;
 const bk = bakery(S, { dpr, maxBytes: (+q.get('cachemb') || 64) * 2 ** 20, tintRes, bitmaps: q.get('bitmaps') !== '0', ...big });
 const prepareMs = bk.prepare({ B: 100 });
-const F = figures(S, bk, { tint: tintMode !== 'team' });
+const F = figures(S, bk, HUMAN, { tint: tintMode !== 'team' });
 
 // the eight player colours (old Warcraft's modelBand: Opus red, Sonnet blue, Haiku teal, Fable purple, then yellow, orange, green, pink)
 const TEAMS = ['#e01f1f', '#2a5cff', '#1ce6b9', '#8f3bd6', '#f6c843', '#f08a24', '#2fae3a', '#f26fb0'];

@@ -5,7 +5,6 @@
 // images are kept. Pure, with nothing of three.js, so the sheet can tell it the season without loading the renderer,
 // and a test can read it (bakery.js does the rest).
 import { bakedSeason } from '../../../solid/bake-math.js';
-import { KINDS as FIGURE_KINDS } from '../../../solid/figures-math.js';
 
 let NOW = 'summer';
 /** The season now ('spring', 'summer', 'autumn', 'winter'), as the sheet has it. */
@@ -19,8 +18,11 @@ export const seasonWanted = () => NOW;
  */
 export const BARE = Object.freeze(['course', 'darkcourse', 'team', 'banner', 'lit', 'glow', 'crystal', 'ember', 'water', 'glass', 'sail', 'ox', 'horn', 'hoof',
   'fleece', 'hide', 'skin', 'apple', 'flower1', 'flower2', 'bread', 'red', 'gold', 'flame.o', 'flame.y', 'gun', 'eye']);
-/** Whether a look's parts never carry a season: a figure's frame, or a moving part (the cannon, the crystal, a flame). */
-export const seasonless = (parts) => parts.stage === 'part' || Object.hasOwn(FIGURE_KINDS, parts.subject);
+/**
+ * Whether a look's parts never carry a season: a figure's frame (any race's: figures-math.js figureParts says so), or a
+ * moving part (the cannon, the crystal, a flame).
+ */
+export const seasonless = (parts) => parts.stage === 'part' || parts.seasonless === true;
 /** A look's parts in season: with the season the bake cache keeps (winter, or none), but a seasonless look's as they are. */
 export const partsIn = (parts, season) => { const s = bakedSeason(season); return s && !seasonless(parts) ? { ...parts, season: s } : parts; };
 /** A stage that's one season's own (a tree's: 'A.pine0.1~autumn.2'): that season, else ''. */

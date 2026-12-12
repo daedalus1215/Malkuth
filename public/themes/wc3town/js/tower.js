@@ -13,6 +13,7 @@ import { dim, viewState } from '../../../fieldguide/dim.js';
 import { kit, P3 } from './kit.js';
 import { bakery, frameStart, zoomOf, nightShade, mulShade, heldZoom, showLook } from './bakery.js';
 import { figures } from './figures.js';
+import { HUMAN } from './human-figures.js';
 import { PL, SH, SQUARE, coloursOf, lookName, massOf, ASLEEP } from './tower-plan.js';
 import { SIXTHS } from './ladder.js';
 export { drawFlame } from './flame.js'; // (the shared flame, for drawAgentTower's error)
@@ -199,6 +200,6 @@ export function drawPeasant(ctx, fig, team, t, off = 0) {
   const b = bakery();
   if (!b) return false;
   frameStart();
-  F ??= figures(b.S, b.bk);
+  F ??= figures(b.S, b.bk, HUMAN);
   return F.draw(ctx, { kind: 'peasant', ...fig, t, off, team }, { zoom: heldZoom(zoomOf(ctx)) });
 }
