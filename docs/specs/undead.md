@@ -12,7 +12,7 @@ The prototype is branch `prototype/undead-agent`, commit fbfd4b13, never merged:
 
 ## 1. What is being built
 
-Undead is the second **Race** sheet of the Fantasy theme (that name, and the ids under it, land in step 3; until then the code's current ids stand). It dresses the one shared **Town**, as every Town flow sheet does. It comes after the seam slice that makes Human one sheet of many (decision 6; map step 1), so Human's looks pass unchanged and Undead plugs into the same seam Human's sheet plugs into. Human's sheet is not edited by Undead's build, except where the seam itself moves a shared piece (the flame, the music choice, the rig colours) into the shared layer.
+Undead is the second **Race** sheet of the Fantasy theme (that name, and the ids under it, land in step 3; until then the code's current ids stand). It dresses the one shared **Town**, as every Town flow sheet does. It comes after the seam slice that makes Human one sheet of many (decision 6; map step 1), so Human's looks pass unchanged and Undead plugs into the same seam Human's sheet plugs into. Human's sheet is not edited by Undead's build, except where the seam itself moves a shared piece (the flame, the music choice, the rig colours) into the shared layer. What the seam slice made shared, and what a race's sheet hands in, is in the town spec §2.3.
 
 Every **Core feature** is supplied, in Undead's own nouns:
 
