@@ -342,8 +342,8 @@ function raceTown(R) {
    * it, the smithy at work as the construction site is. Null for a kind it doesn't draw (City's draws it).
    */
   function tradesArt(ctx, kind, at, t, { id = '', side = 0, n = 1 } = {}, palette = 'A') {
-    const own = String(kind).split(':')[1];
-    if (!TR.TRADES[own]) return null;
+    const [from, own] = String(kind).split(':');
+    if (from !== SHEET_ID || !TR.TRADES[own]) return null; // (its own only: another race's farm is that race's to draw)
     const key = id || 'ghost', cx = at[0] + n / 2, cy = at[1] + n / 2;
     const stooks = own === 'farm' ? TR.stooksOf(gasLevel(key, t)) : 1;
     const busy = own === 'blacksmith' && workAt(key, t).v > 0.5;
@@ -379,8 +379,8 @@ function raceTown(R) {
    * a kind it doesn't draw.
    */
   function buildingsArt(ctx, kind, at, t, { id = '', side = 0, part } = {}, palette = 'A', colour = 'project') {
-    const own = String(kind).split(':')[1];
-    if (!BU.BUILDINGS[own]) return null;
+    const [from, own] = String(kind).split(':');
+    if (from !== SHEET_ID || !BU.BUILDINGS[own]) return null; // (its own only)
     const key = id || 'ghost', [w, d] = BU.footOf(own, side), cx = at[0] + w / 2, cy = at[1] + d / 2;
     if (part != null) { // (the footbridge, a square at a time: its hit box there; drawn with the last)
       const along = side % 2 === 1, [px, py] = along ? [at[0] + part + 0.5, at[1] + 0.5] : [at[0] + 0.5, at[1] + part + 0.5], [x, y] = iso(px, py);
