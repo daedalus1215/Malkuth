@@ -13,7 +13,7 @@ import { setAlertStep } from './keyboard.js';
 // organ does) plays through the same volume.
 let musicEl = null;
 let track = 0;
-let scoring = null; // the score playing: { theme, out, stop }
+let scoring = null; // the score playing: { theme, sheet, out, stop }
 function hasMusic(t = getTheme()) { return !!(t.score || (t.music || []).length); }
 function stopScore() {
   const s = scoring;
@@ -29,7 +29,7 @@ function playMusic() {
   btn.hidden = !hasMusic(theme);
   btn.setAttribute('aria-pressed', String(store.music));
   btn.classList.toggle('off', !store.music);
-  if (scoring && (scoring.theme !== theme || !store.music)) stopScore();
+  if (scoring && (scoring.theme !== theme || scoring.sheet !== theme.sheet || !store.music)) stopScore(); // (another sheet, as Japan's era: its own)
   if (!store.music || !hasMusic(theme)) {
     musicEl?.pause();
     return;
@@ -41,7 +41,7 @@ function playMusic() {
       const out = audio.createGain();
       out.gain.value = store.musicVol;
       out.connect(audio.destination);
-      try { scoring = { theme, out, stop: theme.score(audio, out) }; } catch (err) { console.warn('music', err); out.disconnect(); return; }
+      try { scoring = { theme, sheet: theme.sheet, out, stop: theme.score(audio, out) }; } catch (err) { console.warn('music', err); out.disconnect(); return; }
     }
     scoring.out.gain.setTargetAtTime(store.musicVol, audio.currentTime, 0.05);
     if (audio.state === 'suspended') audio.resume().catch(() => {}); // (turned on with Shift+M: see below)
