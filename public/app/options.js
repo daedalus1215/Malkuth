@@ -30,6 +30,8 @@ function eraChoice() {
   $('#o-era-sec').hidden = !eras || !list.length;
   $('#o-ambience-wrap').hidden = !t.setAmbience;
   if (t.setAmbience) f.ambience.checked = t.ambience();
+  $('#o-musicorder-wrap').hidden = !t.setMusicOrder; // (Japan's Tunes: which plays when)
+  if (t.setMusicOrder) f.musicOrder.value = t.musicOrder();
   $('#o-ambience-hint').textContent = `· ${t.ambienceHint || AMBIENCE_HINT}`;
   $('#o-tiersound-wrap').hidden = !t.setTierSound; // (Warcraft Town's: a fanfare)
   if (t.setTierSound) f.tierSound.checked = t.tierSound();
@@ -162,6 +164,7 @@ function bindOptions() {
       world.wake?.();
     }
     if (e.target === f.ambience) getTheme().setAmbience?.(f.ambience.checked);
+    if (e.target === f.musicOrder) getTheme().setMusicOrder?.(f.musicOrder.value); // (from the next tune on)
     if (e.target === f.tierSound) getTheme().setTierSound?.(f.tierSound.checked);
     if (e.target === f.theme && f.theme.value !== store.theme) {
       applyTheme(f.theme.value);
