@@ -178,3 +178,15 @@ test('a ward\'s sign is the era\'s own, where City\'s stands: its name and time,
   }
   setTheme('city');
 });
+
+test('music: the era\'s score (no recordings), its tunes in turn unless set by the hour, kept for all of Japan', () => {
+  assert.equal(typeof japan.score, 'function', 'a score: the music button shows');
+  assert.ok(!japan.music?.length, 'and no recorded tracks');
+  assert.equal(japan.musicOrder(), 'turn');
+  assert.equal(japan.setMusicOrder('shuffle'), false, 'a choice not known: as it was');
+  assert.equal(japan.musicOrder(), 'turn');
+  assert.equal(japan.setMusicOrder('hour'), true);
+  assert.equal(japan.musicOrder(), 'hour');
+  assert.equal(JSON.parse(kept.get('malkuth.japan.tunes')), 'hour', 'kept');
+  japan.setMusicOrder('turn');
+});
