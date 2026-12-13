@@ -43,7 +43,7 @@ import { drawSigns } from './js/signs.js';
 import { APEX_CAP } from './js/quarters-plan.js';
 const q = new URLSearchParams(location.search);
 const SETS = { homes: () => import('./js/homes-plan.js'), trade: () => import('./js/trade-plan.js'), harbour: () => import('./js/harbour-plan.js'), civic: () => import('./js/civic-plan.js') };
-const BEFORE = { homes: () => import('./js/homes-before.js') }; // (the art pass: a set as it was, on its lift's branch only)
+const BEFORE = {}; // (the art pass: each set as it was, while its lift is on its branch: its id to a loader of its js/<set>-before.js; none once it's merged)
 const set = (await (SETS[q.get('set')] || SETS.homes)()).default;
 const was = q.get('before') === '1' && BEFORE[q.get('set') || 'homes'] ? (await BEFORE[q.get('set') || 'homes']()).default : null;
 const Q3D = q.get('flat') === '1' ? null : await import('./js/quarters.js');
