@@ -14,6 +14,8 @@
     turn=0-3       each building turned so what's built toward -x faces -x, -y, +x or +y (a harbour building's water
                    side, turned to its basin: §16.8)
     strip=0        no strip of water of its own (a harbour building on a harbour block, by its basin)
+    v=n|all        which of a lifted kind's looks (its variants: 0, 1, 2), or all, a row each (the art pass, #24)
+    before=1       the art pass: the set as it was beside each kind's row, while its lift is on its branch (js/<set>-before.js)
   window.__quarters: { ready, baked, apexes: [{ kind, tokens, apex }] }
 -->
 <html lang="en">
@@ -41,20 +43,28 @@ import { drawSigns } from './js/signs.js';
 import { APEX_CAP } from './js/quarters-plan.js';
 const q = new URLSearchParams(location.search);
 const SETS = { homes: () => import('./js/homes-plan.js'), trade: () => import('./js/trade-plan.js'), harbour: () => import('./js/harbour-plan.js'), civic: () => import('./js/civic-plan.js') };
+const BEFORE = { homes: () => import('./js/homes-before.js') }; // (the art pass: a set as it was, on its lift's branch only)
 const set = (await (SETS[q.get('set')] || SETS.homes)()).default;
+const was = q.get('before') === '1' && BEFORE[q.get('set') || 'homes'] ? (await BEFORE[q.get('set') || 'homes']()).default : null;
 const Q3D = q.get('flat') === '1' ? null : await import('./js/quarters.js');
 const zoom = +q.get('zoom') || 1, palette = q.get('palette') || 'A', busyAll = q.get('busy') !== '0', turn = +q.get('turn') || 0, strip = q.get('strip') !== '0';
 setDarkness(+q.get('dark') || 0);
 const dpr = Math.min(devicePixelRatio || 1, 2);
 const K = 1e3, S = 2.1, ents = [];
-const put = (r, i, o) => ents.push({ id: `${r}-${i}-${o.kind}`, cx: i * S + r * 4.2, cy: -i * S + r * 4.2, ...o });
+const put = (r, i, o) => ents.push({ id: `${r}-${i}-${o.kind}-${o.variant || 0}-${o.set?.id}`, cx: i * S + r * 4.2, cy: -i * S + r * 4.2, set, ...o });
+const vq = q.get('v'), VS = vq === 'all' ? [0, 1, 2] : [+vq || 0];
 const LADDER = [0, 30 * K, 60 * K, 220 * K, 540 * K, GUARD, TOP];
 const lab = (t) => (t >= 1e6 ? t / 1e6 + 'M' : t / K + 'K');
-set.NAMES.forEach((kind, r) => {
-  let i = 0;
-  for (const t of LADDER) put(r, i++, { kind, tokens: t, vs: busyAll && (t === 30 * K || t >= GUARD) ? 'tool' : 'idle', label: `${kind} ${lab(t)}` });
-  for (const vs of ['error', 'asleep']) put(r, i++, { kind, tokens: TOP, vs, label: `${kind} ${vs}` });
-});
+let r = 0;
+for (const kind of set.NAMES) { // (a row for each kind: as it was first, with before=1; a row for each of its looks, with v=all)
+  const rows = [...(was ? [{ set: was, variant: 0, tag: ' (before)' }] : []), ...VS.map((variant) => ({ set, variant, tag: VS.length > 1 ? ` v${variant}` : '' }))];
+  for (const row of rows) {
+    let i = 0;
+    for (const t of LADDER) put(r, i++, { ...row, kind, tokens: t, vs: busyAll && (t === 30 * K || t >= GUARD) ? 'tool' : 'idle', label: `${kind} ${lab(t)}${row.tag}` });
+    for (const vs of ['error', 'asleep']) put(r, i++, { ...row, kind, tokens: TOP, vs, label: `${kind} ${vs}${row.tag}` });
+    r++;
+  }
+}
 put(-1, 0, { tower: true, kind: 'cannon', tokens: GUARD, vs: 'idle', label: `guard tower (cap ${APEX_CAP})` });
 ents.sort((a, b) => a.cx + a.cy - (b.cx + b.cy));
 const xs = ents.map((e) => iso(e.cx, e.cy)), mid = [(Math.min(...xs.map((p) => p[0])) + Math.max(...xs.map((p) => p[0]))) / 2, (Math.min(...xs.map((p) => p[1])) + Math.max(...xs.map((p) => p[1]))) / 2 - 60];
@@ -70,12 +80,12 @@ function frame(ms) {
   C.setTransform(k, 0, 0, k, Wd / 2 - mid[0] * k, Hh / 2 - mid[1] * k);
   inkZoom(zoom);
   for (const e of ents) box(C, e.cx - 0.95, e.cy - 0.95, 1.9, 1.9, 0, faceCols('#c9b893'));
-  for (const e of ents) if (!e.tower) set.drawShadow(C, e.cx, e.cy, set.geomOf(set.stageOf(e.tokens, e.kind)));
+  for (const e of ents) if (!e.tower) e.set.drawShadow(C, e.cx, e.cy, e.set.geomOf(e.set.stageOf(e.tokens, e.kind)));
   const apexes = [];
   for (const e of ents) {
     e.drawn = e.tower
       ? drawAgentTower(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: '#2a5cff', kind: e.kind, palette, place: e.id }, T3D)
-      : set.drawAgent(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id, turn, strip }, Q3D);
+      : e.set.drawAgent(C, e.cx, e.cy, { tokens: e.tokens, vs: e.vs, t, team: e.vs === 'asleep' ? '#1ce6b9' : '#e01f1f', kind: e.kind, palette, place: e.id, turn, strip, variant: e.variant }, Q3D);
     apexes.push({ kind: e.kind, tokens: e.tokens, apex: e.drawn.g.apex });
   }
   for (const e of ents) {

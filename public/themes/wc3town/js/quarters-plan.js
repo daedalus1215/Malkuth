@@ -110,8 +110,25 @@ function turned(Q, turn) {
     barrel: (x, y, z = 0) => { const [a, b] = turnPt(turn, x, y); Q.barrel(a, b, z); },
   };
 }
-/** How a building stands where it is, as its look's name and its solids' key have it: turned (t1–t3), on dry ground (d). */
-const sited = (st) => `${st.turn & 3 ? `t${st.turn & 3}` : ''}${st.strip === false ? 'd' : ''}`;
+/**
+ * How many looks a lifted kind has (the art pass, #24: its own variants, VARIANTS of them; a kind not yet lifted, one).
+ * Which a building wears is picked by its place, as the kinds are (st.variant). Each kind's build says what differs:
+ * its roof's covering, its walls' colour, a piece placed or left out.
+ */
+export const VARIANTS = 3;
+/** How a building stands where it is, as its look's name and its solids' key have it: its variant (v1, v2), turned (t1–t3), on dry ground (d). */
+const sited = (st) => `${st.variant ? `v${st.variant}` : ''}${st.turn & 3 ? `t${st.turn & 3}` : ''}${st.strip === false ? 'd' : ''}`;
+/**
+ * The windows that glow after dark (at most two: the art pass, #24), of a stage's solids g: its lit windows ('lit') nearest
+ * the view, so on a face that's seen. Kept on g.
+ */
+export function litOf(g) {
+  if (g.lit) return g.lit;
+  const near = (p) => p.x + p.w + p.y + p.d + p.z * 0.001;
+  const lit = g.parts.filter((p) => p.m === 'lit').sort((a, b) => near(b) - near(a)), out = [];
+  for (const p of lit) { if (out.length >= 2) break; if (!out.some((o) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 0.12 && Math.abs(o.z - p.z) < 3)) out.push(p); }
+  return (g.lit = out);
+}
 
 /** Runs kind's build for stage st into putter Q, clipped while it's going up, and turned as it stands (st.turn). */
 function run(set, st, Q) {
@@ -199,7 +216,8 @@ export function folk(ctx, cx, cy, [x0, y0, x1, y1], k, t, seed, cols) {
 
 /**
  * A quarter over its kinds: { name: { title, annexes: [at 700K, at 2M], door: [x, y] (on its front: its banner and its
- * lantern), main: [x0, y0, w, d] (its main block: the error's flames), build(Q, st), live?(ctx, cx, cy, st, g, o) } }.
+ * lantern), main: [x0, y0, w, d] (its main block: the error's flames), variants? (how many looks: VARIANTS once it's
+ * lifted), build(Q, st), live?(ctx, cx, cy, st, g, o) } }.
  * id: its bake keys' name for it. Returns everything wc3town.js asks of it.
  */
 export function quarter(id, KINDS) {
@@ -240,11 +258,13 @@ export function quarter(id, KINDS) {
   /**
    * Draws an agent's building at map point (cx, cy): tokens, vs, t, team, kind, palette, place (its own key), panel
    * (its picture: no peasant, nothing at work), turn (0–3: how it's turned where it stands, turnPt) and strip (false: it
-   * keeps no strip of water of its own, a harbour building by its block's basin: §16.8). m: the 3D module (quarters.js)
-   * once loaded; till then (and with no WebGL) its solids flat. Returns { st, g, top, spark }.
+   * keeps no strip of water of its own, a harbour building by its block's basin: §16.8) and variant (which of its kind's
+   * looks: picked by its place). m: the 3D module (quarters.js) once loaded; till then (and with no WebGL) its solids
+   * flat. Returns { st, g, top, spark }.
    */
-  function drawAgent(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, team, kind, palette = 'A', place = '', panel = false, turn = 0, strip = true }, m = null) {
-    const s0 = stage(tokens, kind), st = turn & 3 || strip === false ? { ...s0, turn: turn & 3, strip } : s0, g = geomOf(st), busy = BUSY.has(vs) && !panel, asleep = vs === 'asleep', seed = hash(String(place)) % 97;
+  function drawAgent(ctx, cx, cy, { tokens = 0, vs = 'idle', t = 0, team, kind, palette = 'A', place = '', panel = false, turn = 0, strip = true, variant = 0 }, m = null) {
+    const s0 = stage(tokens, kind), v = Math.abs(Math.floor(variant)) % (KINDS[s0.kind].variants || 1);
+    const st = turn & 3 || strip === false || v ? { ...s0, turn: turn & 3, strip, variant: v } : s0, g = geomOf(st), busy = BUSY.has(vs) && !panel, asleep = vs === 'asleep', seed = hash(String(place)) % 97;
     if (!m || m.drawQuarter(ctx, cx, cy, set, st, g, { palette, team, place, asleep }) === false) drawFlat(ctx, cx, cy, g.parts, coloursOf(palette, team), asleep ? 0.6 : 1);
     const K = KINDS[st.kind], dark = darkness(), T = (dx, dy) => turnPt(st.turn || 0, dx, dy), door = T(...K.door);
     if (st.built && !asleep) {
@@ -262,6 +282,10 @@ export function quarter(id, KINDS) {
       const [lx, ly] = iso(cx + door[0] - 0.1, cy + door[1] + 0.03, 12);
       ctx.fillStyle = '#3a3530'; ctx.fillRect(lx - 1.6, ly - 3.2, 3.2, 4.6);
       overNight(ctx, (c) => { glow(c, lx, ly, 20, lightOf(palette, (0.6 * dark).toFixed(3))); c.fillStyle = lightOf(palette); c.fillRect(lx - 1, ly - 2.4, 2, 3); });
+      if (!panel) for (const p of litOf(g)) { // (its lit windows, two at most, glowing as the castle's do)
+        const [px, py] = iso(cx + p.x + p.w / 2, cy + p.y + p.d / 2, p.z + p.h * 0.6);
+        overNight(ctx, (c) => glow(c, px, py, 7, lightOf(palette, (0.5 * dark).toFixed(3))));
+      }
     }
     if (vs === 'error') { // (the shared flames on its main block, smoke off its top)
       const [x0, y0, w, d] = turnRect(st.turn || 0, ...K.main), zh = Math.min(g.apex, 40);
