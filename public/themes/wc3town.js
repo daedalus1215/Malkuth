@@ -254,6 +254,8 @@ function raceTown(R) {
     }
     return b;
   }
+  /** Which look of its kind a building wears (the art pass, #24): picked by its place, its block and its station there. */
+  const variantAt = (plotKey, station) => (station == null ? 0 : hash(`${plotKey || ''}|${station}`));
   /** How agent e's building stands, if it's one of the harbour's on a basin's block: { turn, strip: false } (else {}). */
   function sitingOf(e, kind) {
     const p = e.plot;
@@ -327,7 +329,7 @@ function raceTown(R) {
         const seen = onCanvas(ctx, cx, cy), a = e.a || {};
         const moment = momentOf(SEEN, e.id, T.tierOf(a.tokensUsed), t, seen.seen);
         if (moment?.cue && seen.seen && setting(null, 'tierSound')) cue('upgraded', { pan: seen.pan, near: 1 }, hash(e.id) % 97); // (at the end, as in the game: §5.4)
-        const kind = lookNow(e).kind, r = building(ctx, cx, cy, a, vs, t, teamOf(plotOf(e), e.plot?.roof), kind, { place: e.id, moment, ...sitingOf(e, kind) }); // (a harbour building by its basin: turned to it, no strip of its own)
+        const kind = lookNow(e).kind, r = building(ctx, cx, cy, a, vs, t, teamOf(plotOf(e), e.plot?.roof), kind, { place: e.id, moment, variant: variantAt(plotOf(e), e.station), ...sitingOf(e, kind) }); // (its look of its kind, by its place; a harbour building by its basin: turned to it, no strip of its own)
         e.towerTop = r.top; // (for what floats over it this frame)
         e.works = W.isWorks(kind); // (and for the traffic: a works at work sends its wagons out)
         e.spark = r.spark;
@@ -340,8 +342,8 @@ function raceTown(R) {
         const a = o.agent, kind = LOOKS.lookOf(a.id, null, null, a.key).kind, g = geomAt(T.TOP, kind);
         const k = Math.min(0.5, 58 / (g.apex + 60));
         ctx.save(); ctx.translate(x, y + 16 * k); ctx.scale(k, k);
-        const key = PLACES.get(a.id)?.[1] ?? a.key; // (its block, as its building was last drawn)
-        building(ctx, 0, 0, { tokensUsed: T.TOP }, a.vs || a.state || 'idle', o.t || 0, key ? teamOf(key) : o.band, kind, { place: `panel|${a.id}`, panel: true });
+        const [station, key = a.key] = PLACES.get(a.id) || []; // (its block and its place there, as its building was last drawn)
+        building(ctx, 0, 0, { tokensUsed: T.TOP }, a.vs || a.state || 'idle', o.t || 0, key ? teamOf(key) : o.band, kind, { place: `panel|${a.id}`, panel: true, variant: variantAt(key, station) });
         ctx.restore();
       },
       /** The shadows of a block's towers and works, on its ground before anything stands. */

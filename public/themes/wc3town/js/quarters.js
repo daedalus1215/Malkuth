@@ -32,6 +32,13 @@ function putter(S, f) {
   };
 }
 
+/** Puts set's building at stage st as solids into frame f on S: on its plinth (the bake's, and the bake bench's). */
+export function putQuarter(S, f, set, st) {
+  const P = putter(S, f);
+  P.box(-0.88, -0.88, 1.76, 1.76, 0, 0.5, 'plinth', false);
+  set.put(P, st);
+}
+
 const LOOKS = new Map(); // (a look's id → { parts, keys, put, colours, mass })
 
 /**
@@ -50,7 +57,7 @@ export function drawQuarter(ctx, cx, cy, set, st, g, { palette = 'A', team, plac
     const colours = coloursOf(palette, team);
     ensure(S, colours);
     const mass = set.massOf(g), parts = { subject: 'quarter', band: team, stage, phase: 0 };
-    l = { parts, keys: bk.keys(parts), put: (f) => { putter(S, f).box(-0.88, -0.88, 1.76, 1.76, 0, 0.5, 'plinth', false); set.put(putter(S, f), st); }, colours, mass: () => mass.map((m) => ({ ...m, hex: dim(colours[m.material] || '#c8c2b6') })) };
+    l = { parts, keys: bk.keys(parts), put: (f) => putQuarter(S, f, set, st), colours, mass: () => mass.map((m) => ({ ...m, hex: dim(colours[m.material] || '#c8c2b6') })) };
     LOOKS.set(id, l);
   }
   const shade = asleep ? mulShade(nightShade(), ASLEEP) : nightShade();
