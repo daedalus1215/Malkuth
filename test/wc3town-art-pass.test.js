@@ -13,7 +13,7 @@ process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-wc3t
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} rect() {} arc() {} ellipse() {} };
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
-const { VARIANTS, litOf } = await import('../public/themes/wc3town/js/quarters-plan.js');
+const { VARIANTS, litOf, coloursOf } = await import('../public/themes/wc3town/js/quarters-plan.js');
 const { FRAME_SOLIDS } = await import('../public/solid/bake-math.js');
 const { setDarkness } = await import('../public/fieldguide/dim.js');
 const SETS = {
@@ -47,6 +47,15 @@ test('every look stays at 120 solids or fewer, so none bakes in parts; one over 
     const solids = set.geomOf(st).parts.length + 1, before = OVER_BEFORE[rung(set, s0)]; // (+1: its plinth, quarters.js's)
     const cap = before ? Math.floor(before * 1.5) : FRAME_SOLIDS;
     assert.ok(solids <= cap, `${id} ${set.lookName(st)}: ${solids} solids (at most ${cap})`);
+  }
+});
+
+test("every solid's material is one of the quarters' colours, in every palette (one missing can't be baked)", () => {
+  for (const palette of ['A', 'B', 'C']) {
+    const C = coloursOf(palette, '#e01f1f');
+    for (const set of Object.values(SETS)) for (const kind of set.NAMES) for (const { st } of looksOf(set, kind)) {
+      for (const p of set.geomOf(st).parts) assert.match(C[p.m] || '', /^#[0-9a-f]{6}$/, `${palette} ${set.lookName(st)}: its ${p.m}`);
+    }
   }
 });
 

@@ -30,7 +30,7 @@ export const LEVEL = 13;
 const EXTRA = Object.freeze({
   slate: '#5d6470', redtile: '#b2573e', whitewash: '#f1ece2', lead: '#7d8790', gold: '#d6a548', water: '#4f86ab',
   hedge: '#4f7d43', glass: '#9fc4dc', bluepaint: '#3f6e9a', greenpaint: '#4f7d5a', redpaint: '#9a3a30', cream: '#ece2c6',
-  rope: '#b49a6a', hull: '#5a3d24', marble: '#e9e6df',
+  rope: '#b49a6a', hull: '#5a3d24', marble: '#e9e6df', ochre: '#e2c68f',
 });
 /** Every colour a quarter's solids are in: palette p's, team's. */
 export const coloursOf = (p, team) => ({ ...EXTRA, ...worksColours(p, team) });
