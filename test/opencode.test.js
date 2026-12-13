@@ -19,6 +19,10 @@ test('isOpencode: the TUI and mini count; the service and tooling do not', () =>
   assert.equal(isOpencode([bin, '--log-level', 'debug', 'auth', 'list']), false);
   assert.equal(isOpencode(['node', '/usr/lib/node_modules/opencode-ai/bin/opencode']), true);
   assert.equal(isOpencode(['node', 'server.js']), false);
+  // opencode 2.x's binary is named opencode.exe (the npm package's own name; mise's shim execs it under that name)
+  assert.equal(isOpencode(['/usr/local/bin/opencode.exe']), true);
+  assert.equal(isOpencode(['/x/.bin/../.mise/@opencode+cli@2.3.2/node_modules/@opencode/cli/bin/opencode.exe', '-s', 'ses_x']), true);
+  assert.equal(isOpencode(['/usr/local/bin/opencode.exe', 'serve', '--service']), false, 'the service is not an agent under any name');
 });
 
 test('parseArgs: a value is not the directory, and the directory is not a subcommand', () => {
