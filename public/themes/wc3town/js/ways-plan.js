@@ -13,7 +13,9 @@
 //     end, lit after dark with its light in the water.
 //   Banks: a stone quay along the stretch in town; grassy (City's own, in the palette) out in the country.
 //   Barges: poled, or under a single plain square sail (never team-coloured: §11.2), with barrels, grain sacks or
-//     timber; a lantern at the stern after dark.
+//     timber; a lantern at the stern after dark. Two moored in a harbour block's basin (basin-plan.js, §16.8).
+//   A harbour basin's mouth: its lock, two timber gates closed across it, their balance beams out over the quay; and
+//     its harbour light on the pierhead, a stone post with a lantern on it, lit after dark, its light over the night.
 //
 // Where each thing is (which squares are street, lane or bridge; the river's course; the boats' comings and goings) is
 // Town flow's and City's: wc3town.js hands those facts in, as Warcraft Town's art reads no theme.
@@ -192,10 +194,11 @@ export function drawQuay(g, b, R, stoneAt, palette = 'A') {
 /** The bake's square for each (B: its half-size in map pixels; cy: how far up its middle is). */
 export const SQUARES = Object.freeze({
   brazier: { B: 24, cy: -12 }, cross: { B: 36, cy: -22 }, well: { B: 36, cy: -16 }, oak: { B: 40, cy: -26 },
-  bridgeFar: { B: 64, cy: -6 }, bridgeNear: { B: 64, cy: 0 }, barge: { B: 40, cy: -10 },
+  bridgeFar: { B: 64, cy: -6 }, bridgeNear: { B: 64, cy: 0 }, barge: { B: 40, cy: -10 }, lock: { B: 40, cy: -6 },
+  harbourlight: { B: 28, cy: -16 },
 });
 /** How tall each stands, in map pixels. */
-export const APEX = Object.freeze({ brazier: 22, cross: 44, well: 28, oak: 48, bridgeFar: 18, bridgeNear: 18, barge: 26 });
+export const APEX = Object.freeze({ brazier: 22, cross: 44, well: 28, oak: 48, bridgeFar: 18, bridgeNear: 18, barge: 26, lock: 9, harbourlight: 32 });
 
 /** The market square in the middle (City's park round its civic square, squares -2 to 2): where each piece stands. */
 export const MARKET = Object.freeze([
@@ -236,6 +239,8 @@ export function massOf(kind, o = {}) {
     case 'bridgeFar': return [b(-1.12, -0.07, 2.24, 0.14, 7, 'stone')];
     case 'bridgeNear': return [b(-1.12, -0.07, 2.24, 0.14, 7, 'stone'), b(-1.12, 0.02, 2.24, 0.08, 6, 'stone', -14)];
     case 'barge': return [b(-0.45, -0.15, 0.9, 0.3, 4, 'hull', -3), b(-0.25, -0.1, 0.5, 0.2, 4, o.cargo === 'sacks' ? 'sack' : o.cargo === 'timber' ? 'log' : 'barrel', 1)];
+    case 'lock': return [b(-0.04, -LOCK_HALF, 0.08, 2 * LOCK_HALF, 7.5, 'timber', -3), ...[-1, 1].map((s) => b(-0.34, s * (LOCK_HALF - 0.06) - 0.025, 0.3, 0.05, 1.6, 'beam', 4))];
+    case 'harbourlight': return [b(-0.12, -0.12, 0.24, 0.24, 9, 'stone'), b(-0.03, -0.03, 0.06, 0.06, 13, 'iron', 9), b(-0.06, -0.06, 0.12, 0.12, 6, 'glass', 22)];
     default: return [];
   }
 }
@@ -293,6 +298,16 @@ export function drawDeck(ctx, B, palette = 'A') {
   if (B.lane) { for (const d of [-0.16, 0.16]) line(p, xa, (y0 + y1) / 2 + d, xb, (y0 + y1) / 2 + d); }
   else for (let u = xa + 0.06; u < xb; u += SETT) line(p, u, y0, u, y1); // (its setts' courses, across the bridge)
   ctx.save(); ctx.strokeStyle = dim(B.lane ? W.rut : W.joint); ctx.lineWidth = B.lane ? 1.4 : 0.55; ctx.stroke(p); ctx.restore();
+}
+
+/** How far a basin's lock reaches either side of its middle, across the mouth (squares): basin-plan.js MOUTH's half. */
+export const LOCK_HALF = 0.8;
+/** A harbour light's lantern at map point (gx, gy), lit after dark: its light over the night, and in the water below. */
+export function drawHarbourLight(ctx, gx, gy, t, palette = 'A') {
+  const dark = darkness();
+  if (dark < 0.05) return;
+  const [x, y] = iso(gx, gy, 25), fl = 0.94 + 0.06 * Math.sin(t * 2.3 + gx);
+  overNight(ctx, (c) => { glow(c, x, y, 30, lightOf(palette, 0.6 * dark * fl)); ellipse(c, x, y, 2, 2.6, '#fff1c4'); glow(c, x, y + 18, 40, lightOf(palette, 0.2 * dark * fl), 0.4); });
 }
 
 /** A barge's lantern at its stern after dark, map point P ({ cx, cy, ux, uy }); over the night. */

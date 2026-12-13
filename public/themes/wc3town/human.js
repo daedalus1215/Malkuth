@@ -18,6 +18,7 @@ import harbor from './js/harbour-plan.js';
 import civic from './js/civic-plan.js';
 import * as hall from './js/castle-plan.js';
 import * as estate from './js/estate-plan.js';
+import * as basin from './js/basin-plan.js';
 import * as hitch from './js/hitch-plan.js';
 import * as ways from './js/ways-plan.js';
 import * as country from './js/country-plan.js';
@@ -112,6 +113,7 @@ export const HUMAN = {
     hall, // (its castle)
     palettes, ways, country, estate,
     carpark: hitch, // (its counterpart to City's car park: the hitching rail before its castle)
+    basin, // (a harbour block's basin, dug before its castle: §16.8)
     pieces: { buildings, trades }, // (its Build menu's two rows)
     landmarks, // (its four)
     roster: humanRoster, voices: voicesOf, ambience: ambienceOf, key: humanKey, does: humanDoes,

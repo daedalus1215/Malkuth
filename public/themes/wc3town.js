@@ -17,6 +17,7 @@ import { siteOf, chosenLook, chooseLook, zoneOf } from '../townflow/stores.js';
 import { cue } from '../townflow/sound.js';
 import { SHEET as CITY } from './city.js';
 import { HQ } from './city/js/tower.js';
+import { towersOf } from './city/js/block.js';
 import { AT, FOOT } from './city/js/sites.js';
 import { STATE, BUSY, HARNESS, GROUND as CITY_GROUND } from './city/js/palette.js';
 import { groundOf, isStreet } from './city/js/streets.js';
@@ -211,7 +212,7 @@ function raceTown(R) {
         const [hx, hy] = iso(cx, cy), [, ty] = iso(cx, cy, (crowned ? LM.crownTop(g) : g.apex) + 22);
         return { x0: hx - 100, y0: ty, x1: hx + 100, y1: hy + 50 };
       },
-      plotScenery: (p, lot) => yardScenery(p, lot, { palette, carpark }),
+      plotScenery: (p, lot) => [...yardScenery(p, lot, { palette, carpark }), ...basinScenery(p, palette)], // (and on a harbour block, its basin's pieces: §16.8)
       drawPlotShadow(ctx, p, o) { const [cx, cy] = at(p), c = castleOf(p, o?.lot); if (c.o.works) drawYard(ctx, p.ox, p.oy, palette); drawShadow(ctx, cx, cy, c.g); towers.shadows(ctx, p); }, // (an industrial block's yard; the castle's shadow, and each agent's tower's)
     };
   }
@@ -225,6 +226,66 @@ function raceTown(R) {
   /** What each zone's block hands its agents: a zone not here (the market quarter, or one with no set yet) gives towers. */
   const ZONE_KINDS = { industry: W.WORKS, ...Object.fromEntries(Object.entries(QUARTERS).map(([z, q]) => [z, q.NAMES])) };
   const kindsOn = (plotKey) => ZONE_KINDS[zoneOf(plotKey)] || T.KINDS;
+
+  // A harbour block's basin (§16.8): the race's own (BS: its sheet's basin module, Human's basin-plan.js); a race with
+  // none has none. Each block's is worked out from what stands on it, kept till that changes, and laid with the ground.
+  const BS = R.modules.basin || null;
+  const BASINS = new Map(); // (each block's, by its key)
+  let GROUND_BASINS = []; // (those laid with the ground: as the world was when its backdrop's key was last asked)
+  /** Whether block p hands out the harbour's buildings (it's zoned harbor) and the race digs it a basin. */
+  const onBasin = (p) => !!BS && !!QUARTERS.harbor && kindsOn(p.key) === QUARTERS.harbor.NAMES;
+  /** What stands on block p and keeps its ground: its agents' buildings (on the block), the Build pieces on it (on the map). */
+  function standingOn(p) {
+    const items = [];
+    for (const it of ITEMS.values()) {
+      const [w, d] = footOf(it.kind, it.side), r = [it.at[0], it.at[1], it.at[0] + w, it.at[1] + d];
+      if (r[2] > p.ox && r[0] < p.ox + 10 && r[3] > p.oy && r[1] < p.oy + 10) items.push(r);
+    }
+    return { towers: towersOf(p), items };
+  }
+  /** Block p's basin (basin-plan.js basinOf), worked out again only when what stands on it changes. */
+  function basinFor(p) {
+    const s = standingOn(p), sig = BS.sigOf(p, s);
+    let b = BASINS.get(p.key);
+    if (!b || b.sig !== sig) {
+      if (BASINS.size > 64) BASINS.clear();
+      b = { sig, ...BS.basinOf(p, BS.keptOf(p, { ...s, landmarks: Object.values(LM.PLACES) })) };
+      BASINS.set(p.key, b);
+    }
+    return b;
+  }
+  /** How agent e's building stands, if it's one of the harbour's on a basin's block: { turn, strip: false } (else {}). */
+  function sitingOf(e, kind) {
+    const p = e.plot;
+    if (!p || !BS || !QUARTERS.harbor || quarterOf(kind) !== QUARTERS.harbor || !onBasin(p)) return {};
+    const x0 = e.gx - AT[0] - p.ox, y0 = e.gy - AT[1] - p.oy;
+    return { turn: BS.faceOf(basinFor(p), [x0, y0, x0 + FOOT, y0 + FOOT]) ?? 0, strip: false };
+  }
+  /** The basins on world w's blocks, kept for the ground to lay: their shapes, for the backdrop's key. */
+  function watchBasins(w) {
+    if (!BS) return '';
+    GROUND_BASINS = [];
+    for (const p of w.plots?.values?.() || []) if (onBasin(p)) GROUND_BASINS.push({ p, b: basinFor(p) });
+    return GROUND_BASINS.map(({ p, b }) => `${p.key}:${p.ox},${p.oy}:${b.key}`).join('/'); // (laid again when one's water changes, not when anything else on its block does)
+  }
+  /** A basin's colours in palette: its water as the river's (City's, through the palette's ground map in the season), its stone as the river's quay. */
+  function basinColours(palette) {
+    const maps = GROUND_MAPS[palette] || GROUND_MAPS.A, map = maps[seasonNow()] || maps.summer, W = WY.waysOf(palette);
+    const r = CITY_SIDE.river.map((c) => map.get(c) ?? c);
+    return { water: r[3], glint: r[5], face: W.quayFace, quay: W.quay, joint: W.quayJoint };
+  }
+  /** A basin's pieces on block p (the ways' own, baked as theirs are): its two moored barges, its lock and its harbour light. */
+  function basinScenery(p, palette) {
+    if (!onBasin(p)) return [];
+    return BS.piecesOf(p, basinFor(p)).map((pc) => {
+      if (pc.kind === 'barge') {
+        const o = { ...WY.bargeOf(pc.n), facing: WY.facingOf(pc.ux, pc.uy) }, at = { cx: pc.gx, cy: pc.gy, ux: pc.ux, uy: pc.uy };
+        return { kind: 'boat', d: pc.gx + pc.gy, draw: (ctx, t) => { piece(ctx, 'barge', pc.gx, pc.gy, palette, o, `moored|${p.key}|${pc.n}`, -BS.DIP); WY.drawStern(ctx, at, t || 0, palette); } };
+      }
+      if (pc.kind === 'lock') return { kind: 'lock', d: pc.gx + pc.gy + pc.half, draw: (ctx) => piece(ctx, 'lock', pc.gx, pc.gy, palette, {}, `lock|${p.key}`, -BS.DIP) };
+      return { kind: 'harbourlight', d: pc.gx + pc.gy, draw: (ctx, t) => { WY.drawShadow(ctx, pc.gx, pc.gy, 8); piece(ctx, 'harbourlight', pc.gx, pc.gy, palette, {}, `light|${p.key}`); WY.drawHarbourLight(ctx, pc.gx, pc.gy, t || 0, palette); } };
+    });
+  }
   // Its look rules (§5.5, §16.2): Human's two Kinds by place on the block, 1:1, so neighbours differ; on an industrial
   // block its five works, handed out in turn by place; Change look through all seven; no crowns to choose
   const LOOKS = lookRules({
@@ -266,7 +327,7 @@ function raceTown(R) {
         const seen = onCanvas(ctx, cx, cy), a = e.a || {};
         const moment = momentOf(SEEN, e.id, T.tierOf(a.tokensUsed), t, seen.seen);
         if (moment?.cue && seen.seen && setting(null, 'tierSound')) cue('upgraded', { pan: seen.pan, near: 1 }, hash(e.id) % 97); // (at the end, as in the game: §5.4)
-        const kind = lookNow(e).kind, r = building(ctx, cx, cy, a, vs, t, teamOf(plotOf(e), e.plot?.roof), kind, { place: e.id, moment });
+        const kind = lookNow(e).kind, r = building(ctx, cx, cy, a, vs, t, teamOf(plotOf(e), e.plot?.roof), kind, { place: e.id, moment, ...sitingOf(e, kind) }); // (a harbour building by its basin: turned to it, no strip of its own)
         e.towerTop = r.top; // (for what floats over it this frame)
         e.works = W.isWorks(kind); // (and for the traffic: a works at work sends its wagons out)
         e.spark = r.spark;
@@ -465,6 +526,7 @@ function raceTown(R) {
         EST.drawGround(g, tiles, kindOf, palette); // (an estate's hardstanding: packed earth, §16.6)
         WY.drawWays(g, WY.paintOf(tiles, kindOf), palette, seasonNow() === 'winter' ? swapOf(palette, 'winter').snow : null); // (winter: dark wet setts, slush at the edges)
         WY.drawQuay(g, bounds, RIVER, quayAt, palette);
+        if (GROUND_BASINS.length) { const C = basinColours(palette); for (const { p, b } of GROUND_BASINS) BS.drawBasin(g, p, b, C); } // (each harbour block's basin: §16.8)
         return r;
       },
       drawLamp(ctx, l, t) { // (a brazier by each junction; where you've built, it gives way)
@@ -758,7 +820,7 @@ function raceTown(R) {
           shows: { ...sheet.features.shows, drawOverlay },
           headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette, carpark }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)
           zoning: { ...sheet.features.zoning, zones: ZONES }, // (its zones in its words: §10, §16.7)
-          pulse: { ...painted.pulse, backdropKey: (w) => { const k = painted.pulse.backdropKey(w); watchLandmarks(w, { celebration: setting('celebration'), hall, colour: setting('castleColour') }); return k; } },
+          pulse: { ...painted.pulse, backdropKey: (w) => { const k = painted.pulse.backdropKey(w); watchLandmarks(w, { celebration: setting('celebration'), hall, colour: setting('castleColour') }); const bs = watchBasins(w); return bs ? `${k}|${bs}` : k; } }, // (the ground laid again when a harbour block's basin changes)
           landmarks: { landmarksOf: landmarksOf(hall), drawAir }, // (its four, City's hours; the moment one's earned, its celebration)
           build: { ...sheet.features.build, catalog: () => piecesCatalog(sheet.features.build.catalog, sheet.features.build.tickets().have) },
         },

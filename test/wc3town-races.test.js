@@ -21,6 +21,7 @@ const { townTheme } = await import('../public/townflow/theme.js');
 const { raceWanted } = await import('../public/themes/wc3town/js/worn.js');
 const { BakeCache, BakeQueue } = await import('../public/solid/bake-math.js');
 const keys = await import('../public/themes/wc3town/keys.js');
+const { chooseZone } = await import('../public/themes/city/js/zones.js');
 
 const ROOT = path.join(import.meta.dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -49,7 +50,7 @@ const TEST = {
     tower: spy('tower', M.tower), works: spy('works', M.works), hall: spy('hall', M.hall), palettes: spy('palettes', M.palettes),
     quarters: Object.fromEntries(Object.entries(M.quarters).map(([z, q]) => [z, spy(`quarters.${z}`, q)])),
     ways: spy('ways', M.ways), country: spy('country', M.country), estate: spy('estate', M.estate), landmarks: spy('landmarks', M.landmarks),
-    carpark: spy('carpark', M.carpark),
+    carpark: spy('carpark', M.carpark), basin: spy('basin', M.basin),
     pieces: { buildings: spy('buildings', M.pieces.buildings), trades: spy('trades', M.pieces.trades) },
     roster: fn('roster', M.roster), voices: fn('voices', M.voices), ambience: fn('ambience', M.ambience), key: fn('key', M.key), does: fn('does', M.does),
     signs: { thinking: fn('signs.thinking', M.signs.thinking) },
@@ -84,6 +85,9 @@ test('dressed and drawn, every hook draws through the modules it was handed', ()
   const block = { key: '/home/me/t', ox: 0, oy: 0, ents: [{ id: 'a', a: {} }] };
   for (const x of f.headquarters.plotScenery(block, { allTimeMs: 0 })) x.draw(ctx, 3);
   assert.ok(CALLED.has('carpark.piecesOf') && CALLED.has('carpark.drawCarpark'), "what stands in City's car park: its carpark module");
+  chooseZone('/home/me/t-harbor', 'harbor');
+  for (const x of f.headquarters.plotScenery({ key: '/home/me/t-harbor', ox: 0, oy: 0, ents: [] }, { allTimeMs: 0 })) x.draw(ctx, 3);
+  assert.ok(CALLED.has('basin.basinOf') && CALLED.has('basin.piecesOf'), "a harbour block's basin: its basin module");
 });
 
 test("a race with nothing for City's car park shows nothing there: never City's bays and cars", () => {
