@@ -2,8 +2,9 @@
 // era for each of its sheets, Sengoku and Edo; the Era setting (kept as malkuth.japan.era, ?era= for one visit, Edo
 // unless it says) wears the whole sheet live, through Town flow's wear, with no reload: the town and every agent's
 // tokens are the same, so each building stands at the same point on the new era's ladder. Each sheet words its own
-// settings (Words, and Keep or Celebration), kept per era; Ambience is one for all of Japan. Out of the picker
-// (?theme=japan) till both eras are drawn: each starts on City's drawing hooks.
+// settings (Words, and Keep or Celebration), kept per era; Ambience and Tunes are one for all of Japan, and its music is
+// the worn era's score (score.js). Out of the picker (?theme=japan) till both eras are drawn: each starts on City's
+// drawing hooks.
 import { townTheme } from '../townflow/theme.js';
 import SENGOKU from './japan/sengoku.js';
 import EDO from './japan/edo.js';
@@ -23,6 +24,7 @@ import { useSparks, drawShows } from './city/js/landmarks.js';
 import { catalogOf, artOf, ownKinds, well } from './japan/build.js';
 import { lotPower } from '../townflow/power.js';
 import { VOICES } from './japan/sound.js';
+import { score as eraScore } from './japan/score.js';
 import { ambienceOf } from './japan/ambience.js';
 import { hourNow, darkNow } from '../townflow/light.js';
 
@@ -43,6 +45,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('era') : null;
 let ERA = known(asked) ? asked : known(load('malkuth.japan.era', null)) ? load('malkuth.japan.era', null) : DEFAULT_ERA;
 let AMBIENCE = load('malkuth.japan.ambience', true) !== false;
+const ORDERS = ['turn', 'hour']; // (Tunes: the era's in turn, or the hour's: the day's by day, the night's after dark)
+let ORDER = ORDERS.includes(load('malkuth.japan.tunes', null)) ? load('malkuth.japan.tunes', null) : 'turn';
 
 const sheetOf = (era) => ERAS.find((s) => eraOf(s) === era);
 /** An era's setting (its sheet's settings: key), as kept for that era, or its default. */
@@ -157,6 +161,16 @@ const OWN = {
   },
   ambience: () => AMBIENCE,
   setAmbience(on) { AMBIENCE = !!on; save('malkuth.japan.ambience', AMBIENCE); },
+  /** Its music (the app's theme.score): the worn era's tunes, the hour's first, then as Tunes has it (spec §5.8). */
+  score: (audio, out) => eraScore(audio, out, { era: ERA, order: () => ORDER, dark: () => darkNow() > 0.5 }),
+  musicOrder: () => ORDER,
+  /** Tunes: 'turn' or 'hour' (one not known: as it was), from the next tune on. */
+  setMusicOrder(v) {
+    if (!ORDERS.includes(v)) return false;
+    ORDER = v;
+    save('malkuth.japan.tunes', v);
+    return true;
+  },
 };
 
 // the theme the world wears: Japan's own, and for everything else, the era's (Town flow's, from its sheet)
