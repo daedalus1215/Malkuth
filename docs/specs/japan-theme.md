@@ -99,7 +99,7 @@ From *Japan's chrome: picker, favicon, panels and where its settings sit*.
 - **Picker:** one entry, **Japan**, after City, with the hint *"A castle town that grows with the day's work"*. The theme id is `japan`, with `data-theme="japan"`, `data-family="city"` (City's light-panel rule) and `data-sheet="japan.edo"` or `"japan.sengoku"`.
 - **Favicon**, per era, showing its keep. Edo: a white plaster keep, grey roofs and gold *shachi* on an indigo square. Sengoku: a black-boarded keep with gold tiles on a vermilion square. Switching era changes it.
 - **Panel palette**, fixed per era and independent of the map's Palette, in City's dark-glass layout. Edo: indigo (*ai-zome*) glass with pale straw-gold lines and accent. Sengoku: black-lacquer glass with gold-leaf lines and accent. Both have a light variant through City's family rule. `--bg` is each era's sky.
-- **Music:** none, so the music button is hidden. **Cursor:** the normal pointer.
+- **Music:** the era's score (§5.8), so the music button shows. **Cursor:** the normal pointer.
 - **Canvas label:** Edo *"Isometric Edo town of running agents"*, Sengoku *"Isometric castle town of running agents"*.
 - **Empty town:** City's sentence with the agent word swapped in, under a heading in Japan's words: Edo *"The ward is still"*, Sengoku *"The castle town is quiet"*. The brand stays *Malkuth*.
 
@@ -107,7 +107,7 @@ From *Japan's chrome: picker, favicon, panels and where its settings sit*.
 From *The Era setting*.
 - Kept per browser as `malkuth.japan.era`, overridden by `?era=` as `?theme=` is. An unknown saved value falls back to the default, **Edo**.
 - Labelled **Era**. Choices run in time order with their dates as a hint: *Sengoku · 1576–1615*, *Edo · 1603–1868*. Unbuilt eras aren't listed.
-- **Switching wears the whole sheet, live, with no reload** (`wear(sheet)`). An agent's building is redrawn at the same point on the new ladder, worked out from the same tokens. A building going up carries on going up. Responders out on a call come back as the new era's counterparts. Sounds already playing finish, and new cues use the new voices.
+- **Switching wears the whole sheet, live, with no reload** (`wear(sheet)`). An agent's building is redrawn at the same point on the new ladder, worked out from the same tokens. A building going up carries on going up. Responders out on a call come back as the new era's counterparts. Sounds already playing finish, and new cues use the new voices. The music stops and the new era's starts.
 - **Look chances are sheet data**, fed into the existing block-place pick (`lookOf`). Change look overrides one agent, kept per sheet.
 - Adding an era is a new sheet plus one line in Japan's era list.
 
@@ -121,6 +121,7 @@ From *The Era setting*.
 | Keep | era section, Edo only | *Standing*, *Base only* | Standing | Edo |
 | Celebration | era section, Sengoku only | *Azuchi lighting*, *Gion floats* | Azuchi lighting | Sengoku |
 | Ambience | Sound section, Japan only | On, Off | On | one for all of Japan |
+| Tunes | Sound section, under Music, Japan only | *In turn*, *By the hour* (§5.8) | In turn | one for all of Japan |
 
 The era section shows the current era's values. Each sheet supplies the wording of its own settings.
 
@@ -264,6 +265,8 @@ English forms (Words: *English*): Gilded keep, War curtain, Tea hut. The rest ar
 ### 5.7 Sounds
 From *Sengoku and Edo sounds*. All sounds are synthesized in the browser, with City's loudness and "not too soon again" spacing. There's no build sound, the celebrations are silent, and there are no voices except Sengoku's *kachidoki*.
 
+Each is made on Japan's instruments (`japan/instruments.js`), modelled rather than recorded: plucked strings with the shamisen's and biwa's *sawari* buzz, flutes with breath round the tone, drums with their skin and stick, bells whose partials beat as they die, and the *kachidoki* as formant-filtered voices. Each is set to its City counterpart's loudness, measured K-weighted (the largest momentary loudness) from renders: the status chimes to City's chimes, the kago, cheer and responders to City's map cues, and Ambience 6 dB under City's bus.
+
 | Cue | City | Edo | Sengoku |
 |---|---|---|---|
 | start | rising pair | two plucked shamisen notes, rising | two *tsuzumi* "pon"s, rising |
@@ -278,6 +281,18 @@ From *Sengoku and Edo sounds*. All sounds are synthesized in the browser, with C
 **Ambience**
 - **Edo:** the **time bell** (*toki no kane*) every 2 hours on the real clock, three warning strokes then the Edo count (9 at 12:00 and 0:00, then 8, 7, 6, 5, 4), fixed hours, from the ward's Time bell (§5.6), else the nearest temple, pagoda or shrine on screen, else far off at half volume. The **night watch's** *kanabō* passing a *kido* after dark every few minutes (the clappers stay with the constable). **Geta** from walkers, zoomed in close only. **Peddlers**: a carrying pole's creak and clack by day, the night soba stall's wind-chime after dark. **River**: a *yanebune*'s oar creak and lapping water.
 - **Sengoku:** the **temple bell**, one deep strike at dawn (6:00) and dusk (18:00), from the ward's Temple bell (§5.6). **Packhorse bells** by day. **Drill ground**: now and then by day, a far-off matchlock volley and drum from the gun smithy. **Gates shutting** once at nightfall (20:30) at the *kido* on screen. **Watch-fires**: torch and gate-fire crackle after dark, zoomed in close only.
+
+### 5.8 Music
+Each era has a score of two tunes, one by day and one after dark, written for the theme and played on Japan's instruments (`japan/tunes.js`, `japan/score.js`), as the park's band organ plays its own. Nothing is recorded, and no tune is borrowed.
+
+| | By day | After dark |
+|---|---|---|
+| **Edo** | *Kanda Morning*: a festival band (*matsuri-bayashi*), shinobue over shime-daiko, ō-daiko and atarigane; yō scale on D, 2/4 at 120 | *Lantern Boats at Ryōgoku*: koto in *hirajōshi* with a shakuhachi over it; in scale on D, at 66 |
+| **Sengoku** | *Banners on the Castle Road*: a conch calls the column out, ō-daiko and nagadō-daiko under a nohkan, atarigane; min'yō scale on E, at 96 | *Moon over the Stone Walls*: biwa strokes with a shakuhachi between them; in scale on E, at 58 |
+
+- **Which tune.** The first is the hour's: after dark (as `light.js` has it) the night's, else the day's. After it, the **Tunes** setting (§4.3) decides: *In turn* plays the era's other tune, *By the hour* the hour's again. A change takes effect at the next tune.
+- **How loud.** About −16 LUFS by day and −17 after dark (integrated, from renders), as the band organ's −16, under the app's music volume. The hall is built from delay lines, since a convolver cost more than the whole band.
+- **Switching era** stops the music, and the new era's starts.
 
 ## 6. Counterpart table
 
@@ -309,7 +324,7 @@ From *Counterpart tables: City, Edo and Sengoku*. Read a row in any direction. A
 
 ## 7. Held back and out of scope
 
-**Held back as possible later settings:** a kabuki theatre with its drum tower (an Edo Stadium setting); a riding ground (*baba*, a Sengoku Stadium setting); a koto or shakuhachi score; a woodblock / ukiyo-e art style; an Edo canal dug a square at a time with *hikifune* barges, as the railway's counterpart; an era that follows the calendar or the town's age.
+**Held back as possible later settings:** a kabuki theatre with its drum tower (an Edo Stadium setting); a riding ground (*baba*, a Sengoku Stadium setting); a third Edo tune, a teahouse piece for shamisen and *ko-tsuzumi*; a woodblock / ukiyo-e art style; an Edo canal dug a square at a time with *hikifune* barges, as the railway's counterpart; an era that follows the calendar or the town's age.
 
 **Out of scope:** the Shōwa and Modern eras (room is left for them); any change to City; the races on Town flow (they follow this pattern later, as Warcraft Town, in a spec of their own).
 

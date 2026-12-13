@@ -3,453 +3,3551 @@
 2 gain#2->destination#1
 2 gain#2.gain=0.9
 cue start {"key":null}
-2 new oscillator#3
+2 new gain#3
+2 gain#3.gain=0.127
+2 gain#3->gain#2
 2 new gain#4
-2 oscillator#3.frequency.setValueAtTime(220,2)
-2 oscillator#3.frequency.exponentialRampToValueAtTime(121,2.18)
-2 gain#4.gain.setValueAtTime(0.0001,2)
-2 gain#4.gain.linearRampToValueAtTime(0.18,2.006)
-2 gain#4.gain.exponentialRampToValueAtTime(0.0001,2.18)
-2 oscillator#3->gain#4
-2 gain#4->gain#2
-2 oscillator#3.start(2)
-2 oscillator#3.stop(2.23)
+2 gain#4.gain.setValueAtTime(0,2)
+2 gain#4.gain.linearRampToValueAtTime(0.45,2.004)
+2 gain#4.gain.exponentialRampToValueAtTime(0.0001,2.5)
+2 gain#4->gain#3
 2 new oscillator#5
+2 oscillator#5.type=sine
+2 oscillator#5.frequency.setValueAtTime(264,2)
+2 oscillator#5->gain#4
+2 oscillator#5.start(2)
+2 oscillator#5.stop(2.6)
+2 oscillator#5.frequency.linearRampToValueAtTime(336,2.035)
+2 oscillator#5.frequency.exponentialRampToValueAtTime(300,2.3)
 2 new gain#6
-2 oscillator#5.frequency.setValueAtTime(300,2.14)
-2 oscillator#5.frequency.exponentialRampToValueAtTime(165,2.32)
-2 gain#6.gain.setValueAtTime(0.0001,2.14)
-2 gain#6.gain.linearRampToValueAtTime(0.18,2.146)
-2 gain#6.gain.exponentialRampToValueAtTime(0.0001,2.32)
-2 oscillator#5->gain#6
-2 gain#6->gain#2
-2 oscillator#5.start(2.14)
-2 oscillator#5.stop(2.37)
+2 gain#6.gain.setValueAtTime(0,2)
+2 gain#6.gain.linearRampToValueAtTime(0.108,2.004)
+2 gain#6.gain.exponentialRampToValueAtTime(0.0001,2.18)
+2 gain#6->gain#3
+2 new oscillator#7
+2 oscillator#7.type=sine
+2 oscillator#7.frequency.setValueAtTime(480,2)
+2 oscillator#7->gain#6
+2 oscillator#7.start(2)
+2 oscillator#7.stop(2.25)
+2 oscillator#7.frequency.linearRampToValueAtTime(525,2.035)
+2 new gain#8
+2 gain#8.gain.setValueAtTime(0,2)
+2 gain#8.gain.linearRampToValueAtTime(0.315,2.001)
+2 gain#8.gain.exponentialRampToValueAtTime(0.0001,2.025)
+2 gain#8->gain#3
+2 new biquadfilter#9
+2 biquadfilter#9.type=bandpass
+2 biquadfilter#9.frequency=1100
+2 biquadfilter#9.Q=1.2
+2 biquadfilter#9.gain=0
+2 biquadfilter#9->gain#8
+2 new buffer#1(1,96000)
+2 new buffersource#10
+2 buffersource#10.buffer=buffer#1
+2 buffersource#10.start(2,0.74)
+2 buffersource#10.stop(2.095)
+2 buffersource#10->biquadfilter#9
+2 new gain#11
+2 gain#11.gain.setValueAtTime(0,2.15)
+2 gain#11.gain.linearRampToValueAtTime(0.5,2.154)
+2 gain#11.gain.exponentialRampToValueAtTime(0.0001,2.65)
+2 gain#11->gain#3
+2 new oscillator#12
+2 oscillator#12.type=sine
+2 oscillator#12.frequency.setValueAtTime(352,2.15)
+2 oscillator#12->gain#11
+2 oscillator#12.start(2.15)
+2 oscillator#12.stop(2.75)
+2 oscillator#12.frequency.linearRampToValueAtTime(448,2.185)
+2 oscillator#12.frequency.exponentialRampToValueAtTime(400,2.45)
+2 new gain#13
+2 gain#13.gain.setValueAtTime(0,2.15)
+2 gain#13.gain.linearRampToValueAtTime(0.12,2.154)
+2 gain#13.gain.exponentialRampToValueAtTime(0.0001,2.33)
+2 gain#13->gain#3
+2 new oscillator#14
+2 oscillator#14.type=sine
+2 oscillator#14.frequency.setValueAtTime(640,2.15)
+2 oscillator#14->gain#13
+2 oscillator#14.start(2.15)
+2 oscillator#14.stop(2.4)
+2 oscillator#14.frequency.linearRampToValueAtTime(700,2.185)
+2 new gain#15
+2 gain#15.gain.setValueAtTime(0,2.15)
+2 gain#15.gain.linearRampToValueAtTime(0.35,2.151)
+2 gain#15.gain.exponentialRampToValueAtTime(0.0001,2.175)
+2 gain#15->gain#3
+2 new biquadfilter#16
+2 biquadfilter#16.type=bandpass
+2 biquadfilter#16.frequency=1100
+2 biquadfilter#16.Q=1.2
+2 biquadfilter#16.gain=0
+2 biquadfilter#16->gain#15
+2 new buffersource#17
+2 buffersource#17.buffer=buffer#1
+2 buffersource#17.start(2.15,0.7955)
+2 buffersource#17.stop(2.245)
+2 buffersource#17->biquadfilter#16
 ## it runs a tool
 ## it needs you
 22.0001 gain#2.gain=0.9
 cue blocked {"key":null}
-22.0001 new buffer#1(1,96000)
-22.0001 new buffersource#7
-22.0001 buffersource#7.buffer=buffer#1
-22.0001 buffersource#7.start(22.0001,0.14)
-22.0001 buffersource#7.stop(22.1101)
-22.0001 new gain#8
-22.0001 gain#8.gain.setValueAtTime(0.0001,22.0001)
-22.0001 gain#8.gain.linearRampToValueAtTime(0.175,22.0031)
-22.0001 gain#8.gain.exponentialRampToValueAtTime(0.0001,22.0601)
-22.0001 new biquadfilter#9
-22.0001 biquadfilter#9.type=bandpass
-22.0001 biquadfilter#9.frequency=1800
-22.0001 biquadfilter#9.Q=6
-22.0001 biquadfilter#9->gain#8
-22.0001 buffersource#7->biquadfilter#9
-22.0001 gain#8->gain#2
-22.0001 new buffersource#10
-22.0001 buffersource#10.buffer=buffer#1
-22.0001 buffersource#10.start(22.1801,0.2066)
-22.0001 buffersource#10.stop(22.2901)
-22.0001 new gain#11
-22.0001 gain#11.gain.setValueAtTime(0.0001,22.1801)
-22.0001 gain#11.gain.linearRampToValueAtTime(0.175,22.1831)
-22.0001 gain#11.gain.exponentialRampToValueAtTime(0.0001,22.2401)
-22.0001 new biquadfilter#12
-22.0001 biquadfilter#12.type=bandpass
-22.0001 biquadfilter#12.frequency=1800
-22.0001 biquadfilter#12.Q=6
-22.0001 biquadfilter#12->gain#11
-22.0001 buffersource#10->biquadfilter#12
-22.0001 gain#11->gain#2
+22.0001 new gain#18
+22.0001 gain#18.gain=0.288
+22.0001 gain#18->gain#2
+22.0001 new gain#19
+22.0001 gain#19.gain.setValueAtTime(0,22.0001)
+22.0001 gain#19.gain.linearRampToValueAtTime(0.224,22.0009)
+22.0001 gain#19.gain.exponentialRampToValueAtTime(0.0001,22.1101)
+22.0001 gain#19->gain#18
+22.0001 new oscillator#20
+22.0001 oscillator#20.type=sine
+22.0001 oscillator#20.frequency.setValueAtTime(1750,22.0001)
+22.0001 oscillator#20->gain#19
+22.0001 oscillator#20.start(22.0001)
+22.0001 oscillator#20.stop(22.1601)
+22.0001 new gain#21
+22.0001 gain#21.gain.setValueAtTime(0,22.0001)
+22.0001 gain#21.gain.linearRampToValueAtTime(0.0717,22.0009)
+22.0001 gain#21.gain.exponentialRampToValueAtTime(0.0001,22.0501)
+22.0001 gain#21->gain#18
+22.0001 new oscillator#22
+22.0001 oscillator#22.type=sine
+22.0001 oscillator#22.frequency.setValueAtTime(4742.5,22.0001)
+22.0001 oscillator#22->gain#21
+22.0001 oscillator#22.start(22.0001)
+22.0001 oscillator#22.stop(22.1001)
+22.0001 new gain#23
+22.0001 gain#23.gain.setValueAtTime(0,22.0001)
+22.0001 gain#23.gain.linearRampToValueAtTime(0.0224,22.0009)
+22.0001 gain#23.gain.exponentialRampToValueAtTime(0.0001,22.0251)
+22.0001 gain#23->gain#18
+22.0001 new oscillator#24
+22.0001 oscillator#24.type=sine
+22.0001 oscillator#24.frequency.setValueAtTime(9012.5,22.0001)
+22.0001 oscillator#24->gain#23
+22.0001 oscillator#24.start(22.0001)
+22.0001 oscillator#24.stop(22.0751)
+22.0001 new gain#25
+22.0001 gain#25.gain.setValueAtTime(0,22.0001)
+22.0001 gain#25.gain.linearRampToValueAtTime(0.4,22.0011)
+22.0001 gain#25.gain.exponentialRampToValueAtTime(0.0001,22.0061)
+22.0001 gain#25->gain#18
+22.0001 new biquadfilter#26
+22.0001 biquadfilter#26.type=highpass
+22.0001 biquadfilter#26.frequency=2200
+22.0001 biquadfilter#26.Q=0.7
+22.0001 biquadfilter#26.gain=0
+22.0001 biquadfilter#26->gain#25
+22.0001 new buffersource#27
+22.0001 buffersource#27.buffer=buffer#1
+22.0001 buffersource#27.start(22.0001,0.14)
+22.0001 buffersource#27.stop(22.0761)
+22.0001 buffersource#27->biquadfilter#26
+22.0001 new gain#28
+22.0001 gain#28.gain.setValueAtTime(0,22.1801)
+22.0001 gain#28.gain.linearRampToValueAtTime(0.196,22.1809)
+22.0001 gain#28.gain.exponentialRampToValueAtTime(0.0001,22.2901)
+22.0001 gain#28->gain#18
+22.0001 new oscillator#29
+22.0001 oscillator#29.type=sine
+22.0001 oscillator#29.frequency.setValueAtTime(1720,22.1801)
+22.0001 oscillator#29->gain#28
+22.0001 oscillator#29.start(22.1801)
+22.0001 oscillator#29.stop(22.3401)
+22.0001 new gain#30
+22.0001 gain#30.gain.setValueAtTime(0,22.1801)
+22.0001 gain#30.gain.linearRampToValueAtTime(0.0627,22.1809)
+22.0001 gain#30.gain.exponentialRampToValueAtTime(0.0001,22.2301)
+22.0001 gain#30->gain#18
+22.0001 new oscillator#31
+22.0001 oscillator#31.type=sine
+22.0001 oscillator#31.frequency.setValueAtTime(4661.2,22.1801)
+22.0001 oscillator#31->gain#30
+22.0001 oscillator#31.start(22.1801)
+22.0001 oscillator#31.stop(22.2801)
+22.0001 new gain#32
+22.0001 gain#32.gain.setValueAtTime(0,22.1801)
+22.0001 gain#32.gain.linearRampToValueAtTime(0.0196,22.1809)
+22.0001 gain#32.gain.exponentialRampToValueAtTime(0.0001,22.2051)
+22.0001 gain#32->gain#18
+22.0001 new oscillator#33
+22.0001 oscillator#33.type=sine
+22.0001 oscillator#33.frequency.setValueAtTime(8858,22.1801)
+22.0001 oscillator#33->gain#32
+22.0001 oscillator#33.start(22.1801)
+22.0001 oscillator#33.stop(22.2551)
+22.0001 new gain#34
+22.0001 gain#34.gain.setValueAtTime(0,22.1801)
+22.0001 gain#34.gain.linearRampToValueAtTime(0.35,22.1811)
+22.0001 gain#34.gain.exponentialRampToValueAtTime(0.0001,22.1861)
+22.0001 gain#34->gain#18
+22.0001 new biquadfilter#35
+22.0001 biquadfilter#35.type=highpass
+22.0001 biquadfilter#35.frequency=2200
+22.0001 biquadfilter#35.Q=0.7
+22.0001 biquadfilter#35.gain=0
+22.0001 biquadfilter#35->gain#34
+22.0001 new buffersource#36
+22.0001 buffersource#36.buffer=buffer#1
+22.0001 buffersource#36.start(22.1801,0.2066)
+22.0001 buffersource#36.stop(22.2561)
+22.0001 buffersource#36->biquadfilter#35
 31.25 gain#2.gain=0.9
 cue packbells {"key":null,"kind":"packbells","pan":0,"near":0.5,"seed":1,"level":0.5012}
-31.25 new gain#13
-31.25 gain#13.gain=0.4511
-31.25 new stereopanner#14
-31.25 stereopanner#14.pan=0
-31.25 gain#13->stereopanner#14
-31.25 stereopanner#14->gain#2
-31.25 new oscillator#15
-31.25 new gain#16
-31.25 oscillator#15.type=sine
-31.25 oscillator#15.frequency=1800
-31.25 gain#16.gain.setValueAtTime(0,31.25)
-31.25 gain#16.gain.linearRampToValueAtTime(0.02,31.262)
-31.25 gain#16.gain.exponentialRampToValueAtTime(0.0001,31.55)
-31.25 oscillator#15->gain#16
-31.25 gain#16->gain#13
-31.25 oscillator#15.start(31.25)
-31.25 oscillator#15.stop(31.6)
-31.25 new oscillator#17
-31.25 new gain#18
-31.25 oscillator#17.type=sine
-31.25 oscillator#17.frequency=2060
-31.25 gain#18.gain.setValueAtTime(0,31.47)
-31.25 gain#18.gain.linearRampToValueAtTime(0.02,31.482)
-31.25 gain#18.gain.exponentialRampToValueAtTime(0.0001,31.77)
-31.25 oscillator#17->gain#18
-31.25 gain#18->gain#13
-31.25 oscillator#17.start(31.47)
-31.25 oscillator#17.stop(31.82)
-31.25 new oscillator#19
-31.25 new gain#20
-31.25 oscillator#19.type=sine
-31.25 oscillator#19.frequency=1800
-31.25 gain#20.gain.setValueAtTime(0,31.69)
-31.25 gain#20.gain.linearRampToValueAtTime(0.02,31.702)
-31.25 gain#20.gain.exponentialRampToValueAtTime(0.0001,31.99)
-31.25 oscillator#19->gain#20
-31.25 gain#20->gain#13
-31.25 oscillator#19.start(31.69)
-31.25 oscillator#19.stop(32.04)
-31.25 new oscillator#21
-31.25 new gain#22
-31.25 oscillator#21.type=sine
-31.25 oscillator#21.frequency=2060
-31.25 gain#22.gain.setValueAtTime(0,31.91)
-31.25 gain#22.gain.linearRampToValueAtTime(0.02,31.922)
-31.25 gain#22.gain.exponentialRampToValueAtTime(0.0001,32.21)
-31.25 oscillator#21->gain#22
-31.25 gain#22->gain#13
-31.25 oscillator#21.start(31.91)
-31.25 oscillator#21.stop(32.26)
-31.25 new oscillator#23
-31.25 new gain#24
-31.25 oscillator#23.type=sine
-31.25 oscillator#23.frequency=1800
-31.25 gain#24.gain.setValueAtTime(0,32.13)
-31.25 gain#24.gain.linearRampToValueAtTime(0.02,32.142)
-31.25 gain#24.gain.exponentialRampToValueAtTime(0.0001,32.43)
-31.25 oscillator#23->gain#24
-31.25 gain#24->gain#13
-31.25 oscillator#23.start(32.13)
-31.25 oscillator#23.stop(32.48)
-31.25 new oscillator#25
-31.25 new gain#26
-31.25 oscillator#25.type=sine
-31.25 oscillator#25.frequency=2060
-31.25 gain#26.gain.setValueAtTime(0,32.35)
-31.25 gain#26.gain.linearRampToValueAtTime(0.02,32.362)
-31.25 gain#26.gain.exponentialRampToValueAtTime(0.0001,32.65)
-31.25 oscillator#25->gain#26
-31.25 gain#26->gain#13
-31.25 oscillator#25.start(32.35)
-31.25 oscillator#25.stop(32.7)
+31.25 new gain#37
+31.25 gain#37.gain=0.1349
+31.25 new stereopanner#38
+31.25 stereopanner#38.pan=0
+31.25 gain#37->stereopanner#38
+31.25 stereopanner#38->gain#2
+31.25 new gain#39
+31.25 gain#39.gain.setValueAtTime(0,31.2664)
+31.25 gain#39.gain.linearRampToValueAtTime(0.0624,31.2674)
+31.25 gain#39.gain.exponentialRampToValueAtTime(0.0001,31.7664)
+31.25 gain#39->gain#37
+31.25 new oscillator#40
+31.25 oscillator#40.type=sine
+31.25 oscillator#40.frequency.setValueAtTime(1184.5936,31.2664)
+31.25 oscillator#40->gain#39
+31.25 oscillator#40.start(31.2664)
+31.25 oscillator#40.stop(31.8164)
+31.25 new gain#41
+31.25 gain#41.gain.setValueAtTime(0,31.2664)
+31.25 gain#41.gain.linearRampToValueAtTime(0.0312,31.2674)
+31.25 gain#41.gain.exponentialRampToValueAtTime(0.0001,31.5864)
+31.25 gain#41->gain#37
+31.25 new oscillator#42
+31.25 oscillator#42.type=sine
+31.25 oscillator#42.frequency.setValueAtTime(1753.1985,31.2664)
+31.25 oscillator#42->gain#41
+31.25 oscillator#42.start(31.2664)
+31.25 oscillator#42.stop(31.6364)
+31.25 new gain#43
+31.25 gain#43.gain.setValueAtTime(0,31.2664)
+31.25 gain#43.gain.linearRampToValueAtTime(0.02,31.2674)
+31.25 gain#43.gain.exponentialRampToValueAtTime(0.0001,31.4664)
+31.25 gain#43->gain#37
+31.25 new oscillator#44
+31.25 oscillator#44.type=sine
+31.25 oscillator#44.frequency.setValueAtTime(2736.4112,31.2664)
+31.25 oscillator#44->gain#43
+31.25 oscillator#44.start(31.2664)
+31.25 oscillator#44.stop(31.5164)
+31.25 new gain#45
+31.25 gain#45.gain.setValueAtTime(0,31.2664)
+31.25 gain#45.gain.linearRampToValueAtTime(0.0094,31.2674)
+31.25 gain#45.gain.exponentialRampToValueAtTime(0.0001,31.3664)
+31.25 gain#45->gain#37
+31.25 new oscillator#46
+31.25 oscillator#46.type=sine
+31.25 oscillator#46.frequency.setValueAtTime(4027.6183,31.2664)
+31.25 oscillator#46->gain#45
+31.25 oscillator#46.start(31.2664)
+31.25 oscillator#46.stop(31.4164)
+31.25 new gain#47
+31.25 gain#47.gain.setValueAtTime(0,31.291)
+31.25 gain#47.gain.linearRampToValueAtTime(0.0312,31.292)
+31.25 gain#47.gain.exponentialRampToValueAtTime(0.0001,31.791)
+31.25 gain#47->gain#37
+31.25 new oscillator#48
+31.25 oscillator#48.type=sine
+31.25 oscillator#48.frequency.setValueAtTime(1179.1208,31.291)
+31.25 oscillator#48->gain#47
+31.25 oscillator#48.start(31.291)
+31.25 oscillator#48.stop(31.841)
+31.25 new gain#49
+31.25 gain#49.gain.setValueAtTime(0,31.291)
+31.25 gain#49.gain.linearRampToValueAtTime(0.0156,31.292)
+31.25 gain#49.gain.exponentialRampToValueAtTime(0.0001,31.611)
+31.25 gain#49->gain#37
+31.25 new oscillator#50
+31.25 oscillator#50.type=sine
+31.25 oscillator#50.frequency.setValueAtTime(1745.0988,31.291)
+31.25 oscillator#50->gain#49
+31.25 oscillator#50.start(31.291)
+31.25 oscillator#50.stop(31.661)
+31.25 new gain#51
+31.25 gain#51.gain.setValueAtTime(0,31.291)
+31.25 gain#51.gain.linearRampToValueAtTime(0.01,31.292)
+31.25 gain#51.gain.exponentialRampToValueAtTime(0.0001,31.491)
+31.25 gain#51->gain#37
+31.25 new oscillator#52
+31.25 oscillator#52.type=sine
+31.25 oscillator#52.frequency.setValueAtTime(2723.7691,31.291)
+31.25 oscillator#52->gain#51
+31.25 oscillator#52.start(31.291)
+31.25 oscillator#52.stop(31.541)
+31.25 new gain#53
+31.25 gain#53.gain.setValueAtTime(0,31.291)
+31.25 gain#53.gain.linearRampToValueAtTime(0.0047,31.292)
+31.25 gain#53.gain.exponentialRampToValueAtTime(0.0001,31.391)
+31.25 gain#53->gain#37
+31.25 new oscillator#54
+31.25 oscillator#54.type=sine
+31.25 oscillator#54.frequency.setValueAtTime(4009.0108,31.291)
+31.25 oscillator#54->gain#53
+31.25 oscillator#54.start(31.291)
+31.25 oscillator#54.stop(31.441)
+31.25 new gain#55
+31.25 gain#55.gain.setValueAtTime(0,31.2664)
+31.25 gain#55.gain.linearRampToValueAtTime(0.1,31.2684)
+31.25 gain#55.gain.exponentialRampToValueAtTime(0.0001,31.3564)
+31.25 gain#55->gain#37
+31.25 new oscillator#56
+31.25 oscillator#56.type=sine
+31.25 oscillator#56.frequency.setValueAtTime(160,31.2664)
+31.25 oscillator#56->gain#55
+31.25 oscillator#56.start(31.2664)
+31.25 oscillator#56.stop(31.3864)
+31.25 oscillator#56.frequency.exponentialRampToValueAtTime(70,31.3164)
+31.25 new gain#57
+31.25 gain#57.gain.setValueAtTime(0,31.2664)
+31.25 gain#57.gain.linearRampToValueAtTime(0.09,31.2674)
+31.25 gain#57.gain.exponentialRampToValueAtTime(0.0001,31.3264)
+31.25 gain#57->gain#37
+31.25 new biquadfilter#58
+31.25 biquadfilter#58.type=lowpass
+31.25 biquadfilter#58.frequency=1000
+31.25 biquadfilter#58.Q=0.7
+31.25 biquadfilter#58.gain=0
+31.25 biquadfilter#58->gain#57
+31.25 new buffersource#59
+31.25 buffersource#59.buffer=buffer#1
+31.25 buffersource#59.start(31.2664,1.5686)
+31.25 buffersource#59.stop(31.3964)
+31.25 buffersource#59->biquadfilter#58
+31.25 new gain#60
+31.25 gain#60.gain.setValueAtTime(0,31.2664)
+31.25 gain#60.gain.linearRampToValueAtTime(0.024,31.2674)
+31.25 gain#60.gain.exponentialRampToValueAtTime(0.0001,31.2784)
+31.25 gain#60->gain#37
+31.25 new biquadfilter#61
+31.25 biquadfilter#61.type=highpass
+31.25 biquadfilter#61.frequency=2500
+31.25 biquadfilter#61.Q=0.7
+31.25 biquadfilter#61.gain=0
+31.25 biquadfilter#61->gain#60
+31.25 new buffersource#62
+31.25 buffersource#62.buffer=buffer#1
+31.25 buffersource#62.start(31.2664,1.5686)
+31.25 buffersource#62.stop(31.3484)
+31.25 buffersource#62->biquadfilter#61
+31.25 new gain#63
+31.25 gain#63.gain.setValueAtTime(0,31.5641)
+31.25 gain#63.gain.linearRampToValueAtTime(0.0658,31.5651)
+31.25 gain#63.gain.exponentialRampToValueAtTime(0.0001,32.0641)
+31.25 gain#63->gain#37
+31.25 new oscillator#64
+31.25 oscillator#64.type=sine
+31.25 oscillator#64.frequency.setValueAtTime(1180.2618,31.5641)
+31.25 oscillator#64->gain#63
+31.25 oscillator#64.start(31.5641)
+31.25 oscillator#64.stop(32.1141)
+31.25 new gain#65
+31.25 gain#65.gain.setValueAtTime(0,31.5641)
+31.25 gain#65.gain.linearRampToValueAtTime(0.0329,31.5651)
+31.25 gain#65.gain.exponentialRampToValueAtTime(0.0001,31.8841)
+31.25 gain#65->gain#37
+31.25 new oscillator#66
+31.25 oscillator#66.type=sine
+31.25 oscillator#66.frequency.setValueAtTime(1746.7874,31.5641)
+31.25 oscillator#66->gain#65
+31.25 oscillator#66.start(31.5641)
+31.25 oscillator#66.stop(31.9341)
+31.25 new gain#67
+31.25 gain#67.gain.setValueAtTime(0,31.5641)
+31.25 gain#67.gain.linearRampToValueAtTime(0.021,31.5651)
+31.25 gain#67.gain.exponentialRampToValueAtTime(0.0001,31.7641)
+31.25 gain#67->gain#37
+31.25 new oscillator#68
+31.25 oscillator#68.type=sine
+31.25 oscillator#68.frequency.setValueAtTime(2726.4047,31.5641)
+31.25 oscillator#68->gain#67
+31.25 oscillator#68.start(31.5641)
+31.25 oscillator#68.stop(31.8141)
+31.25 new gain#69
+31.25 gain#69.gain.setValueAtTime(0,31.5641)
+31.25 gain#69.gain.linearRampToValueAtTime(0.0099,31.5651)
+31.25 gain#69.gain.exponentialRampToValueAtTime(0.0001,31.6641)
+31.25 gain#69->gain#37
+31.25 new oscillator#70
+31.25 oscillator#70.type=sine
+31.25 oscillator#70.frequency.setValueAtTime(4012.89,31.5641)
+31.25 oscillator#70->gain#69
+31.25 oscillator#70.start(31.5641)
+31.25 oscillator#70.stop(31.7141)
+31.25 new gain#71
+31.25 gain#71.gain.setValueAtTime(0,31.5808)
+31.25 gain#71.gain.linearRampToValueAtTime(0.0329,31.5818)
+31.25 gain#71.gain.exponentialRampToValueAtTime(0.0001,32.0808)
+31.25 gain#71->gain#37
+31.25 new oscillator#72
+31.25 oscillator#72.type=sine
+31.25 oscillator#72.frequency.setValueAtTime(1180.4154,31.5808)
+31.25 oscillator#72->gain#71
+31.25 oscillator#72.start(31.5808)
+31.25 oscillator#72.stop(32.1308)
+31.25 new gain#73
+31.25 gain#73.gain.setValueAtTime(0,31.5808)
+31.25 gain#73.gain.linearRampToValueAtTime(0.0164,31.5818)
+31.25 gain#73.gain.exponentialRampToValueAtTime(0.0001,31.9008)
+31.25 gain#73->gain#37
+31.25 new oscillator#74
+31.25 oscillator#74.type=sine
+31.25 oscillator#74.frequency.setValueAtTime(1747.0148,31.5808)
+31.25 oscillator#74->gain#73
+31.25 oscillator#74.start(31.5808)
+31.25 oscillator#74.stop(31.9508)
+31.25 new gain#75
+31.25 gain#75.gain.setValueAtTime(0,31.5808)
+31.25 gain#75.gain.linearRampToValueAtTime(0.0105,31.5818)
+31.25 gain#75.gain.exponentialRampToValueAtTime(0.0001,31.7808)
+31.25 gain#75->gain#37
+31.25 new oscillator#76
+31.25 oscillator#76.type=sine
+31.25 oscillator#76.frequency.setValueAtTime(2726.7597,31.5808)
+31.25 oscillator#76->gain#75
+31.25 oscillator#76.start(31.5808)
+31.25 oscillator#76.stop(31.8308)
+31.25 new gain#77
+31.25 gain#77.gain.setValueAtTime(0,31.5808)
+31.25 gain#77.gain.linearRampToValueAtTime(0.0049,31.5818)
+31.25 gain#77.gain.exponentialRampToValueAtTime(0.0001,31.6808)
+31.25 gain#77->gain#37
+31.25 new oscillator#78
+31.25 oscillator#78.type=sine
+31.25 oscillator#78.frequency.setValueAtTime(4013.4125,31.5808)
+31.25 oscillator#78->gain#77
+31.25 oscillator#78.start(31.5808)
+31.25 oscillator#78.stop(31.7308)
+31.25 new gain#79
+31.25 gain#79.gain.setValueAtTime(0,31.5641)
+31.25 gain#79.gain.linearRampToValueAtTime(0.1,31.5661)
+31.25 gain#79.gain.exponentialRampToValueAtTime(0.0001,31.6541)
+31.25 gain#79->gain#37
+31.25 new oscillator#80
+31.25 oscillator#80.type=sine
+31.25 oscillator#80.frequency.setValueAtTime(160,31.5641)
+31.25 oscillator#80->gain#79
+31.25 oscillator#80.start(31.5641)
+31.25 oscillator#80.stop(31.6841)
+31.25 oscillator#80.frequency.exponentialRampToValueAtTime(70,31.6141)
+31.25 new gain#81
+31.25 gain#81.gain.setValueAtTime(0,31.5641)
+31.25 gain#81.gain.linearRampToValueAtTime(0.09,31.5651)
+31.25 gain#81.gain.exponentialRampToValueAtTime(0.0001,31.6241)
+31.25 gain#81->gain#37
+31.25 new biquadfilter#82
+31.25 biquadfilter#82.type=lowpass
+31.25 biquadfilter#82.frequency=1000
+31.25 biquadfilter#82.Q=0.7
+31.25 biquadfilter#82.gain=0
+31.25 biquadfilter#82->gain#81
+31.25 new buffersource#83
+31.25 buffersource#83.buffer=buffer#1
+31.25 buffersource#83.start(31.5641,1.6787)
+31.25 buffersource#83.stop(31.6941)
+31.25 buffersource#83->biquadfilter#82
+31.25 new gain#84
+31.25 gain#84.gain.setValueAtTime(0,31.5641)
+31.25 gain#84.gain.linearRampToValueAtTime(0.024,31.5651)
+31.25 gain#84.gain.exponentialRampToValueAtTime(0.0001,31.5761)
+31.25 gain#84->gain#37
+31.25 new biquadfilter#85
+31.25 biquadfilter#85.type=highpass
+31.25 biquadfilter#85.frequency=2500
+31.25 biquadfilter#85.Q=0.7
+31.25 biquadfilter#85.gain=0
+31.25 biquadfilter#85->gain#84
+31.25 new buffersource#86
+31.25 buffersource#86.buffer=buffer#1
+31.25 buffersource#86.start(31.5641,1.6787)
+31.25 buffersource#86.stop(31.6461)
+31.25 buffersource#86->biquadfilter#85
+31.25 new gain#87
+31.25 gain#87.gain.setValueAtTime(0,31.8781)
+31.25 gain#87.gain.linearRampToValueAtTime(0.0683,31.8791)
+31.25 gain#87.gain.exponentialRampToValueAtTime(0.0001,32.3781)
+31.25 gain#87->gain#37
+31.25 new oscillator#88
+31.25 oscillator#88.type=sine
+31.25 oscillator#88.frequency.setValueAtTime(1180.3243,31.8781)
+31.25 oscillator#88->gain#87
+31.25 oscillator#88.start(31.8781)
+31.25 oscillator#88.stop(32.4281)
+31.25 new gain#89
+31.25 gain#89.gain.setValueAtTime(0,31.8781)
+31.25 gain#89.gain.linearRampToValueAtTime(0.0342,31.8791)
+31.25 gain#89.gain.exponentialRampToValueAtTime(0.0001,32.1981)
+31.25 gain#89->gain#37
+31.25 new oscillator#90
+31.25 oscillator#90.type=sine
+31.25 oscillator#90.frequency.setValueAtTime(1746.88,31.8781)
+31.25 oscillator#90->gain#89
+31.25 oscillator#90.start(31.8781)
+31.25 oscillator#90.stop(32.2481)
+31.25 new gain#91
+31.25 gain#91.gain.setValueAtTime(0,31.8781)
+31.25 gain#91.gain.linearRampToValueAtTime(0.0219,31.8791)
+31.25 gain#91.gain.exponentialRampToValueAtTime(0.0001,32.0781)
+31.25 gain#91->gain#37
+31.25 new oscillator#92
+31.25 oscillator#92.type=sine
+31.25 oscillator#92.frequency.setValueAtTime(2726.5491,31.8781)
+31.25 oscillator#92->gain#91
+31.25 oscillator#92.start(31.8781)
+31.25 oscillator#92.stop(32.1281)
+31.25 new gain#93
+31.25 gain#93.gain.setValueAtTime(0,31.8781)
+31.25 gain#93.gain.linearRampToValueAtTime(0.0102,31.8791)
+31.25 gain#93.gain.exponentialRampToValueAtTime(0.0001,31.9781)
+31.25 gain#93->gain#37
+31.25 new oscillator#94
+31.25 oscillator#94.type=sine
+31.25 oscillator#94.frequency.setValueAtTime(4013.1026,31.8781)
+31.25 oscillator#94->gain#93
+31.25 oscillator#94.start(31.8781)
+31.25 oscillator#94.stop(32.0281)
+31.25 new gain#95
+31.25 gain#95.gain.setValueAtTime(0,31.9023)
+31.25 gain#95.gain.linearRampToValueAtTime(0.0342,31.9033)
+31.25 gain#95.gain.exponentialRampToValueAtTime(0.0001,32.4023)
+31.25 gain#95->gain#37
+31.25 new oscillator#96
+31.25 oscillator#96.type=sine
+31.25 oscillator#96.frequency.setValueAtTime(1183.4661,31.9023)
+31.25 oscillator#96->gain#95
+31.25 oscillator#96.start(31.9023)
+31.25 oscillator#96.stop(32.4523)
+31.25 new gain#97
+31.25 gain#97.gain.setValueAtTime(0,31.9023)
+31.25 gain#97.gain.linearRampToValueAtTime(0.0171,31.9033)
+31.25 gain#97.gain.exponentialRampToValueAtTime(0.0001,32.2223)
+31.25 gain#97->gain#37
+31.25 new oscillator#98
+31.25 oscillator#98.type=sine
+31.25 oscillator#98.frequency.setValueAtTime(1751.5299,31.9023)
+31.25 oscillator#98->gain#97
+31.25 oscillator#98.start(31.9023)
+31.25 oscillator#98.stop(32.2723)
+31.25 new gain#99
+31.25 gain#99.gain.setValueAtTime(0,31.9023)
+31.25 gain#99.gain.linearRampToValueAtTime(0.0109,31.9033)
+31.25 gain#99.gain.exponentialRampToValueAtTime(0.0001,32.1023)
+31.25 gain#99->gain#37
+31.25 new oscillator#100
+31.25 oscillator#100.type=sine
+31.25 oscillator#100.frequency.setValueAtTime(2733.8067,31.9023)
+31.25 oscillator#100->gain#99
+31.25 oscillator#100.start(31.9023)
+31.25 oscillator#100.stop(32.1523)
+31.25 new gain#101
+31.25 gain#101.gain.setValueAtTime(0,31.9023)
+31.25 gain#101.gain.linearRampToValueAtTime(0.0051,31.9033)
+31.25 gain#101.gain.exponentialRampToValueAtTime(0.0001,32.0023)
+31.25 gain#101->gain#37
+31.25 new oscillator#102
+31.25 oscillator#102.type=sine
+31.25 oscillator#102.frequency.setValueAtTime(4023.7848,31.9023)
+31.25 oscillator#102->gain#101
+31.25 oscillator#102.start(31.9023)
+31.25 oscillator#102.stop(32.0523)
+31.25 new gain#103
+31.25 gain#103.gain.setValueAtTime(0,31.8781)
+31.25 gain#103.gain.linearRampToValueAtTime(0.1,31.8801)
+31.25 gain#103.gain.exponentialRampToValueAtTime(0.0001,31.9681)
+31.25 gain#103->gain#37
+31.25 new oscillator#104
+31.25 oscillator#104.type=sine
+31.25 oscillator#104.frequency.setValueAtTime(160,31.8781)
+31.25 oscillator#104->gain#103
+31.25 oscillator#104.start(31.8781)
+31.25 oscillator#104.stop(31.9981)
+31.25 oscillator#104.frequency.exponentialRampToValueAtTime(70,31.9281)
+31.25 new gain#105
+31.25 gain#105.gain.setValueAtTime(0,31.8781)
+31.25 gain#105.gain.linearRampToValueAtTime(0.09,31.8791)
+31.25 gain#105.gain.exponentialRampToValueAtTime(0.0001,31.9381)
+31.25 gain#105->gain#37
+31.25 new biquadfilter#106
+31.25 biquadfilter#106.type=lowpass
+31.25 biquadfilter#106.frequency=1000
+31.25 biquadfilter#106.Q=0.7
+31.25 biquadfilter#106.gain=0
+31.25 biquadfilter#106->gain#105
+31.25 new buffersource#107
+31.25 buffersource#107.buffer=buffer#1
+31.25 buffersource#107.start(31.8781,1.7949)
+31.25 buffersource#107.stop(32.0081)
+31.25 buffersource#107->biquadfilter#106
+31.25 new gain#108
+31.25 gain#108.gain.setValueAtTime(0,31.8781)
+31.25 gain#108.gain.linearRampToValueAtTime(0.024,31.8791)
+31.25 gain#108.gain.exponentialRampToValueAtTime(0.0001,31.8901)
+31.25 gain#108->gain#37
+31.25 new biquadfilter#109
+31.25 biquadfilter#109.type=highpass
+31.25 biquadfilter#109.frequency=2500
+31.25 biquadfilter#109.Q=0.7
+31.25 biquadfilter#109.gain=0
+31.25 biquadfilter#109->gain#108
+31.25 new buffersource#110
+31.25 buffersource#110.buffer=buffer#1
+31.25 buffersource#110.start(31.8781,1.7949)
+31.25 buffersource#110.stop(31.9601)
+31.25 buffersource#110->biquadfilter#109
+31.25 new gain#111
+31.25 gain#111.gain.setValueAtTime(0,32.1572)
+31.25 gain#111.gain.linearRampToValueAtTime(0.0562,32.1582)
+31.25 gain#111.gain.exponentialRampToValueAtTime(0.0001,32.6572)
+31.25 gain#111->gain#37
+31.25 new oscillator#112
+31.25 oscillator#112.type=sine
+31.25 oscillator#112.frequency.setValueAtTime(1415.8603,32.1572)
+31.25 oscillator#112->gain#111
+31.25 oscillator#112.start(32.1572)
+31.25 oscillator#112.stop(32.7072)
+31.25 new gain#113
+31.25 gain#113.gain.setValueAtTime(0,32.1572)
+31.25 gain#113.gain.linearRampToValueAtTime(0.0281,32.1582)
+31.25 gain#113.gain.exponentialRampToValueAtTime(0.0001,32.4772)
+31.25 gain#113->gain#37
+31.25 new oscillator#114
+31.25 oscillator#114.type=sine
+31.25 oscillator#114.frequency.setValueAtTime(2095.4732,32.1572)
+31.25 oscillator#114->gain#113
+31.25 oscillator#114.start(32.1572)
+31.25 oscillator#114.stop(32.5272)
+31.25 new gain#115
+31.25 gain#115.gain.setValueAtTime(0,32.1572)
+31.25 gain#115.gain.linearRampToValueAtTime(0.018,32.1582)
+31.25 gain#115.gain.exponentialRampToValueAtTime(0.0001,32.3572)
+31.25 gain#115->gain#37
+31.25 new oscillator#116
+31.25 oscillator#116.type=sine
+31.25 oscillator#116.frequency.setValueAtTime(3270.6373,32.1572)
+31.25 oscillator#116->gain#115
+31.25 oscillator#116.start(32.1572)
+31.25 oscillator#116.stop(32.4072)
+31.25 new gain#117
+31.25 gain#117.gain.setValueAtTime(0,32.1572)
+31.25 gain#117.gain.linearRampToValueAtTime(0.0084,32.1582)
+31.25 gain#117.gain.exponentialRampToValueAtTime(0.0001,32.2572)
+31.25 gain#117->gain#37
+31.25 new oscillator#118
+31.25 oscillator#118.type=sine
+31.25 oscillator#118.frequency.setValueAtTime(4813.925,32.1572)
+31.25 oscillator#118->gain#117
+31.25 oscillator#118.start(32.1572)
+31.25 oscillator#118.stop(32.3072)
+31.25 new gain#119
+31.25 gain#119.gain.setValueAtTime(0,32.1812)
+31.25 gain#119.gain.linearRampToValueAtTime(0.0281,32.1822)
+31.25 gain#119.gain.exponentialRampToValueAtTime(0.0001,32.6812)
+31.25 gain#119->gain#37
+31.25 new oscillator#120
+31.25 oscillator#120.type=sine
+31.25 oscillator#120.frequency.setValueAtTime(1416.3567,32.1812)
+31.25 oscillator#120->gain#119
+31.25 oscillator#120.start(32.1812)
+31.25 oscillator#120.stop(32.7312)
+31.25 new gain#121
+31.25 gain#121.gain.setValueAtTime(0,32.1812)
+31.25 gain#121.gain.linearRampToValueAtTime(0.0141,32.1822)
+31.25 gain#121.gain.exponentialRampToValueAtTime(0.0001,32.5012)
+31.25 gain#121->gain#37
+31.25 new oscillator#122
+31.25 oscillator#122.type=sine
+31.25 oscillator#122.frequency.setValueAtTime(2096.2079,32.1812)
+31.25 oscillator#122->gain#121
+31.25 oscillator#122.start(32.1812)
+31.25 oscillator#122.stop(32.5512)
+31.25 new gain#123
+31.25 gain#123.gain.setValueAtTime(0,32.1812)
+31.25 gain#123.gain.linearRampToValueAtTime(0.009,32.1822)
+31.25 gain#123.gain.exponentialRampToValueAtTime(0.0001,32.3812)
+31.25 gain#123->gain#37
+31.25 new oscillator#124
+31.25 oscillator#124.type=sine
+31.25 oscillator#124.frequency.setValueAtTime(3271.7839,32.1812)
+31.25 oscillator#124->gain#123
+31.25 oscillator#124.start(32.1812)
+31.25 oscillator#124.stop(32.4312)
+31.25 new gain#125
+31.25 gain#125.gain.setValueAtTime(0,32.1812)
+31.25 gain#125.gain.linearRampToValueAtTime(0.0042,32.1822)
+31.25 gain#125.gain.exponentialRampToValueAtTime(0.0001,32.2812)
+31.25 gain#125->gain#37
+31.25 new oscillator#126
+31.25 oscillator#126.type=sine
+31.25 oscillator#126.frequency.setValueAtTime(4815.6126,32.1812)
+31.25 oscillator#126->gain#125
+31.25 oscillator#126.start(32.1812)
+31.25 oscillator#126.stop(32.3312)
+31.25 new gain#127
+31.25 gain#127.gain.setValueAtTime(0,32.1572)
+31.25 gain#127.gain.linearRampToValueAtTime(0.1,32.1592)
+31.25 gain#127.gain.exponentialRampToValueAtTime(0.0001,32.2472)
+31.25 gain#127->gain#37
+31.25 new oscillator#128
+31.25 oscillator#128.type=sine
+31.25 oscillator#128.frequency.setValueAtTime(160,32.1572)
+31.25 oscillator#128->gain#127
+31.25 oscillator#128.start(32.1572)
+31.25 oscillator#128.stop(32.2772)
+31.25 oscillator#128.frequency.exponentialRampToValueAtTime(70,32.2072)
+31.25 new gain#129
+31.25 gain#129.gain.setValueAtTime(0,32.1572)
+31.25 gain#129.gain.linearRampToValueAtTime(0.09,32.1582)
+31.25 gain#129.gain.exponentialRampToValueAtTime(0.0001,32.2172)
+31.25 gain#129->gain#37
+31.25 new biquadfilter#130
+31.25 biquadfilter#130.type=lowpass
+31.25 biquadfilter#130.frequency=1000
+31.25 biquadfilter#130.Q=0.7
+31.25 biquadfilter#130.gain=0
+31.25 biquadfilter#130->gain#129
+31.25 new buffersource#131
+31.25 buffersource#131.buffer=buffer#1
+31.25 buffersource#131.start(32.1572,1.8982)
+31.25 buffersource#131.stop(32.2872)
+31.25 buffersource#131->biquadfilter#130
+31.25 new gain#132
+31.25 gain#132.gain.setValueAtTime(0,32.1572)
+31.25 gain#132.gain.linearRampToValueAtTime(0.024,32.1582)
+31.25 gain#132.gain.exponentialRampToValueAtTime(0.0001,32.1692)
+31.25 gain#132->gain#37
+31.25 new biquadfilter#133
+31.25 biquadfilter#133.type=highpass
+31.25 biquadfilter#133.frequency=2500
+31.25 biquadfilter#133.Q=0.7
+31.25 biquadfilter#133.gain=0
+31.25 biquadfilter#133->gain#132
+31.25 new buffersource#134
+31.25 buffersource#134.buffer=buffer#1
+31.25 buffersource#134.start(32.1572,1.8982)
+31.25 buffersource#134.stop(32.2392)
+31.25 buffersource#134->biquadfilter#133
+31.25 new gain#135
+31.25 gain#135.gain.setValueAtTime(0,32.4787)
+31.25 gain#135.gain.linearRampToValueAtTime(0.0616,32.4797)
+31.25 gain#135.gain.exponentialRampToValueAtTime(0.0001,32.9787)
+31.25 gain#135->gain#37
+31.25 new oscillator#136
+31.25 oscillator#136.type=sine
+31.25 oscillator#136.frequency.setValueAtTime(1416.657,32.4787)
+31.25 oscillator#136->gain#135
+31.25 oscillator#136.start(32.4787)
+31.25 oscillator#136.stop(33.0287)
+31.25 new gain#137
+31.25 gain#137.gain.setValueAtTime(0,32.4787)
+31.25 gain#137.gain.linearRampToValueAtTime(0.0308,32.4797)
+31.25 gain#137.gain.exponentialRampToValueAtTime(0.0001,32.7987)
+31.25 gain#137->gain#37
+31.25 new oscillator#138
+31.25 oscillator#138.type=sine
+31.25 oscillator#138.frequency.setValueAtTime(2096.6523,32.4787)
+31.25 oscillator#138->gain#137
+31.25 oscillator#138.start(32.4787)
+31.25 oscillator#138.stop(32.8487)
+31.25 new gain#139
+31.25 gain#139.gain.setValueAtTime(0,32.4787)
+31.25 gain#139.gain.linearRampToValueAtTime(0.0197,32.4797)
+31.25 gain#139.gain.exponentialRampToValueAtTime(0.0001,32.6787)
+31.25 gain#139->gain#37
+31.25 new oscillator#140
+31.25 oscillator#140.type=sine
+31.25 oscillator#140.frequency.setValueAtTime(3272.4776,32.4787)
+31.25 oscillator#140->gain#139
+31.25 oscillator#140.start(32.4787)
+31.25 oscillator#140.stop(32.7287)
+31.25 new gain#141
+31.25 gain#141.gain.setValueAtTime(0,32.4787)
+31.25 gain#141.gain.linearRampToValueAtTime(0.0092,32.4797)
+31.25 gain#141.gain.exponentialRampToValueAtTime(0.0001,32.5787)
+31.25 gain#141->gain#37
+31.25 new oscillator#142
+31.25 oscillator#142.type=sine
+31.25 oscillator#142.frequency.setValueAtTime(4816.6337,32.4787)
+31.25 oscillator#142->gain#141
+31.25 oscillator#142.start(32.4787)
+31.25 oscillator#142.stop(32.6287)
+31.25 new gain#143
+31.25 gain#143.gain.setValueAtTime(0,32.4813)
+31.25 gain#143.gain.linearRampToValueAtTime(0.0308,32.4823)
+31.25 gain#143.gain.exponentialRampToValueAtTime(0.0001,32.9813)
+31.25 gain#143->gain#37
+31.25 new oscillator#144
+31.25 oscillator#144.type=sine
+31.25 oscillator#144.frequency.setValueAtTime(1421.4045,32.4813)
+31.25 oscillator#144->gain#143
+31.25 oscillator#144.start(32.4813)
+31.25 oscillator#144.stop(33.0313)
+31.25 new gain#145
+31.25 gain#145.gain.setValueAtTime(0,32.4813)
+31.25 gain#145.gain.linearRampToValueAtTime(0.0154,32.4823)
+31.25 gain#145.gain.exponentialRampToValueAtTime(0.0001,32.8013)
+31.25 gain#145->gain#37
+31.25 new oscillator#146
+31.25 oscillator#146.type=sine
+31.25 oscillator#146.frequency.setValueAtTime(2103.6787,32.4813)
+31.25 oscillator#146->gain#145
+31.25 oscillator#146.start(32.4813)
+31.25 oscillator#146.stop(32.8513)
+31.25 new gain#147
+31.25 gain#147.gain.setValueAtTime(0,32.4813)
+31.25 gain#147.gain.linearRampToValueAtTime(0.0099,32.4823)
+31.25 gain#147.gain.exponentialRampToValueAtTime(0.0001,32.6813)
+31.25 gain#147->gain#37
+31.25 new oscillator#148
+31.25 oscillator#148.type=sine
+31.25 oscillator#148.frequency.setValueAtTime(3283.4444,32.4813)
+31.25 oscillator#148->gain#147
+31.25 oscillator#148.start(32.4813)
+31.25 oscillator#148.stop(32.7313)
+31.25 new gain#149
+31.25 gain#149.gain.setValueAtTime(0,32.4813)
+31.25 gain#149.gain.linearRampToValueAtTime(0.0046,32.4823)
+31.25 gain#149.gain.exponentialRampToValueAtTime(0.0001,32.5813)
+31.25 gain#149->gain#37
+31.25 new oscillator#150
+31.25 oscillator#150.type=sine
+31.25 oscillator#150.frequency.setValueAtTime(4832.7753,32.4813)
+31.25 oscillator#150->gain#149
+31.25 oscillator#150.start(32.4813)
+31.25 oscillator#150.stop(32.6313)
+31.25 new gain#151
+31.25 gain#151.gain.setValueAtTime(0,32.4787)
+31.25 gain#151.gain.linearRampToValueAtTime(0.1,32.4807)
+31.25 gain#151.gain.exponentialRampToValueAtTime(0.0001,32.5687)
+31.25 gain#151->gain#37
+31.25 new oscillator#152
+31.25 oscillator#152.type=sine
+31.25 oscillator#152.frequency.setValueAtTime(160,32.4787)
+31.25 oscillator#152->gain#151
+31.25 oscillator#152.start(32.4787)
+31.25 oscillator#152.stop(32.5987)
+31.25 oscillator#152.frequency.exponentialRampToValueAtTime(70,32.5287)
+31.25 new gain#153
+31.25 gain#153.gain.setValueAtTime(0,32.4787)
+31.25 gain#153.gain.linearRampToValueAtTime(0.09,32.4797)
+31.25 gain#153.gain.exponentialRampToValueAtTime(0.0001,32.5387)
+31.25 gain#153->gain#37
+31.25 new biquadfilter#154
+31.25 biquadfilter#154.type=lowpass
+31.25 biquadfilter#154.frequency=1000
+31.25 biquadfilter#154.Q=0.7
+31.25 biquadfilter#154.gain=0
+31.25 biquadfilter#154->gain#153
+31.25 new buffersource#155
+31.25 buffersource#155.buffer=buffer#1
+31.25 buffersource#155.start(32.4787,0.0171)
+31.25 buffersource#155.stop(32.6087)
+31.25 buffersource#155->biquadfilter#154
+31.25 new gain#156
+31.25 gain#156.gain.setValueAtTime(0,32.4787)
+31.25 gain#156.gain.linearRampToValueAtTime(0.024,32.4797)
+31.25 gain#156.gain.exponentialRampToValueAtTime(0.0001,32.4907)
+31.25 gain#156->gain#37
+31.25 new biquadfilter#157
+31.25 biquadfilter#157.type=highpass
+31.25 biquadfilter#157.frequency=2500
+31.25 biquadfilter#157.Q=0.7
+31.25 biquadfilter#157.gain=0
+31.25 biquadfilter#157->gain#156
+31.25 new buffersource#158
+31.25 buffersource#158.buffer=buffer#1
+31.25 buffersource#158.start(32.4787,0.0171)
+31.25 buffersource#158.stop(32.5607)
+31.25 buffersource#158->biquadfilter#157
+31.25 new gain#159
+31.25 gain#159.gain.setValueAtTime(0,32.7754)
+31.25 gain#159.gain.linearRampToValueAtTime(0.0581,32.7764)
+31.25 gain#159.gain.exponentialRampToValueAtTime(0.0001,33.2754)
+31.25 gain#159->gain#37
+31.25 new oscillator#160
+31.25 oscillator#160.type=sine
+31.25 oscillator#160.frequency.setValueAtTime(1183.0907,32.7754)
+31.25 oscillator#160->gain#159
+31.25 oscillator#160.start(32.7754)
+31.25 oscillator#160.stop(33.3254)
+31.25 new gain#161
+31.25 gain#161.gain.setValueAtTime(0,32.7754)
+31.25 gain#161.gain.linearRampToValueAtTime(0.0291,32.7764)
+31.25 gain#161.gain.exponentialRampToValueAtTime(0.0001,33.0954)
+31.25 gain#161->gain#37
+31.25 new oscillator#162
+31.25 oscillator#162.type=sine
+31.25 oscillator#162.frequency.setValueAtTime(1750.9742,32.7754)
+31.25 oscillator#162->gain#161
+31.25 oscillator#162.start(32.7754)
+31.25 oscillator#162.stop(33.1454)
+31.25 new gain#163
+31.25 gain#163.gain.setValueAtTime(0,32.7754)
+31.25 gain#163.gain.linearRampToValueAtTime(0.0186,32.7764)
+31.25 gain#163.gain.exponentialRampToValueAtTime(0.0001,32.9754)
+31.25 gain#163->gain#37
+31.25 new oscillator#164
+31.25 oscillator#164.type=sine
+31.25 oscillator#164.frequency.setValueAtTime(2732.9395,32.7754)
+31.25 oscillator#164->gain#163
+31.25 oscillator#164.start(32.7754)
+31.25 oscillator#164.stop(33.0254)
+31.25 new gain#165
+31.25 gain#165.gain.setValueAtTime(0,32.7754)
+31.25 gain#165.gain.linearRampToValueAtTime(0.0087,32.7764)
+31.25 gain#165.gain.exponentialRampToValueAtTime(0.0001,32.8754)
+31.25 gain#165->gain#37
+31.25 new oscillator#166
+31.25 oscillator#166.type=sine
+31.25 oscillator#166.frequency.setValueAtTime(4022.5083,32.7754)
+31.25 oscillator#166->gain#165
+31.25 oscillator#166.start(32.7754)
+31.25 oscillator#166.stop(32.9254)
+31.25 new gain#167
+31.25 gain#167.gain.setValueAtTime(0,32.8049)
+31.25 gain#167.gain.linearRampToValueAtTime(0.0291,32.8059)
+31.25 gain#167.gain.exponentialRampToValueAtTime(0.0001,33.3049)
+31.25 gain#167->gain#37
+31.25 new oscillator#168
+31.25 oscillator#168.type=sine
+31.25 oscillator#168.frequency.setValueAtTime(1180.795,32.8049)
+31.25 oscillator#168->gain#167
+31.25 oscillator#168.start(32.8049)
+31.25 oscillator#168.stop(33.3549)
+31.25 new gain#169
+31.25 gain#169.gain.setValueAtTime(0,32.8049)
+31.25 gain#169.gain.linearRampToValueAtTime(0.0145,32.8059)
+31.25 gain#169.gain.exponentialRampToValueAtTime(0.0001,33.1249)
+31.25 gain#169->gain#37
+31.25 new oscillator#170
+31.25 oscillator#170.type=sine
+31.25 oscillator#170.frequency.setValueAtTime(1747.5766,32.8049)
+31.25 oscillator#170->gain#169
+31.25 oscillator#170.start(32.8049)
+31.25 oscillator#170.stop(33.1749)
+31.25 new gain#171
+31.25 gain#171.gain.setValueAtTime(0,32.8049)
+31.25 gain#171.gain.linearRampToValueAtTime(0.0093,32.8059)
+31.25 gain#171.gain.exponentialRampToValueAtTime(0.0001,33.0049)
+31.25 gain#171->gain#37
+31.25 new oscillator#172
+31.25 oscillator#172.type=sine
+31.25 oscillator#172.frequency.setValueAtTime(2727.6365,32.8049)
+31.25 oscillator#172->gain#171
+31.25 oscillator#172.start(32.8049)
+31.25 oscillator#172.stop(33.0549)
+31.25 new gain#173
+31.25 gain#173.gain.setValueAtTime(0,32.8049)
+31.25 gain#173.gain.linearRampToValueAtTime(0.0044,32.8059)
+31.25 gain#173.gain.exponentialRampToValueAtTime(0.0001,32.9049)
+31.25 gain#173->gain#37
+31.25 new oscillator#174
+31.25 oscillator#174.type=sine
+31.25 oscillator#174.frequency.setValueAtTime(4014.7031,32.8049)
+31.25 oscillator#174->gain#173
+31.25 oscillator#174.start(32.8049)
+31.25 oscillator#174.stop(32.9549)
+31.25 new gain#175
+31.25 gain#175.gain.setValueAtTime(0,32.7754)
+31.25 gain#175.gain.linearRampToValueAtTime(0.1,32.7774)
+31.25 gain#175.gain.exponentialRampToValueAtTime(0.0001,32.8654)
+31.25 gain#175->gain#37
+31.25 new oscillator#176
+31.25 oscillator#176.type=sine
+31.25 oscillator#176.frequency.setValueAtTime(160,32.7754)
+31.25 oscillator#176->gain#175
+31.25 oscillator#176.start(32.7754)
+31.25 oscillator#176.stop(32.8954)
+31.25 oscillator#176.frequency.exponentialRampToValueAtTime(70,32.8254)
+31.25 new gain#177
+31.25 gain#177.gain.setValueAtTime(0,32.7754)
+31.25 gain#177.gain.linearRampToValueAtTime(0.09,32.7764)
+31.25 gain#177.gain.exponentialRampToValueAtTime(0.0001,32.8354)
+31.25 gain#177->gain#37
+31.25 new biquadfilter#178
+31.25 biquadfilter#178.type=lowpass
+31.25 biquadfilter#178.frequency=1000
+31.25 biquadfilter#178.Q=0.7
+31.25 biquadfilter#178.gain=0
+31.25 biquadfilter#178->gain#177
+31.25 new buffersource#179
+31.25 buffersource#179.buffer=buffer#1
+31.25 buffersource#179.start(32.7754,0.1269)
+31.25 buffersource#179.stop(32.9054)
+31.25 buffersource#179->biquadfilter#178
+31.25 new gain#180
+31.25 gain#180.gain.setValueAtTime(0,32.7754)
+31.25 gain#180.gain.linearRampToValueAtTime(0.024,32.7764)
+31.25 gain#180.gain.exponentialRampToValueAtTime(0.0001,32.7874)
+31.25 gain#180->gain#37
+31.25 new biquadfilter#181
+31.25 biquadfilter#181.type=highpass
+31.25 biquadfilter#181.frequency=2500
+31.25 biquadfilter#181.Q=0.7
+31.25 biquadfilter#181.gain=0
+31.25 biquadfilter#181->gain#180
+31.25 new buffersource#182
+31.25 buffersource#182.buffer=buffer#1
+31.25 buffersource#182.start(32.7754,0.1269)
+31.25 buffersource#182.stop(32.8574)
+31.25 buffersource#182->biquadfilter#181
 ## it runs a tool again
 ## it errors
 42.0002 gain#2.gain=0.9
 cue error {"key":null}
-42.0002 new oscillator#27
-42.0002 new gain#28
-42.0002 oscillator#27.type=sawtooth
-42.0002 oscillator#27.frequency.setValueAtTime(330,42.0002)
-42.0002 oscillator#27.frequency.linearRampToValueAtTime(264,42.7002)
-42.0002 gain#28.gain.setValueAtTime(0.0001,42.0002)
-42.0002 gain#28.gain.linearRampToValueAtTime(0.05,42.0802)
-42.0002 gain#28.gain.linearRampToValueAtTime(0.0001,42.7002)
-42.0002 new biquadfilter#29
-42.0002 biquadfilter#29.type=lowpass
-42.0002 biquadfilter#29.frequency=900
-42.0002 biquadfilter#29.Q=1
-42.0002 biquadfilter#29->gain#28
-42.0002 oscillator#27->biquadfilter#29
-42.0002 gain#28->gain#2
-42.0002 oscillator#27.start(42.0002)
-42.0002 oscillator#27.stop(42.7502)
+42.0002 new gain#183
+42.0002 gain#183.gain=0.012
+42.0002 gain#183->gain#2
+42.0002 new gain#184
+42.0002 gain#184.gain.setValueAtTime(0,42.0002)
+42.0002 gain#184.gain.linearRampToValueAtTime(1,42.0902)
+42.0002 gain#184.gain.setValueAtTime(1,42.5702)
+42.0002 gain#184.gain.linearRampToValueAtTime(0,42.7602)
+42.0002 gain#184->gain#183
+42.0002 new biquadfilter#185
+42.0002 biquadfilter#185.type=lowpass
+42.0002 biquadfilter#185.frequency=3400
+42.0002 biquadfilter#185.Q=0.7
+42.0002 biquadfilter#185.gain=0
+42.0002 biquadfilter#185->gain#184
+42.0002 new gain#186
+42.0002 new gain#187
+42.0002 gain#187.gain=3.2
+42.0002 gain#187->biquadfilter#185
+42.0002 new biquadfilter#188
+42.0002 biquadfilter#188.type=bandpass
+42.0002 biquadfilter#188.frequency=380
+42.0002 biquadfilter#188.Q=3
+42.0002 biquadfilter#188.gain=0
+42.0002 biquadfilter#188->gain#187
+42.0002 gain#186->biquadfilter#188
+42.0002 new gain#189
+42.0002 gain#189.gain=1.76
+42.0002 gain#189->biquadfilter#185
+42.0002 new biquadfilter#190
+42.0002 biquadfilter#190.type=bandpass
+42.0002 biquadfilter#190.frequency=920
+42.0002 biquadfilter#190.Q=4
+42.0002 biquadfilter#190.gain=0
+42.0002 biquadfilter#190->gain#189
+42.0002 gain#186->biquadfilter#190
+42.0002 new gain#191
+42.0002 gain#191.gain=0.704
+42.0002 gain#191->biquadfilter#185
+42.0002 new biquadfilter#192
+42.0002 biquadfilter#192.type=bandpass
+42.0002 biquadfilter#192.frequency=1900
+42.0002 biquadfilter#192.Q=6
+42.0002 biquadfilter#192.gain=0
+42.0002 biquadfilter#192->gain#191
+42.0002 gain#186->biquadfilter#192
+42.0002 new gain#193
+42.0002 gain#193.gain=0.224
+42.0002 gain#193->biquadfilter#185
+42.0002 new biquadfilter#194
+42.0002 biquadfilter#194.type=bandpass
+42.0002 biquadfilter#194.frequency=3100
+42.0002 biquadfilter#194.Q=8
+42.0002 biquadfilter#194.gain=0
+42.0002 biquadfilter#194->gain#193
+42.0002 gain#186->biquadfilter#194
+42.0002 new oscillator#195
+42.0002 oscillator#195.type=sine
+42.0002 oscillator#195.frequency.setValueAtTime(5.2,42.0002)
+42.0002 oscillator#195.start(42.0002)
+42.0002 oscillator#195.stop(42.8202)
+42.0002 new gain#196
+42.0002 gain#196.gain=14
+42.0002 oscillator#195->gain#196
+42.0002 new gain#197
+42.0002 gain#197.gain=1
+42.0002 gain#197->gain#186
+42.0002 new oscillator#198
+42.0002 oscillator#198.type=sawtooth
+42.0002 oscillator#198.frequency.setValueAtTime(176,42.0002)
+42.0002 oscillator#198->gain#197
+42.0002 oscillator#198.start(42.0002)
+42.0002 oscillator#198.stop(42.8202)
+42.0002 oscillator#198.frequency.exponentialRampToValueAtTime(220,42.1302)
+42.0002 oscillator#198.frequency.setValueAtTime(220,42.4402)
+42.0002 oscillator#198.frequency.exponentialRampToValueAtTime(154,42.7602)
+42.0002 gain#196->oscillator#198.detune
+42.0002 new gain#199
+42.0002 gain#199.gain=0.35
+42.0002 gain#199->gain#186
+42.0002 new oscillator#200
+42.0002 oscillator#200.type=square
+42.0002 oscillator#200.frequency.setValueAtTime(176.704,42.0002)
+42.0002 oscillator#200->gain#199
+42.0002 oscillator#200.start(42.0002)
+42.0002 oscillator#200.stop(42.8202)
+42.0002 oscillator#200.frequency.exponentialRampToValueAtTime(220.88,42.1302)
+42.0002 oscillator#200.frequency.setValueAtTime(220.88,42.4402)
+42.0002 oscillator#200.frequency.exponentialRampToValueAtTime(154.616,42.7602)
+42.0002 gain#196->oscillator#200.detune
+42.0002 new buffersource#201
+42.0002 buffersource#201.buffer=buffer#1
+42.0002 buffersource#201.start(42.0002,1.5401)
+42.0002 buffersource#201.stop(42.8702)
+42.0002 new gain#202
+42.0002 gain#202.gain=0.07
+42.0002 gain#202->gain#184
+42.0002 new biquadfilter#203
+42.0002 biquadfilter#203.type=bandpass
+42.0002 biquadfilter#203.frequency=1200
+42.0002 biquadfilter#203.Q=1
+42.0002 biquadfilter#203.gain=0
+42.0002 biquadfilter#203->gain#202
+42.0002 buffersource#201->biquadfilter#203
 ## it runs a tool again
 56.25 gain#2.gain=0.9
 cue packbells {"key":null,"kind":"packbells","pan":0,"near":0.5,"seed":2,"level":0.5012}
-56.25 new gain#30
-56.25 gain#30.gain=0.4511
-56.25 new stereopanner#31
-56.25 stereopanner#31.pan=0
-56.25 gain#30->stereopanner#31
-56.25 stereopanner#31->gain#2
-56.25 new oscillator#32
-56.25 new gain#33
-56.25 oscillator#32.type=sine
-56.25 oscillator#32.frequency=1800
-56.25 gain#33.gain.setValueAtTime(0,56.25)
-56.25 gain#33.gain.linearRampToValueAtTime(0.02,56.262)
-56.25 gain#33.gain.exponentialRampToValueAtTime(0.0001,56.55)
-56.25 oscillator#32->gain#33
-56.25 gain#33->gain#30
-56.25 oscillator#32.start(56.25)
-56.25 oscillator#32.stop(56.6)
-56.25 new oscillator#34
-56.25 new gain#35
-56.25 oscillator#34.type=sine
-56.25 oscillator#34.frequency=2060
-56.25 gain#35.gain.setValueAtTime(0,56.47)
-56.25 gain#35.gain.linearRampToValueAtTime(0.02,56.482)
-56.25 gain#35.gain.exponentialRampToValueAtTime(0.0001,56.77)
-56.25 oscillator#34->gain#35
-56.25 gain#35->gain#30
-56.25 oscillator#34.start(56.47)
-56.25 oscillator#34.stop(56.82)
-56.25 new oscillator#36
-56.25 new gain#37
-56.25 oscillator#36.type=sine
-56.25 oscillator#36.frequency=1800
-56.25 gain#37.gain.setValueAtTime(0,56.69)
-56.25 gain#37.gain.linearRampToValueAtTime(0.02,56.702)
-56.25 gain#37.gain.exponentialRampToValueAtTime(0.0001,56.99)
-56.25 oscillator#36->gain#37
-56.25 gain#37->gain#30
-56.25 oscillator#36.start(56.69)
-56.25 oscillator#36.stop(57.04)
-56.25 new oscillator#38
-56.25 new gain#39
-56.25 oscillator#38.type=sine
-56.25 oscillator#38.frequency=2060
-56.25 gain#39.gain.setValueAtTime(0,56.91)
-56.25 gain#39.gain.linearRampToValueAtTime(0.02,56.922)
-56.25 gain#39.gain.exponentialRampToValueAtTime(0.0001,57.21)
-56.25 oscillator#38->gain#39
-56.25 gain#39->gain#30
-56.25 oscillator#38.start(56.91)
-56.25 oscillator#38.stop(57.26)
-56.25 new oscillator#40
-56.25 new gain#41
-56.25 oscillator#40.type=sine
-56.25 oscillator#40.frequency=1800
-56.25 gain#41.gain.setValueAtTime(0,57.13)
-56.25 gain#41.gain.linearRampToValueAtTime(0.02,57.142)
-56.25 gain#41.gain.exponentialRampToValueAtTime(0.0001,57.43)
-56.25 oscillator#40->gain#41
-56.25 gain#41->gain#30
-56.25 oscillator#40.start(57.13)
-56.25 oscillator#40.stop(57.48)
-56.25 new oscillator#42
-56.25 new gain#43
-56.25 oscillator#42.type=sine
-56.25 oscillator#42.frequency=2060
-56.25 gain#43.gain.setValueAtTime(0,57.35)
-56.25 gain#43.gain.linearRampToValueAtTime(0.02,57.362)
-56.25 gain#43.gain.exponentialRampToValueAtTime(0.0001,57.65)
-56.25 oscillator#42->gain#43
-56.25 gain#43->gain#30
-56.25 oscillator#42.start(57.35)
-56.25 oscillator#42.stop(57.7)
+56.25 new gain#204
+56.25 gain#204.gain=0.1349
+56.25 new stereopanner#205
+56.25 stereopanner#205.pan=0
+56.25 gain#204->stereopanner#205
+56.25 stereopanner#205->gain#2
+56.25 new gain#206
+56.25 gain#206.gain.setValueAtTime(0,56.2757)
+56.25 gain#206.gain.linearRampToValueAtTime(0.0636,56.2767)
+56.25 gain#206.gain.exponentialRampToValueAtTime(0.0001,56.7757)
+56.25 gain#206->gain#204
+56.25 new oscillator#207
+56.25 oscillator#207.type=sine
+56.25 oscillator#207.frequency.setValueAtTime(1422.5457,56.2757)
+56.25 oscillator#207->gain#206
+56.25 oscillator#207.start(56.2757)
+56.25 oscillator#207.stop(56.8257)
+56.25 new gain#208
+56.25 gain#208.gain.setValueAtTime(0,56.2757)
+56.25 gain#208.gain.linearRampToValueAtTime(0.0318,56.2767)
+56.25 gain#208.gain.exponentialRampToValueAtTime(0.0001,56.5957)
+56.25 gain#208->gain#204
+56.25 new oscillator#209
+56.25 oscillator#209.type=sine
+56.25 oscillator#209.frequency.setValueAtTime(2105.3676,56.2757)
+56.25 oscillator#209->gain#208
+56.25 oscillator#209.start(56.2757)
+56.25 oscillator#209.stop(56.6457)
+56.25 new gain#210
+56.25 gain#210.gain.setValueAtTime(0,56.2757)
+56.25 gain#210.gain.linearRampToValueAtTime(0.0204,56.2767)
+56.25 gain#210.gain.exponentialRampToValueAtTime(0.0001,56.4757)
+56.25 gain#210->gain#204
+56.25 new oscillator#211
+56.25 oscillator#211.type=sine
+56.25 oscillator#211.frequency.setValueAtTime(3286.0805,56.2757)
+56.25 oscillator#211->gain#210
+56.25 oscillator#211.start(56.2757)
+56.25 oscillator#211.stop(56.5257)
+56.25 new gain#212
+56.25 gain#212.gain.setValueAtTime(0,56.2757)
+56.25 gain#212.gain.linearRampToValueAtTime(0.0095,56.2767)
+56.25 gain#212.gain.exponentialRampToValueAtTime(0.0001,56.3757)
+56.25 gain#212->gain#204
+56.25 new oscillator#213
+56.25 oscillator#213.type=sine
+56.25 oscillator#213.frequency.setValueAtTime(4836.6553,56.2757)
+56.25 oscillator#213->gain#212
+56.25 oscillator#213.start(56.2757)
+56.25 oscillator#213.stop(56.4257)
+56.25 new gain#214
+56.25 gain#214.gain.setValueAtTime(0,56.2887)
+56.25 gain#214.gain.linearRampToValueAtTime(0.0318,56.2897)
+56.25 gain#214.gain.exponentialRampToValueAtTime(0.0001,56.7887)
+56.25 gain#214->gain#204
+56.25 new oscillator#215
+56.25 oscillator#215.type=sine
+56.25 oscillator#215.frequency.setValueAtTime(1418.1511,56.2887)
+56.25 oscillator#215->gain#214
+56.25 oscillator#215.start(56.2887)
+56.25 oscillator#215.stop(56.8387)
+56.25 new gain#216
+56.25 gain#216.gain.setValueAtTime(0,56.2887)
+56.25 gain#216.gain.linearRampToValueAtTime(0.0159,56.2897)
+56.25 gain#216.gain.exponentialRampToValueAtTime(0.0001,56.6087)
+56.25 gain#216->gain#204
+56.25 new oscillator#217
+56.25 oscillator#217.type=sine
+56.25 oscillator#217.frequency.setValueAtTime(2098.8636,56.2887)
+56.25 oscillator#217->gain#216
+56.25 oscillator#217.start(56.2887)
+56.25 oscillator#217.stop(56.6587)
+56.25 new gain#218
+56.25 gain#218.gain.setValueAtTime(0,56.2887)
+56.25 gain#218.gain.linearRampToValueAtTime(0.0102,56.2897)
+56.25 gain#218.gain.exponentialRampToValueAtTime(0.0001,56.4887)
+56.25 gain#218->gain#204
+56.25 new oscillator#219
+56.25 oscillator#219.type=sine
+56.25 oscillator#219.frequency.setValueAtTime(3275.929,56.2887)
+56.25 oscillator#219->gain#218
+56.25 oscillator#219.start(56.2887)
+56.25 oscillator#219.stop(56.5387)
+56.25 new gain#220
+56.25 gain#220.gain.setValueAtTime(0,56.2887)
+56.25 gain#220.gain.linearRampToValueAtTime(0.0048,56.2897)
+56.25 gain#220.gain.exponentialRampToValueAtTime(0.0001,56.3887)
+56.25 gain#220->gain#204
+56.25 new oscillator#221
+56.25 oscillator#221.type=sine
+56.25 oscillator#221.frequency.setValueAtTime(4821.7137,56.2887)
+56.25 oscillator#221->gain#220
+56.25 oscillator#221.start(56.2887)
+56.25 oscillator#221.stop(56.4387)
+56.25 new gain#222
+56.25 gain#222.gain.setValueAtTime(0,56.2757)
+56.25 gain#222.gain.linearRampToValueAtTime(0.1,56.2777)
+56.25 gain#222.gain.exponentialRampToValueAtTime(0.0001,56.3657)
+56.25 gain#222->gain#204
+56.25 new oscillator#223
+56.25 oscillator#223.type=sine
+56.25 oscillator#223.frequency.setValueAtTime(160,56.2757)
+56.25 oscillator#223->gain#222
+56.25 oscillator#223.start(56.2757)
+56.25 oscillator#223.stop(56.3957)
+56.25 oscillator#223.frequency.exponentialRampToValueAtTime(70,56.3257)
+56.25 new gain#224
+56.25 gain#224.gain.setValueAtTime(0,56.2757)
+56.25 gain#224.gain.linearRampToValueAtTime(0.09,56.2767)
+56.25 gain#224.gain.exponentialRampToValueAtTime(0.0001,56.3357)
+56.25 gain#224->gain#204
+56.25 new biquadfilter#225
+56.25 biquadfilter#225.type=lowpass
+56.25 biquadfilter#225.frequency=1000
+56.25 biquadfilter#225.Q=0.7
+56.25 biquadfilter#225.gain=0
+56.25 biquadfilter#225->gain#224
+56.25 new buffersource#226
+56.25 buffersource#226.buffer=buffer#1
+56.25 buffersource#226.start(56.2757,0.822)
+56.25 buffersource#226.stop(56.4057)
+56.25 buffersource#226->biquadfilter#225
+56.25 new gain#227
+56.25 gain#227.gain.setValueAtTime(0,56.2757)
+56.25 gain#227.gain.linearRampToValueAtTime(0.024,56.2767)
+56.25 gain#227.gain.exponentialRampToValueAtTime(0.0001,56.2877)
+56.25 gain#227->gain#204
+56.25 new biquadfilter#228
+56.25 biquadfilter#228.type=highpass
+56.25 biquadfilter#228.frequency=2500
+56.25 biquadfilter#228.Q=0.7
+56.25 biquadfilter#228.gain=0
+56.25 biquadfilter#228->gain#227
+56.25 new buffersource#229
+56.25 buffersource#229.buffer=buffer#1
+56.25 buffersource#229.start(56.2757,0.822)
+56.25 buffersource#229.stop(56.3577)
+56.25 buffersource#229->biquadfilter#228
+56.25 new gain#230
+56.25 gain#230.gain.setValueAtTime(0,56.5604)
+56.25 gain#230.gain.linearRampToValueAtTime(0.058,56.5614)
+56.25 gain#230.gain.exponentialRampToValueAtTime(0.0001,57.0604)
+56.25 gain#230->gain#204
+56.25 new oscillator#231
+56.25 oscillator#231.type=sine
+56.25 oscillator#231.frequency.setValueAtTime(1180.7074,56.5604)
+56.25 oscillator#231->gain#230
+56.25 oscillator#231.start(56.5604)
+56.25 oscillator#231.stop(57.1104)
+56.25 new gain#232
+56.25 gain#232.gain.setValueAtTime(0,56.5604)
+56.25 gain#232.gain.linearRampToValueAtTime(0.029,56.5614)
+56.25 gain#232.gain.exponentialRampToValueAtTime(0.0001,56.8804)
+56.25 gain#232->gain#204
+56.25 new oscillator#233
+56.25 oscillator#233.type=sine
+56.25 oscillator#233.frequency.setValueAtTime(1747.447,56.5604)
+56.25 oscillator#233->gain#232
+56.25 oscillator#233.start(56.5604)
+56.25 oscillator#233.stop(56.9304)
+56.25 new gain#234
+56.25 gain#234.gain.setValueAtTime(0,56.5604)
+56.25 gain#234.gain.linearRampToValueAtTime(0.0186,56.5614)
+56.25 gain#234.gain.exponentialRampToValueAtTime(0.0001,56.7604)
+56.25 gain#234->gain#204
+56.25 new oscillator#235
+56.25 oscillator#235.type=sine
+56.25 oscillator#235.frequency.setValueAtTime(2727.4342,56.5604)
+56.25 oscillator#235->gain#234
+56.25 oscillator#235.start(56.5604)
+56.25 oscillator#235.stop(56.8104)
+56.25 new gain#236
+56.25 gain#236.gain.setValueAtTime(0,56.5604)
+56.25 gain#236.gain.linearRampToValueAtTime(0.0087,56.5614)
+56.25 gain#236.gain.exponentialRampToValueAtTime(0.0001,56.6604)
+56.25 gain#236->gain#204
+56.25 new oscillator#237
+56.25 oscillator#237.type=sine
+56.25 oscillator#237.frequency.setValueAtTime(4014.4053,56.5604)
+56.25 oscillator#237->gain#236
+56.25 oscillator#237.start(56.5604)
+56.25 oscillator#237.stop(56.7104)
+56.25 new gain#238
+56.25 gain#238.gain.setValueAtTime(0,56.5751)
+56.25 gain#238.gain.linearRampToValueAtTime(0.029,56.5761)
+56.25 gain#238.gain.exponentialRampToValueAtTime(0.0001,57.0751)
+56.25 gain#238->gain#204
+56.25 new oscillator#239
+56.25 oscillator#239.type=sine
+56.25 oscillator#239.frequency.setValueAtTime(1178.6193,56.5751)
+56.25 oscillator#239->gain#238
+56.25 oscillator#239.start(56.5751)
+56.25 oscillator#239.stop(57.1251)
+56.25 new gain#240
+56.25 gain#240.gain.setValueAtTime(0,56.5751)
+56.25 gain#240.gain.linearRampToValueAtTime(0.0145,56.5761)
+56.25 gain#240.gain.exponentialRampToValueAtTime(0.0001,56.8951)
+56.25 gain#240->gain#204
+56.25 new oscillator#241
+56.25 oscillator#241.type=sine
+56.25 oscillator#241.frequency.setValueAtTime(1744.3566,56.5751)
+56.25 oscillator#241->gain#240
+56.25 oscillator#241.start(56.5751)
+56.25 oscillator#241.stop(56.9451)
+56.25 new gain#242
+56.25 gain#242.gain.setValueAtTime(0,56.5751)
+56.25 gain#242.gain.linearRampToValueAtTime(0.0093,56.5761)
+56.25 gain#242.gain.exponentialRampToValueAtTime(0.0001,56.7751)
+56.25 gain#242->gain#204
+56.25 new oscillator#243
+56.25 oscillator#243.type=sine
+56.25 oscillator#243.frequency.setValueAtTime(2722.6106,56.5751)
+56.25 oscillator#243->gain#242
+56.25 oscillator#243.start(56.5751)
+56.25 oscillator#243.stop(56.8251)
+56.25 new gain#244
+56.25 gain#244.gain.setValueAtTime(0,56.5751)
+56.25 gain#244.gain.linearRampToValueAtTime(0.0044,56.5761)
+56.25 gain#244.gain.exponentialRampToValueAtTime(0.0001,56.6751)
+56.25 gain#244->gain#204
+56.25 new oscillator#245
+56.25 oscillator#245.type=sine
+56.25 oscillator#245.frequency.setValueAtTime(4007.3056,56.5751)
+56.25 oscillator#245->gain#244
+56.25 oscillator#245.start(56.5751)
+56.25 oscillator#245.stop(56.7251)
+56.25 new gain#246
+56.25 gain#246.gain.setValueAtTime(0,56.5604)
+56.25 gain#246.gain.linearRampToValueAtTime(0.1,56.5624)
+56.25 gain#246.gain.exponentialRampToValueAtTime(0.0001,56.6504)
+56.25 gain#246->gain#204
+56.25 new oscillator#247
+56.25 oscillator#247.type=sine
+56.25 oscillator#247.frequency.setValueAtTime(160,56.5604)
+56.25 oscillator#247->gain#246
+56.25 oscillator#247.start(56.5604)
+56.25 oscillator#247.stop(56.6804)
+56.25 oscillator#247.frequency.exponentialRampToValueAtTime(70,56.6104)
+56.25 new gain#248
+56.25 gain#248.gain.setValueAtTime(0,56.5604)
+56.25 gain#248.gain.linearRampToValueAtTime(0.09,56.5614)
+56.25 gain#248.gain.exponentialRampToValueAtTime(0.0001,56.6204)
+56.25 gain#248->gain#204
+56.25 new biquadfilter#249
+56.25 biquadfilter#249.type=lowpass
+56.25 biquadfilter#249.frequency=1000
+56.25 biquadfilter#249.Q=0.7
+56.25 biquadfilter#249.gain=0
+56.25 biquadfilter#249->gain#248
+56.25 new buffersource#250
+56.25 buffersource#250.buffer=buffer#1
+56.25 buffersource#250.start(56.5604,0.9273)
+56.25 buffersource#250.stop(56.6904)
+56.25 buffersource#250->biquadfilter#249
+56.25 new gain#251
+56.25 gain#251.gain.setValueAtTime(0,56.5604)
+56.25 gain#251.gain.linearRampToValueAtTime(0.024,56.5614)
+56.25 gain#251.gain.exponentialRampToValueAtTime(0.0001,56.5724)
+56.25 gain#251->gain#204
+56.25 new biquadfilter#252
+56.25 biquadfilter#252.type=highpass
+56.25 biquadfilter#252.frequency=2500
+56.25 biquadfilter#252.Q=0.7
+56.25 biquadfilter#252.gain=0
+56.25 biquadfilter#252->gain#251
+56.25 new buffersource#253
+56.25 buffersource#253.buffer=buffer#1
+56.25 buffersource#253.start(56.5604,0.9273)
+56.25 buffersource#253.stop(56.6424)
+56.25 buffersource#253->biquadfilter#252
+56.25 new gain#254
+56.25 gain#254.gain.setValueAtTime(0,56.8553)
+56.25 gain#254.gain.linearRampToValueAtTime(0.0646,56.8563)
+56.25 gain#254.gain.exponentialRampToValueAtTime(0.0001,57.3553)
+56.25 gain#254->gain#204
+56.25 new oscillator#255
+56.25 oscillator#255.type=sine
+56.25 oscillator#255.frequency.setValueAtTime(1184.5679,56.8553)
+56.25 oscillator#255->gain#254
+56.25 oscillator#255.start(56.8553)
+56.25 oscillator#255.stop(57.4053)
+56.25 new gain#256
+56.25 gain#256.gain.setValueAtTime(0,56.8553)
+56.25 gain#256.gain.linearRampToValueAtTime(0.0323,56.8563)
+56.25 gain#256.gain.exponentialRampToValueAtTime(0.0001,57.1753)
+56.25 gain#256->gain#204
+56.25 new oscillator#257
+56.25 oscillator#257.type=sine
+56.25 oscillator#257.frequency.setValueAtTime(1753.1605,56.8553)
+56.25 oscillator#257->gain#256
+56.25 oscillator#257.start(56.8553)
+56.25 oscillator#257.stop(57.2253)
+56.25 new gain#258
+56.25 gain#258.gain.setValueAtTime(0,56.8553)
+56.25 gain#258.gain.linearRampToValueAtTime(0.0207,56.8563)
+56.25 gain#258.gain.exponentialRampToValueAtTime(0.0001,57.0553)
+56.25 gain#258->gain#204
+56.25 new oscillator#259
+56.25 oscillator#259.type=sine
+56.25 oscillator#259.frequency.setValueAtTime(2736.3518,56.8553)
+56.25 oscillator#259->gain#258
+56.25 oscillator#259.start(56.8553)
+56.25 oscillator#259.stop(57.1053)
+56.25 new gain#260
+56.25 gain#260.gain.setValueAtTime(0,56.8553)
+56.25 gain#260.gain.linearRampToValueAtTime(0.0097,56.8563)
+56.25 gain#260.gain.exponentialRampToValueAtTime(0.0001,56.9553)
+56.25 gain#260->gain#204
+56.25 new oscillator#261
+56.25 oscillator#261.type=sine
+56.25 oscillator#261.frequency.setValueAtTime(4027.5308,56.8553)
+56.25 oscillator#261->gain#260
+56.25 oscillator#261.start(56.8553)
+56.25 oscillator#261.stop(57.0053)
+56.25 new gain#262
+56.25 gain#262.gain.setValueAtTime(0,56.8773)
+56.25 gain#262.gain.linearRampToValueAtTime(0.0323,56.8783)
+56.25 gain#262.gain.exponentialRampToValueAtTime(0.0001,57.3773)
+56.25 gain#262->gain#204
+56.25 new oscillator#263
+56.25 oscillator#263.type=sine
+56.25 oscillator#263.frequency.setValueAtTime(1183.4244,56.8773)
+56.25 oscillator#263->gain#262
+56.25 oscillator#263.start(56.8773)
+56.25 oscillator#263.stop(57.4273)
+56.25 new gain#264
+56.25 gain#264.gain.setValueAtTime(0,56.8773)
+56.25 gain#264.gain.linearRampToValueAtTime(0.0162,56.8783)
+56.25 gain#264.gain.exponentialRampToValueAtTime(0.0001,57.1973)
+56.25 gain#264->gain#204
+56.25 new oscillator#265
+56.25 oscillator#265.type=sine
+56.25 oscillator#265.frequency.setValueAtTime(1751.4681,56.8773)
+56.25 oscillator#265->gain#264
+56.25 oscillator#265.start(56.8773)
+56.25 oscillator#265.stop(57.2473)
+56.25 new gain#266
+56.25 gain#266.gain.setValueAtTime(0,56.8773)
+56.25 gain#266.gain.linearRampToValueAtTime(0.0103,56.8783)
+56.25 gain#266.gain.exponentialRampToValueAtTime(0.0001,57.0773)
+56.25 gain#266->gain#204
+56.25 new oscillator#267
+56.25 oscillator#267.type=sine
+56.25 oscillator#267.frequency.setValueAtTime(2733.7104,56.8773)
+56.25 oscillator#267->gain#266
+56.25 oscillator#267.start(56.8773)
+56.25 oscillator#267.stop(57.1273)
+56.25 new gain#268
+56.25 gain#268.gain.setValueAtTime(0,56.8773)
+56.25 gain#268.gain.linearRampToValueAtTime(0.0048,56.8783)
+56.25 gain#268.gain.exponentialRampToValueAtTime(0.0001,56.9773)
+56.25 gain#268->gain#204
+56.25 new oscillator#269
+56.25 oscillator#269.type=sine
+56.25 oscillator#269.frequency.setValueAtTime(4023.643,56.8773)
+56.25 oscillator#269->gain#268
+56.25 oscillator#269.start(56.8773)
+56.25 oscillator#269.stop(57.0273)
+56.25 new gain#270
+56.25 gain#270.gain.setValueAtTime(0,56.8553)
+56.25 gain#270.gain.linearRampToValueAtTime(0.1,56.8573)
+56.25 gain#270.gain.exponentialRampToValueAtTime(0.0001,56.9453)
+56.25 gain#270->gain#204
+56.25 new oscillator#271
+56.25 oscillator#271.type=sine
+56.25 oscillator#271.frequency.setValueAtTime(160,56.8553)
+56.25 oscillator#271->gain#270
+56.25 oscillator#271.start(56.8553)
+56.25 oscillator#271.stop(56.9753)
+56.25 oscillator#271.frequency.exponentialRampToValueAtTime(70,56.9053)
+56.25 new gain#272
+56.25 gain#272.gain.setValueAtTime(0,56.8553)
+56.25 gain#272.gain.linearRampToValueAtTime(0.09,56.8563)
+56.25 gain#272.gain.exponentialRampToValueAtTime(0.0001,56.9153)
+56.25 gain#272->gain#204
+56.25 new biquadfilter#273
+56.25 biquadfilter#273.type=lowpass
+56.25 biquadfilter#273.frequency=1000
+56.25 biquadfilter#273.Q=0.7
+56.25 biquadfilter#273.gain=0
+56.25 biquadfilter#273->gain#272
+56.25 new buffersource#274
+56.25 buffersource#274.buffer=buffer#1
+56.25 buffersource#274.start(56.8553,1.0365)
+56.25 buffersource#274.stop(56.9853)
+56.25 buffersource#274->biquadfilter#273
+56.25 new gain#275
+56.25 gain#275.gain.setValueAtTime(0,56.8553)
+56.25 gain#275.gain.linearRampToValueAtTime(0.024,56.8563)
+56.25 gain#275.gain.exponentialRampToValueAtTime(0.0001,56.8673)
+56.25 gain#275->gain#204
+56.25 new biquadfilter#276
+56.25 biquadfilter#276.type=highpass
+56.25 biquadfilter#276.frequency=2500
+56.25 biquadfilter#276.Q=0.7
+56.25 biquadfilter#276.gain=0
+56.25 biquadfilter#276->gain#275
+56.25 new buffersource#277
+56.25 buffersource#277.buffer=buffer#1
+56.25 buffersource#277.start(56.8553,1.0365)
+56.25 buffersource#277.stop(56.9373)
+56.25 buffersource#277->biquadfilter#276
+56.25 new gain#278
+56.25 gain#278.gain.setValueAtTime(0,57.1679)
+56.25 gain#278.gain.linearRampToValueAtTime(0.0563,57.1689)
+56.25 gain#278.gain.exponentialRampToValueAtTime(0.0001,57.6679)
+56.25 gain#278->gain#204
+56.25 new oscillator#279
+56.25 oscillator#279.type=sine
+56.25 oscillator#279.frequency.setValueAtTime(1180.3119,57.1679)
+56.25 oscillator#279->gain#278
+56.25 oscillator#279.start(57.1679)
+56.25 oscillator#279.stop(57.7179)
+56.25 new gain#280
+56.25 gain#280.gain.setValueAtTime(0,57.1679)
+56.25 gain#280.gain.linearRampToValueAtTime(0.0282,57.1689)
+56.25 gain#280.gain.exponentialRampToValueAtTime(0.0001,57.4879)
+56.25 gain#280->gain#204
+56.25 new oscillator#281
+56.25 oscillator#281.type=sine
+56.25 oscillator#281.frequency.setValueAtTime(1746.8616,57.1679)
+56.25 oscillator#281->gain#280
+56.25 oscillator#281.start(57.1679)
+56.25 oscillator#281.stop(57.5379)
+56.25 new gain#282
+56.25 gain#282.gain.setValueAtTime(0,57.1679)
+56.25 gain#282.gain.linearRampToValueAtTime(0.018,57.1689)
+56.25 gain#282.gain.exponentialRampToValueAtTime(0.0001,57.3679)
+56.25 gain#282->gain#204
+56.25 new oscillator#283
+56.25 oscillator#283.type=sine
+56.25 oscillator#283.frequency.setValueAtTime(2726.5205,57.1679)
+56.25 oscillator#283->gain#282
+56.25 oscillator#283.start(57.1679)
+56.25 oscillator#283.stop(57.4179)
+56.25 new gain#284
+56.25 gain#284.gain.setValueAtTime(0,57.1679)
+56.25 gain#284.gain.linearRampToValueAtTime(0.0084,57.1689)
+56.25 gain#284.gain.exponentialRampToValueAtTime(0.0001,57.2679)
+56.25 gain#284->gain#204
+56.25 new oscillator#285
+56.25 oscillator#285.type=sine
+56.25 oscillator#285.frequency.setValueAtTime(4013.0605,57.1679)
+56.25 oscillator#285->gain#284
+56.25 oscillator#285.start(57.1679)
+56.25 oscillator#285.stop(57.3179)
+56.25 new gain#286
+56.25 gain#286.gain.setValueAtTime(0,57.2003)
+56.25 gain#286.gain.linearRampToValueAtTime(0.0282,57.2013)
+56.25 gain#286.gain.exponentialRampToValueAtTime(0.0001,57.7003)
+56.25 gain#286->gain#204
+56.25 new oscillator#287
+56.25 oscillator#287.type=sine
+56.25 oscillator#287.frequency.setValueAtTime(1177.5341,57.2003)
+56.25 oscillator#287->gain#286
+56.25 oscillator#287.start(57.2003)
+56.25 oscillator#287.stop(57.7503)
+56.25 new gain#288
+56.25 gain#288.gain.setValueAtTime(0,57.2003)
+56.25 gain#288.gain.linearRampToValueAtTime(0.0141,57.2013)
+56.25 gain#288.gain.exponentialRampToValueAtTime(0.0001,57.5203)
+56.25 gain#288->gain#204
+56.25 new oscillator#289
+56.25 oscillator#289.type=sine
+56.25 oscillator#289.frequency.setValueAtTime(1742.7505,57.2003)
+56.25 oscillator#289->gain#288
+56.25 oscillator#289.start(57.2003)
+56.25 oscillator#289.stop(57.5703)
+56.25 new gain#290
+56.25 gain#290.gain.setValueAtTime(0,57.2003)
+56.25 gain#290.gain.linearRampToValueAtTime(0.009,57.2013)
+56.25 gain#290.gain.exponentialRampToValueAtTime(0.0001,57.4003)
+56.25 gain#290->gain#204
+56.25 new oscillator#291
+56.25 oscillator#291.type=sine
+56.25 oscillator#291.frequency.setValueAtTime(2720.1038,57.2003)
+56.25 oscillator#291->gain#290
+56.25 oscillator#291.start(57.2003)
+56.25 oscillator#291.stop(57.4503)
+56.25 new gain#292
+56.25 gain#292.gain.setValueAtTime(0,57.2003)
+56.25 gain#292.gain.linearRampToValueAtTime(0.0042,57.2013)
+56.25 gain#292.gain.exponentialRampToValueAtTime(0.0001,57.3003)
+56.25 gain#292->gain#204
+56.25 new oscillator#293
+56.25 oscillator#293.type=sine
+56.25 oscillator#293.frequency.setValueAtTime(4003.616,57.2003)
+56.25 oscillator#293->gain#292
+56.25 oscillator#293.start(57.2003)
+56.25 oscillator#293.stop(57.3503)
+56.25 new gain#294
+56.25 gain#294.gain.setValueAtTime(0,57.1679)
+56.25 gain#294.gain.linearRampToValueAtTime(0.1,57.1699)
+56.25 gain#294.gain.exponentialRampToValueAtTime(0.0001,57.2579)
+56.25 gain#294->gain#204
+56.25 new oscillator#295
+56.25 oscillator#295.type=sine
+56.25 oscillator#295.frequency.setValueAtTime(160,57.1679)
+56.25 oscillator#295->gain#294
+56.25 oscillator#295.start(57.1679)
+56.25 oscillator#295.stop(57.2879)
+56.25 oscillator#295.frequency.exponentialRampToValueAtTime(70,57.2179)
+56.25 new gain#296
+56.25 gain#296.gain.setValueAtTime(0,57.1679)
+56.25 gain#296.gain.linearRampToValueAtTime(0.09,57.1689)
+56.25 gain#296.gain.exponentialRampToValueAtTime(0.0001,57.2279)
+56.25 gain#296->gain#204
+56.25 new biquadfilter#297
+56.25 biquadfilter#297.type=lowpass
+56.25 biquadfilter#297.frequency=1000
+56.25 biquadfilter#297.Q=0.7
+56.25 biquadfilter#297.gain=0
+56.25 biquadfilter#297->gain#296
+56.25 new buffersource#298
+56.25 buffersource#298.buffer=buffer#1
+56.25 buffersource#298.start(57.1679,1.1521)
+56.25 buffersource#298.stop(57.2979)
+56.25 buffersource#298->biquadfilter#297
+56.25 new gain#299
+56.25 gain#299.gain.setValueAtTime(0,57.1679)
+56.25 gain#299.gain.linearRampToValueAtTime(0.024,57.1689)
+56.25 gain#299.gain.exponentialRampToValueAtTime(0.0001,57.1799)
+56.25 gain#299->gain#204
+56.25 new biquadfilter#300
+56.25 biquadfilter#300.type=highpass
+56.25 biquadfilter#300.frequency=2500
+56.25 biquadfilter#300.Q=0.7
+56.25 biquadfilter#300.gain=0
+56.25 biquadfilter#300->gain#299
+56.25 new buffersource#301
+56.25 buffersource#301.buffer=buffer#1
+56.25 buffersource#301.start(57.1679,1.1521)
+56.25 buffersource#301.stop(57.2499)
+56.25 buffersource#301->biquadfilter#300
+56.25 new gain#302
+56.25 gain#302.gain.setValueAtTime(0,57.4656)
+56.25 gain#302.gain.linearRampToValueAtTime(0.0613,57.4666)
+56.25 gain#302.gain.exponentialRampToValueAtTime(0.0001,57.9656)
+56.25 gain#302->gain#204
+56.25 new oscillator#303
+56.25 oscillator#303.type=sine
+56.25 oscillator#303.frequency.setValueAtTime(1417.8149,57.4656)
+56.25 oscillator#303->gain#302
+56.25 oscillator#303.start(57.4656)
+56.25 oscillator#303.stop(58.0156)
+56.25 new gain#304
+56.25 gain#304.gain.setValueAtTime(0,57.4656)
+56.25 gain#304.gain.linearRampToValueAtTime(0.0307,57.4666)
+56.25 gain#304.gain.exponentialRampToValueAtTime(0.0001,57.7856)
+56.25 gain#304->gain#204
+56.25 new oscillator#305
+56.25 oscillator#305.type=sine
+56.25 oscillator#305.frequency.setValueAtTime(2098.3661,57.4656)
+56.25 oscillator#305->gain#304
+56.25 oscillator#305.start(57.4656)
+56.25 oscillator#305.stop(57.8356)
+56.25 new gain#306
+56.25 gain#306.gain.setValueAtTime(0,57.4656)
+56.25 gain#306.gain.linearRampToValueAtTime(0.0196,57.4666)
+56.25 gain#306.gain.exponentialRampToValueAtTime(0.0001,57.6656)
+56.25 gain#306->gain#204
+56.25 new oscillator#307
+56.25 oscillator#307.type=sine
+56.25 oscillator#307.frequency.setValueAtTime(3275.1524,57.4656)
+56.25 oscillator#307->gain#306
+56.25 oscillator#307.start(57.4656)
+56.25 oscillator#307.stop(57.7156)
+56.25 new gain#308
+56.25 gain#308.gain.setValueAtTime(0,57.4656)
+56.25 gain#308.gain.linearRampToValueAtTime(0.0092,57.4666)
+56.25 gain#308.gain.exponentialRampToValueAtTime(0.0001,57.5656)
+56.25 gain#308->gain#204
+56.25 new oscillator#309
+56.25 oscillator#309.type=sine
+56.25 oscillator#309.frequency.setValueAtTime(4820.5707,57.4656)
+56.25 oscillator#309->gain#308
+56.25 oscillator#309.start(57.4656)
+56.25 oscillator#309.stop(57.6156)
+56.25 new gain#310
+56.25 gain#310.gain.setValueAtTime(0,57.4793)
+56.25 gain#310.gain.linearRampToValueAtTime(0.0307,57.4803)
+56.25 gain#310.gain.exponentialRampToValueAtTime(0.0001,57.9793)
+56.25 gain#310->gain#204
+56.25 new oscillator#311
+56.25 oscillator#311.type=sine
+56.25 oscillator#311.frequency.setValueAtTime(1424.6726,57.4793)
+56.25 oscillator#311->gain#310
+56.25 oscillator#311.start(57.4793)
+56.25 oscillator#311.stop(58.0293)
+56.25 new gain#312
+56.25 gain#312.gain.setValueAtTime(0,57.4793)
+56.25 gain#312.gain.linearRampToValueAtTime(0.0153,57.4803)
+56.25 gain#312.gain.exponentialRampToValueAtTime(0.0001,57.7993)
+56.25 gain#312->gain#204
+56.25 new oscillator#313
+56.25 oscillator#313.type=sine
+56.25 oscillator#313.frequency.setValueAtTime(2108.5154,57.4793)
+56.25 oscillator#313->gain#312
+56.25 oscillator#313.start(57.4793)
+56.25 oscillator#313.stop(57.8493)
+56.25 new gain#314
+56.25 gain#314.gain.setValueAtTime(0,57.4793)
+56.25 gain#314.gain.linearRampToValueAtTime(0.0098,57.4803)
+56.25 gain#314.gain.exponentialRampToValueAtTime(0.0001,57.6793)
+56.25 gain#314->gain#204
+56.25 new oscillator#315
+56.25 oscillator#315.type=sine
+56.25 oscillator#315.frequency.setValueAtTime(3290.9936,57.4793)
+56.25 oscillator#315->gain#314
+56.25 oscillator#315.start(57.4793)
+56.25 oscillator#315.stop(57.7293)
+56.25 new gain#316
+56.25 gain#316.gain.setValueAtTime(0,57.4793)
+56.25 gain#316.gain.linearRampToValueAtTime(0.0046,57.4803)
+56.25 gain#316.gain.exponentialRampToValueAtTime(0.0001,57.5793)
+56.25 gain#316->gain#204
+56.25 new oscillator#317
+56.25 oscillator#317.type=sine
+56.25 oscillator#317.frequency.setValueAtTime(4843.8867,57.4793)
+56.25 oscillator#317->gain#316
+56.25 oscillator#317.start(57.4793)
+56.25 oscillator#317.stop(57.6293)
+56.25 new gain#318
+56.25 gain#318.gain.setValueAtTime(0,57.4656)
+56.25 gain#318.gain.linearRampToValueAtTime(0.1,57.4676)
+56.25 gain#318.gain.exponentialRampToValueAtTime(0.0001,57.5556)
+56.25 gain#318->gain#204
+56.25 new oscillator#319
+56.25 oscillator#319.type=sine
+56.25 oscillator#319.frequency.setValueAtTime(160,57.4656)
+56.25 oscillator#319->gain#318
+56.25 oscillator#319.start(57.4656)
+56.25 oscillator#319.stop(57.5856)
+56.25 oscillator#319.frequency.exponentialRampToValueAtTime(70,57.5156)
+56.25 new gain#320
+56.25 gain#320.gain.setValueAtTime(0,57.4656)
+56.25 gain#320.gain.linearRampToValueAtTime(0.09,57.4666)
+56.25 gain#320.gain.exponentialRampToValueAtTime(0.0001,57.5256)
+56.25 gain#320->gain#204
+56.25 new biquadfilter#321
+56.25 biquadfilter#321.type=lowpass
+56.25 biquadfilter#321.frequency=1000
+56.25 biquadfilter#321.Q=0.7
+56.25 biquadfilter#321.gain=0
+56.25 biquadfilter#321->gain#320
+56.25 new buffersource#322
+56.25 buffersource#322.buffer=buffer#1
+56.25 buffersource#322.start(57.4656,1.2623)
+56.25 buffersource#322.stop(57.5956)
+56.25 buffersource#322->biquadfilter#321
+56.25 new gain#323
+56.25 gain#323.gain.setValueAtTime(0,57.4656)
+56.25 gain#323.gain.linearRampToValueAtTime(0.024,57.4666)
+56.25 gain#323.gain.exponentialRampToValueAtTime(0.0001,57.4776)
+56.25 gain#323->gain#204
+56.25 new biquadfilter#324
+56.25 biquadfilter#324.type=highpass
+56.25 biquadfilter#324.frequency=2500
+56.25 biquadfilter#324.Q=0.7
+56.25 biquadfilter#324.gain=0
+56.25 biquadfilter#324->gain#323
+56.25 new buffersource#325
+56.25 buffersource#325.buffer=buffer#1
+56.25 buffersource#325.start(57.4656,1.2623)
+56.25 buffersource#325.stop(57.5476)
+56.25 buffersource#325->biquadfilter#324
+56.25 new gain#326
+56.25 gain#326.gain.setValueAtTime(0,57.7717)
+56.25 gain#326.gain.linearRampToValueAtTime(0.0649,57.7727)
+56.25 gain#326.gain.exponentialRampToValueAtTime(0.0001,58.2717)
+56.25 gain#326->gain#204
+56.25 new oscillator#327
+56.25 oscillator#327.type=sine
+56.25 oscillator#327.frequency.setValueAtTime(1415.3338,57.7717)
+56.25 oscillator#327->gain#326
+56.25 oscillator#327.start(57.7717)
+56.25 oscillator#327.stop(58.3217)
+56.25 new gain#328
+56.25 gain#328.gain.setValueAtTime(0,57.7717)
+56.25 gain#328.gain.linearRampToValueAtTime(0.0325,57.7727)
+56.25 gain#328.gain.exponentialRampToValueAtTime(0.0001,58.0917)
+56.25 gain#328->gain#204
+56.25 new oscillator#329
+56.25 oscillator#329.type=sine
+56.25 oscillator#329.frequency.setValueAtTime(2094.694,57.7717)
+56.25 oscillator#329->gain#328
+56.25 oscillator#329.start(57.7717)
+56.25 oscillator#329.stop(58.1417)
+56.25 new gain#330
+56.25 gain#330.gain.setValueAtTime(0,57.7717)
+56.25 gain#330.gain.linearRampToValueAtTime(0.0208,57.7727)
+56.25 gain#330.gain.exponentialRampToValueAtTime(0.0001,57.9717)
+56.25 gain#330->gain#204
+56.25 new oscillator#331
+56.25 oscillator#331.type=sine
+56.25 oscillator#331.frequency.setValueAtTime(3269.4211,57.7717)
+56.25 oscillator#331->gain#330
+56.25 oscillator#331.start(57.7717)
+56.25 oscillator#331.stop(58.0217)
+56.25 new gain#332
+56.25 gain#332.gain.setValueAtTime(0,57.7717)
+56.25 gain#332.gain.linearRampToValueAtTime(0.0097,57.7727)
+56.25 gain#332.gain.exponentialRampToValueAtTime(0.0001,57.8717)
+56.25 gain#332->gain#204
+56.25 new oscillator#333
+56.25 oscillator#333.type=sine
+56.25 oscillator#333.frequency.setValueAtTime(4812.1349,57.7717)
+56.25 oscillator#333->gain#332
+56.25 oscillator#333.start(57.7717)
+56.25 oscillator#333.stop(57.9217)
+56.25 new gain#334
+56.25 gain#334.gain.setValueAtTime(0,57.8031)
+56.25 gain#334.gain.linearRampToValueAtTime(0.0325,57.8041)
+56.25 gain#334.gain.exponentialRampToValueAtTime(0.0001,58.3031)
+56.25 gain#334->gain#204
+56.25 new oscillator#335
+56.25 oscillator#335.type=sine
+56.25 oscillator#335.frequency.setValueAtTime(1418.5904,57.8031)
+56.25 oscillator#335->gain#334
+56.25 oscillator#335.start(57.8031)
+56.25 oscillator#335.stop(58.3531)
+56.25 new gain#336
+56.25 gain#336.gain.setValueAtTime(0,57.8031)
+56.25 gain#336.gain.linearRampToValueAtTime(0.0162,57.8041)
+56.25 gain#336.gain.exponentialRampToValueAtTime(0.0001,58.1231)
+56.25 gain#336->gain#204
+56.25 new oscillator#337
+56.25 oscillator#337.type=sine
+56.25 oscillator#337.frequency.setValueAtTime(2099.5138,57.8031)
+56.25 oscillator#337->gain#336
+56.25 oscillator#337.start(57.8031)
+56.25 oscillator#337.stop(58.1731)
+56.25 new gain#338
+56.25 gain#338.gain.setValueAtTime(0,57.8031)
+56.25 gain#338.gain.linearRampToValueAtTime(0.0104,57.8041)
+56.25 gain#338.gain.exponentialRampToValueAtTime(0.0001,58.0031)
+56.25 gain#338->gain#204
+56.25 new oscillator#339
+56.25 oscillator#339.type=sine
+56.25 oscillator#339.frequency.setValueAtTime(3276.9438,57.8031)
+56.25 oscillator#339->gain#338
+56.25 oscillator#339.start(57.8031)
+56.25 oscillator#339.stop(58.0531)
+56.25 new gain#340
+56.25 gain#340.gain.setValueAtTime(0,57.8031)
+56.25 gain#340.gain.linearRampToValueAtTime(0.0049,57.8041)
+56.25 gain#340.gain.exponentialRampToValueAtTime(0.0001,57.9031)
+56.25 gain#340->gain#204
+56.25 new oscillator#341
+56.25 oscillator#341.type=sine
+56.25 oscillator#341.frequency.setValueAtTime(4823.2073,57.8031)
+56.25 oscillator#341->gain#340
+56.25 oscillator#341.start(57.8031)
+56.25 oscillator#341.stop(57.9531)
+56.25 new gain#342
+56.25 gain#342.gain.setValueAtTime(0,57.7717)
+56.25 gain#342.gain.linearRampToValueAtTime(0.1,57.7737)
+56.25 gain#342.gain.exponentialRampToValueAtTime(0.0001,57.8617)
+56.25 gain#342->gain#204
+56.25 new oscillator#343
+56.25 oscillator#343.type=sine
+56.25 oscillator#343.frequency.setValueAtTime(160,57.7717)
+56.25 oscillator#343->gain#342
+56.25 oscillator#343.start(57.7717)
+56.25 oscillator#343.stop(57.8917)
+56.25 oscillator#343.frequency.exponentialRampToValueAtTime(70,57.8217)
+56.25 new gain#344
+56.25 gain#344.gain.setValueAtTime(0,57.7717)
+56.25 gain#344.gain.linearRampToValueAtTime(0.09,57.7727)
+56.25 gain#344.gain.exponentialRampToValueAtTime(0.0001,57.8317)
+56.25 gain#344->gain#204
+56.25 new biquadfilter#345
+56.25 biquadfilter#345.type=lowpass
+56.25 biquadfilter#345.frequency=1000
+56.25 biquadfilter#345.Q=0.7
+56.25 biquadfilter#345.gain=0
+56.25 biquadfilter#345->gain#344
+56.25 new buffersource#346
+56.25 buffersource#346.buffer=buffer#1
+56.25 buffersource#346.start(57.7717,1.3755)
+56.25 buffersource#346.stop(57.9017)
+56.25 buffersource#346->biquadfilter#345
+56.25 new gain#347
+56.25 gain#347.gain.setValueAtTime(0,57.7717)
+56.25 gain#347.gain.linearRampToValueAtTime(0.024,57.7727)
+56.25 gain#347.gain.exponentialRampToValueAtTime(0.0001,57.7837)
+56.25 gain#347->gain#204
+56.25 new biquadfilter#348
+56.25 biquadfilter#348.type=highpass
+56.25 biquadfilter#348.frequency=2500
+56.25 biquadfilter#348.Q=0.7
+56.25 biquadfilter#348.gain=0
+56.25 biquadfilter#348->gain#347
+56.25 new buffersource#349
+56.25 buffersource#349.buffer=buffer#1
+56.25 buffersource#349.start(57.7717,1.3755)
+56.25 buffersource#349.stop(57.8537)
+56.25 buffersource#349->biquadfilter#348
 ## it finishes
 62.0003 gain#2.gain=0.9
 cue done {"key":null}
-62.0003 new oscillator#44
-62.0003 new gain#45
-62.0003 oscillator#44.type=sine
-62.0003 oscillator#44.frequency=98
-62.0003 gain#45.gain.setValueAtTime(0,62.0003)
-62.0003 gain#45.gain.linearRampToValueAtTime(0.084,62.0123)
-62.0003 gain#45.gain.exponentialRampToValueAtTime(0.0001,65.0003)
-62.0003 oscillator#44->gain#45
-62.0003 gain#45->gain#2
-62.0003 oscillator#44.start(62.0003)
-62.0003 oscillator#44.stop(65.0503)
-62.0003 new oscillator#46
-62.0003 new gain#47
-62.0003 oscillator#46.type=sine
-62.0003 oscillator#46.frequency=270.48
-62.0003 gain#47.gain.setValueAtTime(0,62.0003)
-62.0003 gain#47.gain.linearRampToValueAtTime(0.0336,62.0123)
-62.0003 gain#47.gain.exponentialRampToValueAtTime(0.0001,63.8003)
-62.0003 oscillator#46->gain#47
-62.0003 gain#47->gain#2
-62.0003 oscillator#46.start(62.0003)
-62.0003 oscillator#46.stop(63.8503)
-62.0003 new oscillator#48
-62.0003 new gain#49
-62.0003 oscillator#48.type=sine
-62.0003 oscillator#48.frequency=529.2
-62.0003 gain#49.gain.setValueAtTime(0,62.0003)
-62.0003 gain#49.gain.linearRampToValueAtTime(0.0168,62.0123)
-62.0003 gain#49.gain.exponentialRampToValueAtTime(0.0001,63.8003)
-62.0003 oscillator#48->gain#49
-62.0003 gain#49->gain#2
-62.0003 oscillator#48.start(62.0003)
-62.0003 oscillator#48.stop(63.8503)
-62.0003 new oscillator#50
-62.0003 new gain#51
-62.0003 oscillator#50.type=sine
-62.0003 oscillator#50.frequency=49
-62.0003 gain#51.gain.setValueAtTime(0,62.0003)
-62.0003 gain#51.gain.linearRampToValueAtTime(0.042,62.0123)
-62.0003 gain#51.gain.exponentialRampToValueAtTime(0.0001,65.0003)
-62.0003 oscillator#50->gain#51
-62.0003 gain#51->gain#2
-62.0003 oscillator#50.start(62.0003)
-62.0003 oscillator#50.stop(65.0503)
+62.0003 new gain#350
+62.0003 gain#350.gain=0.923
+62.0003 gain#350->gain#2
+62.0003 new gain#351
+62.0003 gain#351.gain.setValueAtTime(0,62.0003)
+62.0003 gain#351.gain.linearRampToValueAtTime(0.0308,62.0123)
+62.0003 gain#351.gain.exponentialRampToValueAtTime(0.0001,66.0003)
+62.0003 gain#351->gain#350
+62.0003 new oscillator#352
+62.0003 oscillator#352.type=sine
+62.0003 oscillator#352.frequency.setValueAtTime(103.6,62.0003)
+62.0003 oscillator#352->gain#351
+62.0003 oscillator#352.start(62.0003)
+62.0003 oscillator#352.stop(66.0503)
+62.0003 new gain#353
+62.0003 gain#353.gain.setValueAtTime(0,62.0003)
+62.0003 gain#353.gain.linearRampToValueAtTime(0.0252,62.0123)
+62.0003 gain#353.gain.exponentialRampToValueAtTime(0.0001,66.0003)
+62.0003 gain#353->gain#350
+62.0003 new oscillator#354
+62.0003 oscillator#354.type=sine
+62.0003 oscillator#354.frequency.setValueAtTime(104.4,62.0003)
+62.0003 oscillator#354->gain#353
+62.0003 oscillator#354.start(62.0003)
+62.0003 oscillator#354.stop(66.0503)
+62.0003 new gain#355
+62.0003 gain#355.gain.setValueAtTime(0,62.0003)
+62.0003 gain#355.gain.linearRampToValueAtTime(0.033,62.0123)
+62.0003 gain#355.gain.exponentialRampToValueAtTime(0.0001,65.2003)
+62.0003 gain#355->gain#350
+62.0003 new oscillator#356
+62.0003 oscillator#356.type=sine
+62.0003 oscillator#356.frequency.setValueAtTime(212.55,62.0003)
+62.0003 oscillator#356->gain#355
+62.0003 oscillator#356.start(62.0003)
+62.0003 oscillator#356.stop(65.2503)
+62.0003 new gain#357
+62.0003 gain#357.gain.setValueAtTime(0,62.0003)
+62.0003 gain#357.gain.linearRampToValueAtTime(0.027,62.0123)
+62.0003 gain#357.gain.exponentialRampToValueAtTime(0.0001,65.2003)
+62.0003 gain#357->gain#350
+62.0003 new oscillator#358
+62.0003 oscillator#358.type=sine
+62.0003 oscillator#358.frequency.setValueAtTime(213.85,62.0003)
+62.0003 oscillator#358->gain#357
+62.0003 oscillator#358.start(62.0003)
+62.0003 oscillator#358.stop(65.2503)
+62.0003 new gain#359
+62.0003 gain#359.gain.setValueAtTime(0,62.0003)
+62.0003 gain#359.gain.linearRampToValueAtTime(0.0496,62.0123)
+62.0003 gain#359.gain.exponentialRampToValueAtTime(0.0001,64.6003)
+62.0003 gain#359->gain#350
+62.0003 new oscillator#360
+62.0003 oscillator#360.type=sine
+62.0003 oscillator#360.frequency.setValueAtTime(304.72,62.0003)
+62.0003 oscillator#360->gain#359
+62.0003 oscillator#360.start(62.0003)
+62.0003 oscillator#360.stop(64.6503)
+62.0003 new gain#361
+62.0003 gain#361.gain.setValueAtTime(0,62.0003)
+62.0003 gain#361.gain.linearRampToValueAtTime(0.0242,62.0123)
+62.0003 gain#361.gain.exponentialRampToValueAtTime(0.0001,64.2003)
+62.0003 gain#361->gain#350
+62.0003 new oscillator#362
+62.0003 oscillator#362.type=sine
+62.0003 oscillator#362.frequency.setValueAtTime(384.89,62.0003)
+62.0003 oscillator#362->gain#361
+62.0003 oscillator#362.start(62.0003)
+62.0003 oscillator#362.stop(64.2503)
+62.0003 new gain#363
+62.0003 gain#363.gain.setValueAtTime(0,62.0003)
+62.0003 gain#363.gain.linearRampToValueAtTime(0.0198,62.0123)
+62.0003 gain#363.gain.exponentialRampToValueAtTime(0.0001,64.2003)
+62.0003 gain#363->gain#350
+62.0003 new oscillator#364
+62.0003 oscillator#364.type=sine
+62.0003 oscillator#364.frequency.setValueAtTime(386.79,62.0003)
+62.0003 oscillator#364->gain#363
+62.0003 oscillator#364.start(62.0003)
+62.0003 oscillator#364.stop(64.2503)
+62.0003 new gain#365
+62.0003 gain#365.gain.setValueAtTime(0,62.0003)
+62.0003 gain#365.gain.linearRampToValueAtTime(0.0336,62.0123)
+62.0003 gain#365.gain.exponentialRampToValueAtTime(0.0001,63.6803)
+62.0003 gain#365->gain#350
+62.0003 new oscillator#366
+62.0003 oscillator#366.type=sine
+62.0003 oscillator#366.frequency.setValueAtTime(480.48,62.0003)
+62.0003 oscillator#366->gain#365
+62.0003 oscillator#366.start(62.0003)
+62.0003 oscillator#366.stop(63.7303)
+62.0003 new gain#367
+62.0003 gain#367.gain.setValueAtTime(0,62.0003)
+62.0003 gain#367.gain.linearRampToValueAtTime(0.0132,62.0123)
+62.0003 gain#367.gain.exponentialRampToValueAtTime(0.0001,63.2003)
+62.0003 gain#367->gain#350
+62.0003 new oscillator#368
+62.0003 oscillator#368.type=sine
+62.0003 oscillator#368.frequency.setValueAtTime(617.41,62.0003)
+62.0003 oscillator#368->gain#367
+62.0003 oscillator#368.start(62.0003)
+62.0003 oscillator#368.stop(63.2503)
+62.0003 new gain#369
+62.0003 gain#369.gain.setValueAtTime(0,62.0003)
+62.0003 gain#369.gain.linearRampToValueAtTime(0.0108,62.0123)
+62.0003 gain#369.gain.exponentialRampToValueAtTime(0.0001,63.2003)
+62.0003 gain#369->gain#350
+62.0003 new oscillator#370
+62.0003 oscillator#370.type=sine
+62.0003 oscillator#370.frequency.setValueAtTime(618.11,62.0003)
+62.0003 oscillator#370->gain#369
+62.0003 oscillator#370.start(62.0003)
+62.0003 oscillator#370.stop(63.2503)
+62.0003 new gain#371
+62.0003 gain#371.gain.setValueAtTime(0,62.0003)
+62.0003 gain#371.gain.linearRampToValueAtTime(0.0144,62.0123)
+62.0003 gain#371.gain.exponentialRampToValueAtTime(0.0001,62.8003)
+62.0003 gain#371->gain#350
+62.0003 new oscillator#372
+62.0003 oscillator#372.type=sine
+62.0003 oscillator#372.frequency.setValueAtTime(762.32,62.0003)
+62.0003 oscillator#372->gain#371
+62.0003 oscillator#372.start(62.0003)
+62.0003 oscillator#372.stop(62.8503)
+62.0003 new gain#373
+62.0003 gain#373.gain.setValueAtTime(0,62.0003)
+62.0003 gain#373.gain.linearRampToValueAtTime(0.008,62.0123)
+62.0003 gain#373.gain.exponentialRampToValueAtTime(0.0001,62.4803)
+62.0003 gain#373->gain#350
+62.0003 new oscillator#374
+62.0003 oscillator#374.type=sine
+62.0003 oscillator#374.frequency.setValueAtTime(946.4,62.0003)
+62.0003 oscillator#374->gain#373
+62.0003 oscillator#374.start(62.0003)
+62.0003 oscillator#374.stop(62.5303)
+62.0003 new gain#375
+62.0003 gain#375.gain.setValueAtTime(0,62.0003)
+62.0003 gain#375.gain.linearRampToValueAtTime(0.004,62.0123)
+62.0003 gain#375.gain.exponentialRampToValueAtTime(0.0001,62.2803)
+62.0003 gain#375->gain#350
+62.0003 new oscillator#376
+62.0003 oscillator#376.type=sine
+62.0003 oscillator#376.frequency.setValueAtTime(1164.8,62.0003)
+62.0003 oscillator#376->gain#375
+62.0003 oscillator#376.start(62.0003)
+62.0003 oscillator#376.stop(62.3303)
+62.0003 new gain#377
+62.0003 gain#377.gain.setValueAtTime(0,62.0003)
+62.0003 gain#377.gain.linearRampToValueAtTime(0.16,62.0013)
+62.0003 gain#377.gain.exponentialRampToValueAtTime(0.0001,62.1203)
+62.0003 gain#377->gain#350
+62.0003 new biquadfilter#378
+62.0003 biquadfilter#378.type=bandpass
+62.0003 biquadfilter#378.frequency=380
+62.0003 biquadfilter#378.Q=0.9
+62.0003 biquadfilter#378.gain=0
+62.0003 biquadfilter#378->gain#377
+62.0003 new buffersource#379
+62.0003 buffersource#379.buffer=buffer#1
+62.0003 buffersource#379.start(62.0003,0.9401)
+62.0003 buffersource#379.stop(62.1903)
+62.0003 buffersource#379->biquadfilter#378
+62.0003 new gain#380
+62.0003 gain#380.gain.setValueAtTime(0,62.0003)
+62.0003 gain#380.gain.linearRampToValueAtTime(0.08,62.0043)
+62.0003 gain#380.gain.exponentialRampToValueAtTime(0.0001,62.1203)
+62.0003 gain#380->gain#350
+62.0003 new oscillator#381
+62.0003 oscillator#381.type=sine
+62.0003 oscillator#381.frequency.setValueAtTime(70,62.0003)
+62.0003 oscillator#381->gain#380
+62.0003 oscillator#381.start(62.0003)
+62.0003 oscillator#381.stop(62.1803)
 62.25 gain#2.gain=0.9
 cue cheer {"key":null,"kind":"cheer","pan":0.2309,"near":0.3743,"seed":888}
-62.25 new gain#52
-62.25 gain#52.gain=0.599
-62.25 new stereopanner#53
-62.25 stereopanner#53.pan=0.2309
-62.25 gain#52->stereopanner#53
-62.25 stereopanner#53->gain#2
-62.25 new buffersource#54
-62.25 buffersource#54.buffer=buffer#1
-62.25 buffersource#54.start(62.4,1.088)
-62.25 buffersource#54.stop(62.7)
-62.25 new gain#55
-62.25 gain#55.gain.setValueAtTime(0.0001,62.4)
-62.25 gain#55.gain.linearRampToValueAtTime(0.12,62.8)
-62.25 gain#55.gain.linearRampToValueAtTime(0.0001,62.65)
-62.25 new biquadfilter#56
-62.25 biquadfilter#56.type=bandpass
-62.25 biquadfilter#56.frequency=600
-62.25 biquadfilter#56.Q=0.8
-62.25 biquadfilter#56->gain#55
-62.25 buffersource#54->biquadfilter#56
-62.25 gain#55->gain#52
-62.25 new buffersource#57
-62.25 buffersource#57.buffer=buffer#1
-62.25 buffersource#57.start(62.7,1.199)
-62.25 buffersource#57.stop(63)
-62.25 new gain#58
-62.25 gain#58.gain.setValueAtTime(0.0001,62.7)
-62.25 gain#58.gain.linearRampToValueAtTime(0.12,63.1)
-62.25 gain#58.gain.linearRampToValueAtTime(0.0001,62.95)
-62.25 new biquadfilter#59
-62.25 biquadfilter#59.type=bandpass
-62.25 biquadfilter#59.frequency=600
-62.25 biquadfilter#59.Q=0.8
-62.25 biquadfilter#59->gain#58
-62.25 buffersource#57->biquadfilter#59
-62.25 gain#58->gain#52
-62.25 new buffersource#60
-62.25 buffersource#60.buffer=buffer#1
-62.25 buffersource#60.start(63,1.31)
-62.25 buffersource#60.stop(63.4)
-62.25 new gain#61
-62.25 gain#61.gain.setValueAtTime(0.0001,63)
-62.25 gain#61.gain.linearRampToValueAtTime(0.144,63.4)
-62.25 gain#61.gain.linearRampToValueAtTime(0.0001,63.35)
-62.25 new biquadfilter#62
-62.25 biquadfilter#62.type=bandpass
-62.25 biquadfilter#62.frequency=450
-62.25 biquadfilter#62.Q=0.8
-62.25 biquadfilter#62->gain#61
-62.25 buffersource#60->biquadfilter#62
-62.25 gain#61->gain#52
-62.25 new oscillator#63
-62.25 new gain#64
-62.25 oscillator#63.frequency.setValueAtTime(90,62.4)
-62.25 oscillator#63.frequency.exponentialRampToValueAtTime(49.5,62.7)
-62.25 gain#64.gain.setValueAtTime(0.0001,62.4)
-62.25 gain#64.gain.linearRampToValueAtTime(0.18,62.406)
-62.25 gain#64.gain.exponentialRampToValueAtTime(0.0001,62.7)
-62.25 oscillator#63->gain#64
-62.25 gain#64->gain#52
-62.25 oscillator#63.start(62.4)
-62.25 oscillator#63.stop(62.75)
-62.25 new buffersource#65
-62.25 buffersource#65.buffer=buffer#1
-62.25 buffersource#65.start(63.4,1.458)
-62.25 buffersource#65.stop(63.7)
-62.25 new gain#66
-62.25 gain#66.gain.setValueAtTime(0.0001,63.4)
-62.25 gain#66.gain.linearRampToValueAtTime(0.12,63.8)
-62.25 gain#66.gain.linearRampToValueAtTime(0.0001,63.65)
-62.25 new biquadfilter#67
-62.25 biquadfilter#67.type=bandpass
-62.25 biquadfilter#67.frequency=600
-62.25 biquadfilter#67.Q=0.8
-62.25 biquadfilter#67->gain#66
-62.25 buffersource#65->biquadfilter#67
-62.25 gain#66->gain#52
-62.25 new buffersource#68
-62.25 buffersource#68.buffer=buffer#1
-62.25 buffersource#68.start(63.7,1.569)
-62.25 buffersource#68.stop(64)
-62.25 new gain#69
-62.25 gain#69.gain.setValueAtTime(0.0001,63.7)
-62.25 gain#69.gain.linearRampToValueAtTime(0.12,64.1)
-62.25 gain#69.gain.linearRampToValueAtTime(0.0001,63.95)
-62.25 new biquadfilter#70
-62.25 biquadfilter#70.type=bandpass
-62.25 biquadfilter#70.frequency=600
-62.25 biquadfilter#70.Q=0.8
-62.25 biquadfilter#70->gain#69
-62.25 buffersource#68->biquadfilter#70
-62.25 gain#69->gain#52
-62.25 new buffersource#71
-62.25 buffersource#71.buffer=buffer#1
-62.25 buffersource#71.start(64,1.68)
-62.25 buffersource#71.stop(64.4)
-62.25 new gain#72
-62.25 gain#72.gain.setValueAtTime(0.0001,64)
-62.25 gain#72.gain.linearRampToValueAtTime(0.144,64.4)
-62.25 gain#72.gain.linearRampToValueAtTime(0.0001,64.35)
-62.25 new biquadfilter#73
-62.25 biquadfilter#73.type=bandpass
-62.25 biquadfilter#73.frequency=450
-62.25 biquadfilter#73.Q=0.8
-62.25 biquadfilter#73->gain#72
-62.25 buffersource#71->biquadfilter#73
-62.25 gain#72->gain#52
-62.25 new oscillator#74
-62.25 new gain#75
-62.25 oscillator#74.frequency.setValueAtTime(90,63.4)
-62.25 oscillator#74.frequency.exponentialRampToValueAtTime(49.5,63.7)
-62.25 gain#75.gain.setValueAtTime(0.0001,63.4)
-62.25 gain#75.gain.linearRampToValueAtTime(0.18,63.406)
-62.25 gain#75.gain.exponentialRampToValueAtTime(0.0001,63.7)
-62.25 oscillator#74->gain#75
-62.25 gain#75->gain#52
-62.25 oscillator#74.start(63.4)
-62.25 oscillator#74.stop(63.75)
-62.25 new buffersource#76
-62.25 buffersource#76.buffer=buffer#1
-62.25 buffersource#76.start(64.4,1.828)
-62.25 buffersource#76.stop(64.7)
-62.25 new gain#77
-62.25 gain#77.gain.setValueAtTime(0.0001,64.4)
-62.25 gain#77.gain.linearRampToValueAtTime(0.12,64.8)
-62.25 gain#77.gain.linearRampToValueAtTime(0.0001,64.65)
-62.25 new biquadfilter#78
-62.25 biquadfilter#78.type=bandpass
-62.25 biquadfilter#78.frequency=600
-62.25 biquadfilter#78.Q=0.8
-62.25 biquadfilter#78->gain#77
-62.25 buffersource#76->biquadfilter#78
-62.25 gain#77->gain#52
-62.25 new buffersource#79
-62.25 buffersource#79.buffer=buffer#1
-62.25 buffersource#79.start(64.7,1.939)
-62.25 buffersource#79.stop(65)
-62.25 new gain#80
-62.25 gain#80.gain.setValueAtTime(0.0001,64.7)
-62.25 gain#80.gain.linearRampToValueAtTime(0.12,65.1)
-62.25 gain#80.gain.linearRampToValueAtTime(0.0001,64.95)
-62.25 new biquadfilter#81
-62.25 biquadfilter#81.type=bandpass
-62.25 biquadfilter#81.frequency=600
-62.25 biquadfilter#81.Q=0.8
-62.25 biquadfilter#81->gain#80
-62.25 buffersource#79->biquadfilter#81
-62.25 gain#80->gain#52
-62.25 new buffersource#82
-62.25 buffersource#82.buffer=buffer#1
-62.25 buffersource#82.start(65,0.05)
-62.25 buffersource#82.stop(65.4)
-62.25 new gain#83
-62.25 gain#83.gain.setValueAtTime(0.0001,65)
-62.25 gain#83.gain.linearRampToValueAtTime(0.144,65.4)
-62.25 gain#83.gain.linearRampToValueAtTime(0.0001,65.35)
-62.25 new biquadfilter#84
-62.25 biquadfilter#84.type=bandpass
-62.25 biquadfilter#84.frequency=450
-62.25 biquadfilter#84.Q=0.8
-62.25 biquadfilter#84->gain#83
-62.25 buffersource#82->biquadfilter#84
-62.25 gain#83->gain#52
-62.25 new oscillator#85
-62.25 new gain#86
-62.25 oscillator#85.frequency.setValueAtTime(90,64.4)
-62.25 oscillator#85.frequency.exponentialRampToValueAtTime(49.5,64.7)
-62.25 gain#86.gain.setValueAtTime(0.0001,64.4)
-62.25 gain#86.gain.linearRampToValueAtTime(0.18,64.406)
-62.25 gain#86.gain.exponentialRampToValueAtTime(0.0001,64.7)
-62.25 oscillator#85->gain#86
-62.25 gain#86->gain#52
-62.25 oscillator#85.start(64.4)
-62.25 oscillator#85.stop(64.75)
+62.25 new gain#382
+62.25 gain#382.gain=0.0246
+62.25 new stereopanner#383
+62.25 stereopanner#383.pan=0.2309
+62.25 gain#382->stereopanner#383
+62.25 stereopanner#383->gain#2
+62.25 new gain#384
+62.25 gain#384.gain.setValueAtTime(0,62.4)
+62.25 gain#384.gain.linearRampToValueAtTime(0.5,62.46)
+62.25 gain#384.gain.setValueAtTime(0.5,62.556)
+62.25 gain#384.gain.linearRampToValueAtTime(0,62.64)
+62.25 gain#384->gain#382
+62.25 new gain#385
+62.25 new biquadfilter#386
+62.25 biquadfilter#386.type=bandpass
+62.25 biquadfilter#386.Q=6
+62.25 biquadfilter#386.frequency.setValueAtTime(480,62.4)
+62.25 biquadfilter#386.frequency.linearRampToValueAtTime(320,62.568)
+62.25 gain#385->biquadfilter#386
+62.25 new gain#387
+62.25 gain#387.gain=4
+62.25 gain#387->gain#384
+62.25 biquadfilter#386->gain#387
+62.25 new biquadfilter#388
+62.25 biquadfilter#388.type=bandpass
+62.25 biquadfilter#388.Q=14
+62.25 biquadfilter#388.frequency.setValueAtTime(1800,62.4)
+62.25 biquadfilter#388.frequency.linearRampToValueAtTime(2250,62.568)
+62.25 gain#385->biquadfilter#388
+62.25 new gain#389
+62.25 gain#389.gain=2
+62.25 gain#389->gain#384
+62.25 biquadfilter#388->gain#389
+62.25 new biquadfilter#390
+62.25 biquadfilter#390.type=bandpass
+62.25 biquadfilter#390.Q=16
+62.25 biquadfilter#390.frequency.setValueAtTime(2550,62.4)
+62.25 biquadfilter#390.frequency.linearRampToValueAtTime(3000,62.568)
+62.25 gain#385->biquadfilter#390
+62.25 new gain#391
+62.25 gain#391.gain=1
+62.25 gain#391->gain#384
+62.25 biquadfilter#390->gain#391
+62.25 new gain#392
+62.25 gain#392.gain=0.5774
+62.25 gain#392->gain#385
+62.25 new oscillator#393
+62.25 oscillator#393.type=sawtooth
+62.25 oscillator#393.frequency.setValueAtTime(208.2975,62.4532)
+62.25 oscillator#393->gain#392
+62.25 oscillator#393.start(62.4532)
+62.25 oscillator#393.stop(62.69)
+62.25 oscillator#393.frequency.linearRampToValueAtTime(249.957,62.5372)
+62.25 oscillator#393.frequency.linearRampToValueAtTime(208.2975,62.64)
+62.25 new gain#394
+62.25 gain#394.gain=0.5774
+62.25 gain#394->gain#385
+62.25 new oscillator#395
+62.25 oscillator#395.type=sawtooth
+62.25 oscillator#395.frequency.setValueAtTime(197.0012,62.45)
+62.25 oscillator#395->gain#394
+62.25 oscillator#395.start(62.45)
+62.25 oscillator#395.stop(62.69)
+62.25 oscillator#395.frequency.linearRampToValueAtTime(236.4014,62.534)
+62.25 oscillator#395.frequency.linearRampToValueAtTime(197.0012,62.64)
+62.25 new gain#396
+62.25 gain#396.gain=0.5774
+62.25 gain#396->gain#385
+62.25 new oscillator#397
+62.25 oscillator#397.type=sawtooth
+62.25 oscillator#397.frequency.setValueAtTime(163.8843,62.4479)
+62.25 oscillator#397->gain#396
+62.25 oscillator#397.start(62.4479)
+62.25 oscillator#397.stop(62.69)
+62.25 oscillator#397.frequency.linearRampToValueAtTime(196.6612,62.5319)
+62.25 oscillator#397.frequency.linearRampToValueAtTime(163.8843,62.64)
+62.25 new buffersource#398
+62.25 buffersource#398.buffer=buffer#1
+62.25 buffersource#398.start(62.4,1.088)
+62.25 buffersource#398.stop(62.69)
+62.25 new gain#399
+62.25 gain#399.gain=0.25
+62.25 gain#399->gain#385
+62.25 buffersource#398->gain#399
+62.25 new gain#400
+62.25 gain#400.gain.setValueAtTime(0,62.74)
+62.25 gain#400.gain.linearRampToValueAtTime(0.55,62.8)
+62.25 gain#400.gain.setValueAtTime(0.55,62.896)
+62.25 gain#400.gain.linearRampToValueAtTime(0,62.98)
+62.25 gain#400->gain#382
+62.25 new gain#401
+62.25 new biquadfilter#402
+62.25 biquadfilter#402.type=bandpass
+62.25 biquadfilter#402.Q=6
+62.25 biquadfilter#402.frequency.setValueAtTime(480,62.74)
+62.25 biquadfilter#402.frequency.linearRampToValueAtTime(320,62.908)
+62.25 gain#401->biquadfilter#402
+62.25 new gain#403
+62.25 gain#403.gain=4
+62.25 gain#403->gain#400
+62.25 biquadfilter#402->gain#403
+62.25 new biquadfilter#404
+62.25 biquadfilter#404.type=bandpass
+62.25 biquadfilter#404.Q=14
+62.25 biquadfilter#404.frequency.setValueAtTime(1800,62.74)
+62.25 biquadfilter#404.frequency.linearRampToValueAtTime(2250,62.908)
+62.25 gain#401->biquadfilter#404
+62.25 new gain#405
+62.25 gain#405.gain=2
+62.25 gain#405->gain#400
+62.25 biquadfilter#404->gain#405
+62.25 new biquadfilter#406
+62.25 biquadfilter#406.type=bandpass
+62.25 biquadfilter#406.Q=16
+62.25 biquadfilter#406.frequency.setValueAtTime(2550,62.74)
+62.25 biquadfilter#406.frequency.linearRampToValueAtTime(3000,62.908)
+62.25 gain#401->biquadfilter#406
+62.25 new gain#407
+62.25 gain#407.gain=1
+62.25 gain#407->gain#400
+62.25 biquadfilter#406->gain#407
+62.25 new gain#408
+62.25 gain#408.gain=0.5774
+62.25 gain#408->gain#401
+62.25 new oscillator#409
+62.25 oscillator#409.type=sawtooth
+62.25 oscillator#409.frequency.setValueAtTime(175.7601,62.7721)
+62.25 oscillator#409->gain#408
+62.25 oscillator#409.start(62.7721)
+62.25 oscillator#409.stop(63.03)
+62.25 oscillator#409.frequency.linearRampToValueAtTime(210.9121,62.8561)
+62.25 oscillator#409.frequency.linearRampToValueAtTime(175.7601,62.98)
+62.25 new gain#410
+62.25 gain#410.gain=0.5774
+62.25 gain#410->gain#401
+62.25 new oscillator#411
+62.25 oscillator#411.type=sawtooth
+62.25 oscillator#411.frequency.setValueAtTime(217.6676,62.7969)
+62.25 oscillator#411->gain#410
+62.25 oscillator#411.start(62.7969)
+62.25 oscillator#411.stop(63.03)
+62.25 oscillator#411.frequency.linearRampToValueAtTime(261.2012,62.8809)
+62.25 oscillator#411.frequency.linearRampToValueAtTime(217.6676,62.98)
+62.25 new gain#412
+62.25 gain#412.gain=0.5774
+62.25 gain#412->gain#401
+62.25 new oscillator#413
+62.25 oscillator#413.type=sawtooth
+62.25 oscillator#413.frequency.setValueAtTime(224.9165,62.7643)
+62.25 oscillator#413->gain#412
+62.25 oscillator#413.start(62.7643)
+62.25 oscillator#413.stop(63.03)
+62.25 oscillator#413.frequency.linearRampToValueAtTime(269.8998,62.8483)
+62.25 oscillator#413.frequency.linearRampToValueAtTime(224.9165,62.98)
+62.25 new buffersource#414
+62.25 buffersource#414.buffer=buffer#1
+62.25 buffersource#414.start(62.74,1.2138)
+62.25 buffersource#414.stop(63.03)
+62.25 new gain#415
+62.25 gain#415.gain=0.25
+62.25 gain#415->gain#401
+62.25 buffersource#414->gain#415
+62.25 new gain#416
+62.25 gain#416.gain.setValueAtTime(0,63.08)
+62.25 gain#416.gain.linearRampToValueAtTime(1,63.14)
+62.25 gain#416.gain.setValueAtTime(1,63.405)
+62.25 gain#416.gain.linearRampToValueAtTime(0,63.58)
+62.25 gain#416->gain#382
+62.25 new gain#417
+62.25 new biquadfilter#418
+62.25 biquadfilter#418.type=bandpass
+62.25 biquadfilter#418.Q=6
+62.25 biquadfilter#418.frequency.setValueAtTime(520,63.08)
+62.25 gain#417->biquadfilter#418
+62.25 new gain#419
+62.25 gain#419.gain=4
+62.25 gain#419->gain#416
+62.25 biquadfilter#418->gain#419
+62.25 new biquadfilter#420
+62.25 biquadfilter#420.type=bandpass
+62.25 biquadfilter#420.Q=9
+62.25 biquadfilter#420.frequency.setValueAtTime(880,63.08)
+62.25 gain#417->biquadfilter#420
+62.25 new gain#421
+62.25 gain#421.gain=2.8
+62.25 gain#421->gain#416
+62.25 biquadfilter#420->gain#421
+62.25 new biquadfilter#422
+62.25 biquadfilter#422.type=bandpass
+62.25 biquadfilter#422.Q=16
+62.25 biquadfilter#422.frequency.setValueAtTime(2500,63.08)
+62.25 gain#417->biquadfilter#422
+62.25 new gain#423
+62.25 gain#423.gain=0.48
+62.25 gain#423->gain#416
+62.25 biquadfilter#422->gain#423
+62.25 new gain#424
+62.25 gain#424.gain=0.2357
+62.25 gain#424->gain#417
+62.25 new oscillator#425
+62.25 oscillator#425.type=sawtooth
+62.25 oscillator#425.frequency.setValueAtTime(183.7502,63.1356)
+62.25 oscillator#425->gain#424
+62.25 oscillator#425.start(63.1356)
+62.25 oscillator#425.stop(63.63)
+62.25 oscillator#425.frequency.linearRampToValueAtTime(220.5002,63.3106)
+62.25 oscillator#425.frequency.linearRampToValueAtTime(183.7502,63.58)
+62.25 new gain#426
+62.25 gain#426.gain=0.2357
+62.25 gain#426->gain#417
+62.25 new oscillator#427
+62.25 oscillator#427.type=sawtooth
+62.25 oscillator#427.frequency.setValueAtTime(168.6801,63.1165)
+62.25 oscillator#427->gain#426
+62.25 oscillator#427.start(63.1165)
+62.25 oscillator#427.stop(63.63)
+62.25 oscillator#427.frequency.linearRampToValueAtTime(202.4161,63.2915)
+62.25 oscillator#427.frequency.linearRampToValueAtTime(168.6801,63.58)
+62.25 new gain#428
+62.25 gain#428.gain=0.2357
+62.25 gain#428->gain#417
+62.25 new oscillator#429
+62.25 oscillator#429.type=sawtooth
+62.25 oscillator#429.frequency.setValueAtTime(172.6695,63.1068)
+62.25 oscillator#429->gain#428
+62.25 oscillator#429.start(63.1068)
+62.25 oscillator#429.stop(63.63)
+62.25 oscillator#429.frequency.linearRampToValueAtTime(207.2034,63.2818)
+62.25 oscillator#429.frequency.linearRampToValueAtTime(172.6695,63.58)
+62.25 new gain#430
+62.25 gain#430.gain=0.2357
+62.25 gain#430->gain#417
+62.25 new oscillator#431
+62.25 oscillator#431.type=sawtooth
+62.25 oscillator#431.frequency.setValueAtTime(182.8658,63.1194)
+62.25 oscillator#431->gain#430
+62.25 oscillator#431.start(63.1194)
+62.25 oscillator#431.stop(63.63)
+62.25 oscillator#431.frequency.linearRampToValueAtTime(219.439,63.2944)
+62.25 oscillator#431.frequency.linearRampToValueAtTime(182.8658,63.58)
+62.25 new gain#432
+62.25 gain#432.gain=0.2357
+62.25 gain#432->gain#417
+62.25 new oscillator#433
+62.25 oscillator#433.type=sawtooth
+62.25 oscillator#433.frequency.setValueAtTime(200.243,63.1275)
+62.25 oscillator#433->gain#432
+62.25 oscillator#433.start(63.1275)
+62.25 oscillator#433.stop(63.63)
+62.25 oscillator#433.frequency.linearRampToValueAtTime(240.2916,63.3025)
+62.25 oscillator#433.frequency.linearRampToValueAtTime(200.243,63.58)
+62.25 new gain#434
+62.25 gain#434.gain=0.2357
+62.25 gain#434->gain#417
+62.25 new oscillator#435
+62.25 oscillator#435.type=sawtooth
+62.25 oscillator#435.frequency.setValueAtTime(165.7019,63.093)
+62.25 oscillator#435->gain#434
+62.25 oscillator#435.start(63.093)
+62.25 oscillator#435.stop(63.63)
+62.25 oscillator#435.frequency.linearRampToValueAtTime(198.8423,63.268)
+62.25 oscillator#435.frequency.linearRampToValueAtTime(165.7019,63.58)
+62.25 new gain#436
+62.25 gain#436.gain=0.2357
+62.25 gain#436->gain#417
+62.25 new oscillator#437
+62.25 oscillator#437.type=sawtooth
+62.25 oscillator#437.frequency.setValueAtTime(149.1117,63.111)
+62.25 oscillator#437->gain#436
+62.25 oscillator#437.start(63.111)
+62.25 oscillator#437.stop(63.63)
+62.25 oscillator#437.frequency.linearRampToValueAtTime(178.934,63.286)
+62.25 oscillator#437.frequency.linearRampToValueAtTime(149.1117,63.58)
+62.25 new gain#438
+62.25 gain#438.gain=0.2357
+62.25 gain#438->gain#417
+62.25 new oscillator#439
+62.25 oscillator#439.type=sawtooth
+62.25 oscillator#439.frequency.setValueAtTime(168.6732,63.1071)
+62.25 oscillator#439->gain#438
+62.25 oscillator#439.start(63.1071)
+62.25 oscillator#439.stop(63.63)
+62.25 oscillator#439.frequency.linearRampToValueAtTime(202.4079,63.2821)
+62.25 oscillator#439.frequency.linearRampToValueAtTime(168.6732,63.58)
+62.25 new gain#440
+62.25 gain#440.gain=0.2357
+62.25 gain#440->gain#417
+62.25 new oscillator#441
+62.25 oscillator#441.type=sawtooth
+62.25 oscillator#441.frequency.setValueAtTime(155.8917,63.0922)
+62.25 oscillator#441->gain#440
+62.25 oscillator#441.start(63.0922)
+62.25 oscillator#441.stop(63.63)
+62.25 oscillator#441.frequency.linearRampToValueAtTime(187.0701,63.2672)
+62.25 oscillator#441.frequency.linearRampToValueAtTime(155.8917,63.58)
+62.25 new gain#442
+62.25 gain#442.gain=0.2357
+62.25 gain#442->gain#417
+62.25 new oscillator#443
+62.25 oscillator#443.type=sawtooth
+62.25 oscillator#443.frequency.setValueAtTime(196.4549,63.1099)
+62.25 oscillator#443->gain#442
+62.25 oscillator#443.start(63.1099)
+62.25 oscillator#443.stop(63.63)
+62.25 oscillator#443.frequency.linearRampToValueAtTime(235.7458,63.2849)
+62.25 oscillator#443.frequency.linearRampToValueAtTime(196.4549,63.58)
+62.25 new gain#444
+62.25 gain#444.gain=0.2357
+62.25 gain#444->gain#417
+62.25 new oscillator#445
+62.25 oscillator#445.type=sawtooth
+62.25 oscillator#445.frequency.setValueAtTime(185.9956,63.1277)
+62.25 oscillator#445->gain#444
+62.25 oscillator#445.start(63.1277)
+62.25 oscillator#445.stop(63.63)
+62.25 oscillator#445.frequency.linearRampToValueAtTime(223.1947,63.3027)
+62.25 oscillator#445.frequency.linearRampToValueAtTime(185.9956,63.58)
+62.25 new gain#446
+62.25 gain#446.gain=0.2357
+62.25 gain#446->gain#417
+62.25 new oscillator#447
+62.25 oscillator#447.type=sawtooth
+62.25 oscillator#447.frequency.setValueAtTime(185.2237,63.1191)
+62.25 oscillator#447->gain#446
+62.25 oscillator#447.start(63.1191)
+62.25 oscillator#447.stop(63.63)
+62.25 oscillator#447.frequency.linearRampToValueAtTime(222.2684,63.2941)
+62.25 oscillator#447.frequency.linearRampToValueAtTime(185.2237,63.58)
+62.25 new gain#448
+62.25 gain#448.gain=0.2357
+62.25 gain#448->gain#417
+62.25 new oscillator#449
+62.25 oscillator#449.type=sawtooth
+62.25 oscillator#449.frequency.setValueAtTime(191.9969,63.1058)
+62.25 oscillator#449->gain#448
+62.25 oscillator#449.start(63.1058)
+62.25 oscillator#449.stop(63.63)
+62.25 oscillator#449.frequency.linearRampToValueAtTime(230.3963,63.2808)
+62.25 oscillator#449.frequency.linearRampToValueAtTime(191.9969,63.58)
+62.25 new gain#450
+62.25 gain#450.gain=0.2357
+62.25 gain#450->gain#417
+62.25 new oscillator#451
+62.25 oscillator#451.type=sawtooth
+62.25 oscillator#451.frequency.setValueAtTime(192.8853,63.0953)
+62.25 oscillator#451->gain#450
+62.25 oscillator#451.start(63.0953)
+62.25 oscillator#451.stop(63.63)
+62.25 oscillator#451.frequency.linearRampToValueAtTime(231.4624,63.2703)
+62.25 oscillator#451.frequency.linearRampToValueAtTime(192.8853,63.58)
+62.25 new gain#452
+62.25 gain#452.gain=0.2357
+62.25 gain#452->gain#417
+62.25 new oscillator#453
+62.25 oscillator#453.type=sawtooth
+62.25 oscillator#453.frequency.setValueAtTime(177.0184,63.1309)
+62.25 oscillator#453->gain#452
+62.25 oscillator#453.start(63.1309)
+62.25 oscillator#453.stop(63.63)
+62.25 oscillator#453.frequency.linearRampToValueAtTime(212.4221,63.3059)
+62.25 oscillator#453.frequency.linearRampToValueAtTime(177.0184,63.58)
+62.25 new gain#454
+62.25 gain#454.gain=0.2357
+62.25 gain#454->gain#417
+62.25 new oscillator#455
+62.25 oscillator#455.type=sawtooth
+62.25 oscillator#455.frequency.setValueAtTime(150.5171,63.1148)
+62.25 oscillator#455->gain#454
+62.25 oscillator#455.start(63.1148)
+62.25 oscillator#455.stop(63.63)
+62.25 oscillator#455.frequency.linearRampToValueAtTime(180.6205,63.2898)
+62.25 oscillator#455.frequency.linearRampToValueAtTime(150.5171,63.58)
+62.25 new gain#456
+62.25 gain#456.gain=0.2357
+62.25 gain#456->gain#417
+62.25 new oscillator#457
+62.25 oscillator#457.type=sawtooth
+62.25 oscillator#457.frequency.setValueAtTime(200.6877,63.1318)
+62.25 oscillator#457->gain#456
+62.25 oscillator#457.start(63.1318)
+62.25 oscillator#457.stop(63.63)
+62.25 oscillator#457.frequency.linearRampToValueAtTime(240.8252,63.3068)
+62.25 oscillator#457.frequency.linearRampToValueAtTime(200.6877,63.58)
+62.25 new gain#458
+62.25 gain#458.gain=0.2357
+62.25 gain#458->gain#417
+62.25 new oscillator#459
+62.25 oscillator#459.type=sawtooth
+62.25 oscillator#459.frequency.setValueAtTime(144.3829,63.0899)
+62.25 oscillator#459->gain#458
+62.25 oscillator#459.start(63.0899)
+62.25 oscillator#459.stop(63.63)
+62.25 oscillator#459.frequency.linearRampToValueAtTime(173.2595,63.2649)
+62.25 oscillator#459.frequency.linearRampToValueAtTime(144.3829,63.58)
+62.25 new buffersource#460
+62.25 buffersource#460.buffer=buffer#1
+62.25 buffersource#460.start(63.08,1.3396)
+62.25 buffersource#460.stop(63.63)
+62.25 new gain#461
+62.25 gain#461.gain=0.25
+62.25 gain#461->gain#417
+62.25 buffersource#460->gain#461
+62.25 new gain#462
+62.25 gain#462.gain.setValueAtTime(0,63.08)
+62.25 gain#462.gain.linearRampToValueAtTime(0.44,63.083)
+62.25 gain#462.gain.exponentialRampToValueAtTime(0.0001,63.8)
+62.25 gain#462->gain#382
+62.25 new oscillator#463
+62.25 oscillator#463.type=sine
+62.25 oscillator#463.frequency.setValueAtTime(83.7,63.08)
+62.25 oscillator#463->gain#462
+62.25 oscillator#463.start(63.08)
+62.25 oscillator#463.stop(63.85)
+62.25 oscillator#463.frequency.exponentialRampToValueAtTime(62,63.15)
+62.25 new gain#464
+62.25 gain#464.gain.setValueAtTime(0,63.08)
+62.25 gain#464.gain.linearRampToValueAtTime(0.1848,63.083)
+62.25 gain#464.gain.exponentialRampToValueAtTime(0.0001,63.416)
+62.25 gain#464->gain#382
+62.25 new oscillator#465
+62.25 oscillator#465.type=sine
+62.25 oscillator#465.frequency.setValueAtTime(133.083,63.08)
+62.25 oscillator#465->gain#464
+62.25 oscillator#465.start(63.08)
+62.25 oscillator#465.stop(63.466)
+62.25 oscillator#465.frequency.exponentialRampToValueAtTime(98.58,63.15)
+62.25 new gain#466
+62.25 gain#466.gain.setValueAtTime(0,63.08)
+62.25 gain#466.gain.linearRampToValueAtTime(0.088,63.083)
+62.25 gain#466.gain.exponentialRampToValueAtTime(0.0001,63.304)
+62.25 gain#466->gain#382
+62.25 new oscillator#467
+62.25 oscillator#467.type=sine
+62.25 oscillator#467.frequency.setValueAtTime(179.118,63.08)
+62.25 oscillator#467->gain#466
+62.25 oscillator#467.start(63.08)
+62.25 oscillator#467.stop(63.354)
+62.25 oscillator#467.frequency.exponentialRampToValueAtTime(132.68,63.15)
+62.25 new gain#468
+62.25 gain#468.gain.setValueAtTime(0,63.08)
+62.25 gain#468.gain.linearRampToValueAtTime(0.044,63.083)
+62.25 gain#468.gain.exponentialRampToValueAtTime(0.0001,63.224)
+62.25 gain#468->gain#382
+62.25 new oscillator#469
+62.25 oscillator#469.type=sine
+62.25 oscillator#469.frequency.setValueAtTime(221.805,63.08)
+62.25 oscillator#469->gain#468
+62.25 oscillator#469.start(63.08)
+62.25 oscillator#469.stop(63.274)
+62.25 oscillator#469.frequency.exponentialRampToValueAtTime(164.3,63.15)
+62.25 new gain#470
+62.25 gain#470.gain.setValueAtTime(0,63.08)
+62.25 gain#470.gain.linearRampToValueAtTime(0.022,63.083)
+62.25 gain#470.gain.exponentialRampToValueAtTime(0.0001,63.176)
+62.25 gain#470->gain#382
+62.25 new oscillator#471
+62.25 oscillator#471.type=sine
+62.25 oscillator#471.frequency.setValueAtTime(267.84,63.08)
+62.25 oscillator#471->gain#470
+62.25 oscillator#471.start(63.08)
+62.25 oscillator#471.stop(63.226)
+62.25 oscillator#471.frequency.exponentialRampToValueAtTime(198.4,63.15)
+62.25 new gain#472
+62.25 gain#472.gain.setValueAtTime(0,63.08)
+62.25 gain#472.gain.linearRampToValueAtTime(0.4,63.081)
+62.25 gain#472.gain.exponentialRampToValueAtTime(0.0001,63.36)
+62.25 gain#472->gain#382
+62.25 new biquadfilter#473
+62.25 biquadfilter#473.type=lowpass
+62.25 biquadfilter#473.frequency=170
+62.25 biquadfilter#473.Q=0.8
+62.25 biquadfilter#473.gain=0
+62.25 biquadfilter#473->gain#472
+62.25 new buffersource#474
+62.25 buffersource#474.buffer=buffer#1
+62.25 buffersource#474.start(63.08,1.3396)
+62.25 buffersource#474.stop(63.43)
+62.25 buffersource#474->biquadfilter#473
+62.25 new gain#475
+62.25 gain#475.gain.setValueAtTime(0,63.08)
+62.25 gain#475.gain.linearRampToValueAtTime(0.24,63.081)
+62.25 gain#475.gain.exponentialRampToValueAtTime(0.0001,63.11)
+62.25 gain#475->gain#382
+62.25 new biquadfilter#476
+62.25 biquadfilter#476.type=lowpass
+62.25 biquadfilter#476.frequency=2200
+62.25 biquadfilter#476.Q=0.7
+62.25 biquadfilter#476.gain=0
+62.25 biquadfilter#476->gain#475
+62.25 new buffersource#477
+62.25 buffersource#477.buffer=buffer#1
+62.25 buffersource#477.start(63.08,1.3396)
+62.25 buffersource#477.stop(63.18)
+62.25 buffersource#477->biquadfilter#476
+62.25 new gain#478
+62.25 gain#478.gain.setValueAtTime(0,63.55)
+62.25 gain#478.gain.linearRampToValueAtTime(0.5,63.61)
+62.25 gain#478.gain.setValueAtTime(0.5,63.706)
+62.25 gain#478.gain.linearRampToValueAtTime(0,63.79)
+62.25 gain#478->gain#382
+62.25 new gain#479
+62.25 new biquadfilter#480
+62.25 biquadfilter#480.type=bandpass
+62.25 biquadfilter#480.Q=6
+62.25 biquadfilter#480.frequency.setValueAtTime(480,63.55)
+62.25 biquadfilter#480.frequency.linearRampToValueAtTime(320,63.718)
+62.25 gain#479->biquadfilter#480
+62.25 new gain#481
+62.25 gain#481.gain=4
+62.25 gain#481->gain#478
+62.25 biquadfilter#480->gain#481
+62.25 new biquadfilter#482
+62.25 biquadfilter#482.type=bandpass
+62.25 biquadfilter#482.Q=14
+62.25 biquadfilter#482.frequency.setValueAtTime(1800,63.55)
+62.25 biquadfilter#482.frequency.linearRampToValueAtTime(2250,63.718)
+62.25 gain#479->biquadfilter#482
+62.25 new gain#483
+62.25 gain#483.gain=2
+62.25 gain#483->gain#478
+62.25 biquadfilter#482->gain#483
+62.25 new biquadfilter#484
+62.25 biquadfilter#484.type=bandpass
+62.25 biquadfilter#484.Q=16
+62.25 biquadfilter#484.frequency.setValueAtTime(2550,63.55)
+62.25 biquadfilter#484.frequency.linearRampToValueAtTime(3000,63.718)
+62.25 gain#479->biquadfilter#484
+62.25 new gain#485
+62.25 gain#485.gain=1
+62.25 gain#485->gain#478
+62.25 biquadfilter#484->gain#485
+62.25 new gain#486
+62.25 gain#486.gain=0.5774
+62.25 gain#486->gain#479
+62.25 new oscillator#487
+62.25 oscillator#487.type=sawtooth
+62.25 oscillator#487.frequency.setValueAtTime(183.3184,63.5636)
+62.25 oscillator#487->gain#486
+62.25 oscillator#487.start(63.5636)
+62.25 oscillator#487.stop(63.84)
+62.25 oscillator#487.frequency.linearRampToValueAtTime(219.9821,63.6476)
+62.25 oscillator#487.frequency.linearRampToValueAtTime(183.3184,63.79)
+62.25 new gain#488
+62.25 gain#488.gain=0.5774
+62.25 gain#488->gain#479
+62.25 new oscillator#489
+62.25 oscillator#489.type=sawtooth
+62.25 oscillator#489.frequency.setValueAtTime(173.4933,63.6096)
+62.25 oscillator#489->gain#488
+62.25 oscillator#489.start(63.6096)
+62.25 oscillator#489.stop(63.84)
+62.25 oscillator#489.frequency.linearRampToValueAtTime(208.192,63.6936)
+62.25 oscillator#489.frequency.linearRampToValueAtTime(173.4933,63.79)
+62.25 new gain#490
+62.25 gain#490.gain=0.5774
+62.25 gain#490->gain#479
+62.25 new oscillator#491
+62.25 oscillator#491.type=sawtooth
+62.25 oscillator#491.frequency.setValueAtTime(191.255,63.5613)
+62.25 oscillator#491->gain#490
+62.25 oscillator#491.start(63.5613)
+62.25 oscillator#491.stop(63.84)
+62.25 oscillator#491.frequency.linearRampToValueAtTime(229.506,63.6453)
+62.25 oscillator#491.frequency.linearRampToValueAtTime(191.255,63.79)
+62.25 new buffersource#492
+62.25 buffersource#492.buffer=buffer#1
+62.25 buffersource#492.start(63.55,1.5135)
+62.25 buffersource#492.stop(63.84)
+62.25 new gain#493
+62.25 gain#493.gain=0.25
+62.25 gain#493->gain#479
+62.25 buffersource#492->gain#493
+62.25 new gain#494
+62.25 gain#494.gain.setValueAtTime(0,63.89)
+62.25 gain#494.gain.linearRampToValueAtTime(0.55,63.95)
+62.25 gain#494.gain.setValueAtTime(0.55,64.046)
+62.25 gain#494.gain.linearRampToValueAtTime(0,64.13)
+62.25 gain#494->gain#382
+62.25 new gain#495
+62.25 new biquadfilter#496
+62.25 biquadfilter#496.type=bandpass
+62.25 biquadfilter#496.Q=6
+62.25 biquadfilter#496.frequency.setValueAtTime(480,63.89)
+62.25 biquadfilter#496.frequency.linearRampToValueAtTime(320,64.058)
+62.25 gain#495->biquadfilter#496
+62.25 new gain#497
+62.25 gain#497.gain=4
+62.25 gain#497->gain#494
+62.25 biquadfilter#496->gain#497
+62.25 new biquadfilter#498
+62.25 biquadfilter#498.type=bandpass
+62.25 biquadfilter#498.Q=14
+62.25 biquadfilter#498.frequency.setValueAtTime(1800,63.89)
+62.25 biquadfilter#498.frequency.linearRampToValueAtTime(2250,64.058)
+62.25 gain#495->biquadfilter#498
+62.25 new gain#499
+62.25 gain#499.gain=2
+62.25 gain#499->gain#494
+62.25 biquadfilter#498->gain#499
+62.25 new biquadfilter#500
+62.25 biquadfilter#500.type=bandpass
+62.25 biquadfilter#500.Q=16
+62.25 biquadfilter#500.frequency.setValueAtTime(2550,63.89)
+62.25 biquadfilter#500.frequency.linearRampToValueAtTime(3000,64.058)
+62.25 gain#495->biquadfilter#500
+62.25 new gain#501
+62.25 gain#501.gain=1
+62.25 gain#501->gain#494
+62.25 biquadfilter#500->gain#501
+62.25 new gain#502
+62.25 gain#502.gain=0.5774
+62.25 gain#502->gain#495
+62.25 new oscillator#503
+62.25 oscillator#503.type=sawtooth
+62.25 oscillator#503.frequency.setValueAtTime(186.3006,63.8904)
+62.25 oscillator#503->gain#502
+62.25 oscillator#503.start(63.8904)
+62.25 oscillator#503.stop(64.18)
+62.25 oscillator#503.frequency.linearRampToValueAtTime(223.5607,63.9744)
+62.25 oscillator#503.frequency.linearRampToValueAtTime(186.3006,64.13)
+62.25 new gain#504
+62.25 gain#504.gain=0.5774
+62.25 gain#504->gain#495
+62.25 new oscillator#505
+62.25 oscillator#505.type=sawtooth
+62.25 oscillator#505.frequency.setValueAtTime(213.3571,63.9478)
+62.25 oscillator#505->gain#504
+62.25 oscillator#505.start(63.9478)
+62.25 oscillator#505.stop(64.18)
+62.25 oscillator#505.frequency.linearRampToValueAtTime(256.0285,64.0318)
+62.25 oscillator#505.frequency.linearRampToValueAtTime(213.3571,64.13)
+62.25 new gain#506
+62.25 gain#506.gain=0.5774
+62.25 gain#506->gain#495
+62.25 new oscillator#507
+62.25 oscillator#507.type=sawtooth
+62.25 oscillator#507.frequency.setValueAtTime(220.6292,63.9227)
+62.25 oscillator#507->gain#506
+62.25 oscillator#507.start(63.9227)
+62.25 oscillator#507.stop(64.18)
+62.25 oscillator#507.frequency.linearRampToValueAtTime(264.755,64.0067)
+62.25 oscillator#507.frequency.linearRampToValueAtTime(220.6292,64.13)
+62.25 new buffersource#508
+62.25 buffersource#508.buffer=buffer#1
+62.25 buffersource#508.start(63.89,1.6393)
+62.25 buffersource#508.stop(64.18)
+62.25 new gain#509
+62.25 gain#509.gain=0.25
+62.25 gain#509->gain#495
+62.25 buffersource#508->gain#509
+62.25 new gain#510
+62.25 gain#510.gain.setValueAtTime(0,64.23)
+62.25 gain#510.gain.linearRampToValueAtTime(1,64.29)
+62.25 gain#510.gain.setValueAtTime(1,64.555)
+62.25 gain#510.gain.linearRampToValueAtTime(0,64.73)
+62.25 gain#510->gain#382
+62.25 new gain#511
+62.25 new biquadfilter#512
+62.25 biquadfilter#512.type=bandpass
+62.25 biquadfilter#512.Q=6
+62.25 biquadfilter#512.frequency.setValueAtTime(520,64.23)
+62.25 gain#511->biquadfilter#512
+62.25 new gain#513
+62.25 gain#513.gain=4
+62.25 gain#513->gain#510
+62.25 biquadfilter#512->gain#513
+62.25 new biquadfilter#514
+62.25 biquadfilter#514.type=bandpass
+62.25 biquadfilter#514.Q=9
+62.25 biquadfilter#514.frequency.setValueAtTime(880,64.23)
+62.25 gain#511->biquadfilter#514
+62.25 new gain#515
+62.25 gain#515.gain=2.8
+62.25 gain#515->gain#510
+62.25 biquadfilter#514->gain#515
+62.25 new biquadfilter#516
+62.25 biquadfilter#516.type=bandpass
+62.25 biquadfilter#516.Q=16
+62.25 biquadfilter#516.frequency.setValueAtTime(2500,64.23)
+62.25 gain#511->biquadfilter#516
+62.25 new gain#517
+62.25 gain#517.gain=0.48
+62.25 gain#517->gain#510
+62.25 biquadfilter#516->gain#517
+62.25 new gain#518
+62.25 gain#518.gain=0.2357
+62.25 gain#518->gain#511
+62.25 new oscillator#519
+62.25 oscillator#519.type=sawtooth
+62.25 oscillator#519.frequency.setValueAtTime(157.0351,64.2744)
+62.25 oscillator#519->gain#518
+62.25 oscillator#519.start(64.2744)
+62.25 oscillator#519.stop(64.78)
+62.25 oscillator#519.frequency.linearRampToValueAtTime(188.4421,64.4494)
+62.25 oscillator#519.frequency.linearRampToValueAtTime(157.0351,64.73)
+62.25 new gain#520
+62.25 gain#520.gain=0.2357
+62.25 gain#520->gain#511
+62.25 new oscillator#521
+62.25 oscillator#521.type=sawtooth
+62.25 oscillator#521.frequency.setValueAtTime(176.0421,64.284)
+62.25 oscillator#521->gain#520
+62.25 oscillator#521.start(64.284)
+62.25 oscillator#521.stop(64.78)
+62.25 oscillator#521.frequency.linearRampToValueAtTime(211.2505,64.459)
+62.25 oscillator#521.frequency.linearRampToValueAtTime(176.0421,64.73)
+62.25 new gain#522
+62.25 gain#522.gain=0.2357
+62.25 gain#522->gain#511
+62.25 new oscillator#523
+62.25 oscillator#523.type=sawtooth
+62.25 oscillator#523.frequency.setValueAtTime(160.3445,64.2308)
+62.25 oscillator#523->gain#522
+62.25 oscillator#523.start(64.2308)
+62.25 oscillator#523.stop(64.78)
+62.25 oscillator#523.frequency.linearRampToValueAtTime(192.4134,64.4058)
+62.25 oscillator#523.frequency.linearRampToValueAtTime(160.3445,64.73)
+62.25 new gain#524
+62.25 gain#524.gain=0.2357
+62.25 gain#524->gain#511
+62.25 new oscillator#525
+62.25 oscillator#525.type=sawtooth
+62.25 oscillator#525.frequency.setValueAtTime(184.0013,64.2507)
+62.25 oscillator#525->gain#524
+62.25 oscillator#525.start(64.2507)
+62.25 oscillator#525.stop(64.78)
+62.25 oscillator#525.frequency.linearRampToValueAtTime(220.8016,64.4257)
+62.25 oscillator#525.frequency.linearRampToValueAtTime(184.0013,64.73)
+62.25 new gain#526
+62.25 gain#526.gain=0.2357
+62.25 gain#526->gain#511
+62.25 new oscillator#527
+62.25 oscillator#527.type=sawtooth
+62.25 oscillator#527.frequency.setValueAtTime(150.8991,64.2733)
+62.25 oscillator#527->gain#526
+62.25 oscillator#527.start(64.2733)
+62.25 oscillator#527.stop(64.78)
+62.25 oscillator#527.frequency.linearRampToValueAtTime(181.0789,64.4483)
+62.25 oscillator#527.frequency.linearRampToValueAtTime(150.8991,64.73)
+62.25 new gain#528
+62.25 gain#528.gain=0.2357
+62.25 gain#528->gain#511
+62.25 new oscillator#529
+62.25 oscillator#529.type=sawtooth
+62.25 oscillator#529.frequency.setValueAtTime(155.4173,64.2828)
+62.25 oscillator#529->gain#528
+62.25 oscillator#529.start(64.2828)
+62.25 oscillator#529.stop(64.78)
+62.25 oscillator#529.frequency.linearRampToValueAtTime(186.5007,64.4578)
+62.25 oscillator#529.frequency.linearRampToValueAtTime(155.4173,64.73)
+62.25 new gain#530
+62.25 gain#530.gain=0.2357
+62.25 gain#530->gain#511
+62.25 new oscillator#531
+62.25 oscillator#531.type=sawtooth
+62.25 oscillator#531.frequency.setValueAtTime(157.8521,64.2864)
+62.25 oscillator#531->gain#530
+62.25 oscillator#531.start(64.2864)
+62.25 oscillator#531.stop(64.78)
+62.25 oscillator#531.frequency.linearRampToValueAtTime(189.4226,64.4614)
+62.25 oscillator#531.frequency.linearRampToValueAtTime(157.8521,64.73)
+62.25 new gain#532
+62.25 gain#532.gain=0.2357
+62.25 gain#532->gain#511
+62.25 new oscillator#533
+62.25 oscillator#533.type=sawtooth
+62.25 oscillator#533.frequency.setValueAtTime(162.6899,64.2864)
+62.25 oscillator#533->gain#532
+62.25 oscillator#533.start(64.2864)
+62.25 oscillator#533.stop(64.78)
+62.25 oscillator#533.frequency.linearRampToValueAtTime(195.2279,64.4614)
+62.25 oscillator#533.frequency.linearRampToValueAtTime(162.6899,64.73)
+62.25 new gain#534
+62.25 gain#534.gain=0.2357
+62.25 gain#534->gain#511
+62.25 new oscillator#535
+62.25 oscillator#535.type=sawtooth
+62.25 oscillator#535.frequency.setValueAtTime(182.9102,64.2839)
+62.25 oscillator#535->gain#534
+62.25 oscillator#535.start(64.2839)
+62.25 oscillator#535.stop(64.78)
+62.25 oscillator#535.frequency.linearRampToValueAtTime(219.4922,64.4589)
+62.25 oscillator#535.frequency.linearRampToValueAtTime(182.9102,64.73)
+62.25 new gain#536
+62.25 gain#536.gain=0.2357
+62.25 gain#536->gain#511
+62.25 new oscillator#537
+62.25 oscillator#537.type=sawtooth
+62.25 oscillator#537.frequency.setValueAtTime(197.283,64.2717)
+62.25 oscillator#537->gain#536
+62.25 oscillator#537.start(64.2717)
+62.25 oscillator#537.stop(64.78)
+62.25 oscillator#537.frequency.linearRampToValueAtTime(236.7396,64.4467)
+62.25 oscillator#537.frequency.linearRampToValueAtTime(197.283,64.73)
+62.25 new gain#538
+62.25 gain#538.gain=0.2357
+62.25 gain#538->gain#511
+62.25 new oscillator#539
+62.25 oscillator#539.type=sawtooth
+62.25 oscillator#539.frequency.setValueAtTime(172.2009,64.2366)
+62.25 oscillator#539->gain#538
+62.25 oscillator#539.start(64.2366)
+62.25 oscillator#539.stop(64.78)
+62.25 oscillator#539.frequency.linearRampToValueAtTime(206.641,64.4116)
+62.25 oscillator#539.frequency.linearRampToValueAtTime(172.2009,64.73)
+62.25 new gain#540
+62.25 gain#540.gain=0.2357
+62.25 gain#540->gain#511
+62.25 new oscillator#541
+62.25 oscillator#541.type=sawtooth
+62.25 oscillator#541.frequency.setValueAtTime(156.0827,64.2607)
+62.25 oscillator#541->gain#540
+62.25 oscillator#541.start(64.2607)
+62.25 oscillator#541.stop(64.78)
+62.25 oscillator#541.frequency.linearRampToValueAtTime(187.2992,64.4357)
+62.25 oscillator#541.frequency.linearRampToValueAtTime(156.0827,64.73)
+62.25 new gain#542
+62.25 gain#542.gain=0.2357
+62.25 gain#542->gain#511
+62.25 new oscillator#543
+62.25 oscillator#543.type=sawtooth
+62.25 oscillator#543.frequency.setValueAtTime(176.1003,64.2853)
+62.25 oscillator#543->gain#542
+62.25 oscillator#543.start(64.2853)
+62.25 oscillator#543.stop(64.78)
+62.25 oscillator#543.frequency.linearRampToValueAtTime(211.3204,64.4603)
+62.25 oscillator#543.frequency.linearRampToValueAtTime(176.1003,64.73)
+62.25 new gain#544
+62.25 gain#544.gain=0.2357
+62.25 gain#544->gain#511
+62.25 new oscillator#545
+62.25 oscillator#545.type=sawtooth
+62.25 oscillator#545.frequency.setValueAtTime(152.9937,64.2512)
+62.25 oscillator#545->gain#544
+62.25 oscillator#545.start(64.2512)
+62.25 oscillator#545.stop(64.78)
+62.25 oscillator#545.frequency.linearRampToValueAtTime(183.5924,64.4262)
+62.25 oscillator#545.frequency.linearRampToValueAtTime(152.9937,64.73)
+62.25 new gain#546
+62.25 gain#546.gain=0.2357
+62.25 gain#546->gain#511
+62.25 new oscillator#547
+62.25 oscillator#547.type=sawtooth
+62.25 oscillator#547.frequency.setValueAtTime(165.1562,64.2422)
+62.25 oscillator#547->gain#546
+62.25 oscillator#547.start(64.2422)
+62.25 oscillator#547.stop(64.78)
+62.25 oscillator#547.frequency.linearRampToValueAtTime(198.1875,64.4172)
+62.25 oscillator#547.frequency.linearRampToValueAtTime(165.1562,64.73)
+62.25 new gain#548
+62.25 gain#548.gain=0.2357
+62.25 gain#548->gain#511
+62.25 new oscillator#549
+62.25 oscillator#549.type=sawtooth
+62.25 oscillator#549.frequency.setValueAtTime(163.9207,64.2468)
+62.25 oscillator#549->gain#548
+62.25 oscillator#549.start(64.2468)
+62.25 oscillator#549.stop(64.78)
+62.25 oscillator#549.frequency.linearRampToValueAtTime(196.7048,64.4218)
+62.25 oscillator#549.frequency.linearRampToValueAtTime(163.9207,64.73)
+62.25 new gain#550
+62.25 gain#550.gain=0.2357
+62.25 gain#550->gain#511
+62.25 new oscillator#551
+62.25 oscillator#551.type=sawtooth
+62.25 oscillator#551.frequency.setValueAtTime(188.9841,64.2576)
+62.25 oscillator#551->gain#550
+62.25 oscillator#551.start(64.2576)
+62.25 oscillator#551.stop(64.78)
+62.25 oscillator#551.frequency.linearRampToValueAtTime(226.781,64.4326)
+62.25 oscillator#551.frequency.linearRampToValueAtTime(188.9841,64.73)
+62.25 new gain#552
+62.25 gain#552.gain=0.2357
+62.25 gain#552->gain#511
+62.25 new oscillator#553
+62.25 oscillator#553.type=sawtooth
+62.25 oscillator#553.frequency.setValueAtTime(199.1532,64.2462)
+62.25 oscillator#553->gain#552
+62.25 oscillator#553.start(64.2462)
+62.25 oscillator#553.stop(64.78)
+62.25 oscillator#553.frequency.linearRampToValueAtTime(238.9838,64.4212)
+62.25 oscillator#553.frequency.linearRampToValueAtTime(199.1532,64.73)
+62.25 new buffersource#554
+62.25 buffersource#554.buffer=buffer#1
+62.25 buffersource#554.start(64.23,1.7651)
+62.25 buffersource#554.stop(64.78)
+62.25 new gain#555
+62.25 gain#555.gain=0.25
+62.25 gain#555->gain#511
+62.25 buffersource#554->gain#555
+62.25 new gain#556
+62.25 gain#556.gain.setValueAtTime(0,64.23)
+62.25 gain#556.gain.linearRampToValueAtTime(0.44,64.233)
+62.25 gain#556.gain.exponentialRampToValueAtTime(0.0001,64.95)
+62.25 gain#556->gain#382
+62.25 new oscillator#557
+62.25 oscillator#557.type=sine
+62.25 oscillator#557.frequency.setValueAtTime(83.7,64.23)
+62.25 oscillator#557->gain#556
+62.25 oscillator#557.start(64.23)
+62.25 oscillator#557.stop(65)
+62.25 oscillator#557.frequency.exponentialRampToValueAtTime(62,64.3)
+62.25 new gain#558
+62.25 gain#558.gain.setValueAtTime(0,64.23)
+62.25 gain#558.gain.linearRampToValueAtTime(0.1848,64.233)
+62.25 gain#558.gain.exponentialRampToValueAtTime(0.0001,64.566)
+62.25 gain#558->gain#382
+62.25 new oscillator#559
+62.25 oscillator#559.type=sine
+62.25 oscillator#559.frequency.setValueAtTime(133.083,64.23)
+62.25 oscillator#559->gain#558
+62.25 oscillator#559.start(64.23)
+62.25 oscillator#559.stop(64.616)
+62.25 oscillator#559.frequency.exponentialRampToValueAtTime(98.58,64.3)
+62.25 new gain#560
+62.25 gain#560.gain.setValueAtTime(0,64.23)
+62.25 gain#560.gain.linearRampToValueAtTime(0.088,64.233)
+62.25 gain#560.gain.exponentialRampToValueAtTime(0.0001,64.454)
+62.25 gain#560->gain#382
+62.25 new oscillator#561
+62.25 oscillator#561.type=sine
+62.25 oscillator#561.frequency.setValueAtTime(179.118,64.23)
+62.25 oscillator#561->gain#560
+62.25 oscillator#561.start(64.23)
+62.25 oscillator#561.stop(64.504)
+62.25 oscillator#561.frequency.exponentialRampToValueAtTime(132.68,64.3)
+62.25 new gain#562
+62.25 gain#562.gain.setValueAtTime(0,64.23)
+62.25 gain#562.gain.linearRampToValueAtTime(0.044,64.233)
+62.25 gain#562.gain.exponentialRampToValueAtTime(0.0001,64.374)
+62.25 gain#562->gain#382
+62.25 new oscillator#563
+62.25 oscillator#563.type=sine
+62.25 oscillator#563.frequency.setValueAtTime(221.805,64.23)
+62.25 oscillator#563->gain#562
+62.25 oscillator#563.start(64.23)
+62.25 oscillator#563.stop(64.424)
+62.25 oscillator#563.frequency.exponentialRampToValueAtTime(164.3,64.3)
+62.25 new gain#564
+62.25 gain#564.gain.setValueAtTime(0,64.23)
+62.25 gain#564.gain.linearRampToValueAtTime(0.022,64.233)
+62.25 gain#564.gain.exponentialRampToValueAtTime(0.0001,64.326)
+62.25 gain#564->gain#382
+62.25 new oscillator#565
+62.25 oscillator#565.type=sine
+62.25 oscillator#565.frequency.setValueAtTime(267.84,64.23)
+62.25 oscillator#565->gain#564
+62.25 oscillator#565.start(64.23)
+62.25 oscillator#565.stop(64.376)
+62.25 oscillator#565.frequency.exponentialRampToValueAtTime(198.4,64.3)
+62.25 new gain#566
+62.25 gain#566.gain.setValueAtTime(0,64.23)
+62.25 gain#566.gain.linearRampToValueAtTime(0.4,64.231)
+62.25 gain#566.gain.exponentialRampToValueAtTime(0.0001,64.51)
+62.25 gain#566->gain#382
+62.25 new biquadfilter#567
+62.25 biquadfilter#567.type=lowpass
+62.25 biquadfilter#567.frequency=170
+62.25 biquadfilter#567.Q=0.8
+62.25 biquadfilter#567.gain=0
+62.25 biquadfilter#567->gain#566
+62.25 new buffersource#568
+62.25 buffersource#568.buffer=buffer#1
+62.25 buffersource#568.start(64.23,1.7651)
+62.25 buffersource#568.stop(64.58)
+62.25 buffersource#568->biquadfilter#567
+62.25 new gain#569
+62.25 gain#569.gain.setValueAtTime(0,64.23)
+62.25 gain#569.gain.linearRampToValueAtTime(0.24,64.231)
+62.25 gain#569.gain.exponentialRampToValueAtTime(0.0001,64.26)
+62.25 gain#569->gain#382
+62.25 new biquadfilter#570
+62.25 biquadfilter#570.type=lowpass
+62.25 biquadfilter#570.frequency=2200
+62.25 biquadfilter#570.Q=0.7
+62.25 biquadfilter#570.gain=0
+62.25 biquadfilter#570->gain#569
+62.25 new buffersource#571
+62.25 buffersource#571.buffer=buffer#1
+62.25 buffersource#571.start(64.23,1.7651)
+62.25 buffersource#571.stop(64.33)
+62.25 buffersource#571->biquadfilter#570
+62.25 new gain#572
+62.25 gain#572.gain.setValueAtTime(0,64.7)
+62.25 gain#572.gain.linearRampToValueAtTime(0.5,64.76)
+62.25 gain#572.gain.setValueAtTime(0.5,64.856)
+62.25 gain#572.gain.linearRampToValueAtTime(0,64.94)
+62.25 gain#572->gain#382
+62.25 new gain#573
+62.25 new biquadfilter#574
+62.25 biquadfilter#574.type=bandpass
+62.25 biquadfilter#574.Q=6
+62.25 biquadfilter#574.frequency.setValueAtTime(480,64.7)
+62.25 biquadfilter#574.frequency.linearRampToValueAtTime(320,64.868)
+62.25 gain#573->biquadfilter#574
+62.25 new gain#575
+62.25 gain#575.gain=4
+62.25 gain#575->gain#572
+62.25 biquadfilter#574->gain#575
+62.25 new biquadfilter#576
+62.25 biquadfilter#576.type=bandpass
+62.25 biquadfilter#576.Q=14
+62.25 biquadfilter#576.frequency.setValueAtTime(1800,64.7)
+62.25 biquadfilter#576.frequency.linearRampToValueAtTime(2250,64.868)
+62.25 gain#573->biquadfilter#576
+62.25 new gain#577
+62.25 gain#577.gain=2
+62.25 gain#577->gain#572
+62.25 biquadfilter#576->gain#577
+62.25 new biquadfilter#578
+62.25 biquadfilter#578.type=bandpass
+62.25 biquadfilter#578.Q=16
+62.25 biquadfilter#578.frequency.setValueAtTime(2550,64.7)
+62.25 biquadfilter#578.frequency.linearRampToValueAtTime(3000,64.868)
+62.25 gain#573->biquadfilter#578
+62.25 new gain#579
+62.25 gain#579.gain=1
+62.25 gain#579->gain#572
+62.25 biquadfilter#578->gain#579
+62.25 new gain#580
+62.25 gain#580.gain=0.5774
+62.25 gain#580->gain#573
+62.25 new oscillator#581
+62.25 oscillator#581.type=sawtooth
+62.25 oscillator#581.frequency.setValueAtTime(189.5867,64.7009)
+62.25 oscillator#581->gain#580
+62.25 oscillator#581.start(64.7009)
+62.25 oscillator#581.stop(64.99)
+62.25 oscillator#581.frequency.linearRampToValueAtTime(227.504,64.7849)
+62.25 oscillator#581.frequency.linearRampToValueAtTime(189.5867,64.94)
+62.25 new gain#582
+62.25 gain#582.gain=0.5774
+62.25 gain#582->gain#573
+62.25 new oscillator#583
+62.25 oscillator#583.type=sawtooth
+62.25 oscillator#583.frequency.setValueAtTime(222.5439,64.7331)
+62.25 oscillator#583->gain#582
+62.25 oscillator#583.start(64.7331)
+62.25 oscillator#583.stop(64.99)
+62.25 oscillator#583.frequency.linearRampToValueAtTime(267.0527,64.8171)
+62.25 oscillator#583.frequency.linearRampToValueAtTime(222.5439,64.94)
+62.25 new gain#584
+62.25 gain#584.gain=0.5774
+62.25 gain#584->gain#573
+62.25 new oscillator#585
+62.25 oscillator#585.type=sawtooth
+62.25 oscillator#585.frequency.setValueAtTime(205.3529,64.7207)
+62.25 oscillator#585->gain#584
+62.25 oscillator#585.start(64.7207)
+62.25 oscillator#585.stop(64.99)
+62.25 oscillator#585.frequency.linearRampToValueAtTime(246.4235,64.8047)
+62.25 oscillator#585.frequency.linearRampToValueAtTime(205.3529,64.94)
+62.25 new buffersource#586
+62.25 buffersource#586.buffer=buffer#1
+62.25 buffersource#586.start(64.7,1.939)
+62.25 buffersource#586.stop(64.99)
+62.25 new gain#587
+62.25 gain#587.gain=0.25
+62.25 gain#587->gain#573
+62.25 buffersource#586->gain#587
+62.25 new gain#588
+62.25 gain#588.gain.setValueAtTime(0,65.04)
+62.25 gain#588.gain.linearRampToValueAtTime(0.55,65.1)
+62.25 gain#588.gain.setValueAtTime(0.55,65.196)
+62.25 gain#588.gain.linearRampToValueAtTime(0,65.28)
+62.25 gain#588->gain#382
+62.25 new gain#589
+62.25 new biquadfilter#590
+62.25 biquadfilter#590.type=bandpass
+62.25 biquadfilter#590.Q=6
+62.25 biquadfilter#590.frequency.setValueAtTime(480,65.04)
+62.25 biquadfilter#590.frequency.linearRampToValueAtTime(320,65.208)
+62.25 gain#589->biquadfilter#590
+62.25 new gain#591
+62.25 gain#591.gain=4
+62.25 gain#591->gain#588
+62.25 biquadfilter#590->gain#591
+62.25 new biquadfilter#592
+62.25 biquadfilter#592.type=bandpass
+62.25 biquadfilter#592.Q=14
+62.25 biquadfilter#592.frequency.setValueAtTime(1800,65.04)
+62.25 biquadfilter#592.frequency.linearRampToValueAtTime(2250,65.208)
+62.25 gain#589->biquadfilter#592
+62.25 new gain#593
+62.25 gain#593.gain=2
+62.25 gain#593->gain#588
+62.25 biquadfilter#592->gain#593
+62.25 new biquadfilter#594
+62.25 biquadfilter#594.type=bandpass
+62.25 biquadfilter#594.Q=16
+62.25 biquadfilter#594.frequency.setValueAtTime(2550,65.04)
+62.25 biquadfilter#594.frequency.linearRampToValueAtTime(3000,65.208)
+62.25 gain#589->biquadfilter#594
+62.25 new gain#595
+62.25 gain#595.gain=1
+62.25 gain#595->gain#588
+62.25 biquadfilter#594->gain#595
+62.25 new gain#596
+62.25 gain#596.gain=0.5774
+62.25 gain#596->gain#589
+62.25 new oscillator#597
+62.25 oscillator#597.type=sawtooth
+62.25 oscillator#597.frequency.setValueAtTime(170.1425,65.0405)
+62.25 oscillator#597->gain#596
+62.25 oscillator#597.start(65.0405)
+62.25 oscillator#597.stop(65.33)
+62.25 oscillator#597.frequency.linearRampToValueAtTime(204.171,65.1245)
+62.25 oscillator#597.frequency.linearRampToValueAtTime(170.1425,65.28)
+62.25 new gain#598
+62.25 gain#598.gain=0.5774
+62.25 gain#598->gain#589
+62.25 new oscillator#599
+62.25 oscillator#599.type=sawtooth
+62.25 oscillator#599.frequency.setValueAtTime(195.406,65.053)
+62.25 oscillator#599->gain#598
+62.25 oscillator#599.start(65.053)
+62.25 oscillator#599.stop(65.33)
+62.25 oscillator#599.frequency.linearRampToValueAtTime(234.4872,65.137)
+62.25 oscillator#599.frequency.linearRampToValueAtTime(195.406,65.28)
+62.25 new gain#600
+62.25 gain#600.gain=0.5774
+62.25 gain#600->gain#589
+62.25 new oscillator#601
+62.25 oscillator#601.type=sawtooth
+62.25 oscillator#601.frequency.setValueAtTime(210.8194,65.0999)
+62.25 oscillator#601->gain#600
+62.25 oscillator#601.start(65.0999)
+62.25 oscillator#601.stop(65.33)
+62.25 oscillator#601.frequency.linearRampToValueAtTime(252.9833,65.1839)
+62.25 oscillator#601.frequency.linearRampToValueAtTime(210.8194,65.28)
+62.25 new buffersource#602
+62.25 buffersource#602.buffer=buffer#1
+62.25 buffersource#602.start(65.04,0.0648)
+62.25 buffersource#602.stop(65.33)
+62.25 new gain#603
+62.25 gain#603.gain=0.25
+62.25 gain#603->gain#589
+62.25 buffersource#602->gain#603
+62.25 new gain#604
+62.25 gain#604.gain.setValueAtTime(0,65.38)
+62.25 gain#604.gain.linearRampToValueAtTime(1,65.44)
+62.25 gain#604.gain.setValueAtTime(1,65.705)
+62.25 gain#604.gain.linearRampToValueAtTime(0,65.88)
+62.25 gain#604->gain#382
+62.25 new gain#605
+62.25 new biquadfilter#606
+62.25 biquadfilter#606.type=bandpass
+62.25 biquadfilter#606.Q=6
+62.25 biquadfilter#606.frequency.setValueAtTime(520,65.38)
+62.25 gain#605->biquadfilter#606
+62.25 new gain#607
+62.25 gain#607.gain=4
+62.25 gain#607->gain#604
+62.25 biquadfilter#606->gain#607
+62.25 new biquadfilter#608
+62.25 biquadfilter#608.type=bandpass
+62.25 biquadfilter#608.Q=9
+62.25 biquadfilter#608.frequency.setValueAtTime(880,65.38)
+62.25 gain#605->biquadfilter#608
+62.25 new gain#609
+62.25 gain#609.gain=2.8
+62.25 gain#609->gain#604
+62.25 biquadfilter#608->gain#609
+62.25 new biquadfilter#610
+62.25 biquadfilter#610.type=bandpass
+62.25 biquadfilter#610.Q=16
+62.25 biquadfilter#610.frequency.setValueAtTime(2500,65.38)
+62.25 gain#605->biquadfilter#610
+62.25 new gain#611
+62.25 gain#611.gain=0.48
+62.25 gain#611->gain#604
+62.25 biquadfilter#610->gain#611
+62.25 new gain#612
+62.25 gain#612.gain=0.2357
+62.25 gain#612->gain#605
+62.25 new oscillator#613
+62.25 oscillator#613.type=sawtooth
+62.25 oscillator#613.frequency.setValueAtTime(151.2438,65.4121)
+62.25 oscillator#613->gain#612
+62.25 oscillator#613.start(65.4121)
+62.25 oscillator#613.stop(65.93)
+62.25 oscillator#613.frequency.linearRampToValueAtTime(181.4925,65.5871)
+62.25 oscillator#613.frequency.linearRampToValueAtTime(151.2438,65.88)
+62.25 new gain#614
+62.25 gain#614.gain=0.2357
+62.25 gain#614->gain#605
+62.25 new oscillator#615
+62.25 oscillator#615.type=sawtooth
+62.25 oscillator#615.frequency.setValueAtTime(172.8805,65.4234)
+62.25 oscillator#615->gain#614
+62.25 oscillator#615.start(65.4234)
+62.25 oscillator#615.stop(65.93)
+62.25 oscillator#615.frequency.linearRampToValueAtTime(207.4566,65.5984)
+62.25 oscillator#615.frequency.linearRampToValueAtTime(172.8805,65.88)
+62.25 new gain#616
+62.25 gain#616.gain=0.2357
+62.25 gain#616->gain#605
+62.25 new oscillator#617
+62.25 oscillator#617.type=sawtooth
+62.25 oscillator#617.frequency.setValueAtTime(159.9145,65.4168)
+62.25 oscillator#617->gain#616
+62.25 oscillator#617.start(65.4168)
+62.25 oscillator#617.stop(65.93)
+62.25 oscillator#617.frequency.linearRampToValueAtTime(191.8974,65.5918)
+62.25 oscillator#617.frequency.linearRampToValueAtTime(159.9145,65.88)
+62.25 new gain#618
+62.25 gain#618.gain=0.2357
+62.25 gain#618->gain#605
+62.25 new oscillator#619
+62.25 oscillator#619.type=sawtooth
+62.25 oscillator#619.frequency.setValueAtTime(186.3518,65.4205)
+62.25 oscillator#619->gain#618
+62.25 oscillator#619.start(65.4205)
+62.25 oscillator#619.stop(65.93)
+62.25 oscillator#619.frequency.linearRampToValueAtTime(223.6222,65.5955)
+62.25 oscillator#619.frequency.linearRampToValueAtTime(186.3518,65.88)
+62.25 new gain#620
+62.25 gain#620.gain=0.2357
+62.25 gain#620->gain#605
+62.25 new oscillator#621
+62.25 oscillator#621.type=sawtooth
+62.25 oscillator#621.frequency.setValueAtTime(161.2739,65.3931)
+62.25 oscillator#621->gain#620
+62.25 oscillator#621.start(65.3931)
+62.25 oscillator#621.stop(65.93)
+62.25 oscillator#621.frequency.linearRampToValueAtTime(193.5286,65.5681)
+62.25 oscillator#621.frequency.linearRampToValueAtTime(161.2739,65.88)
+62.25 new gain#622
+62.25 gain#622.gain=0.2357
+62.25 gain#622->gain#605
+62.25 new oscillator#623
+62.25 oscillator#623.type=sawtooth
+62.25 oscillator#623.frequency.setValueAtTime(193.0964,65.3834)
+62.25 oscillator#623->gain#622
+62.25 oscillator#623.start(65.3834)
+62.25 oscillator#623.stop(65.93)
+62.25 oscillator#623.frequency.linearRampToValueAtTime(231.7157,65.5584)
+62.25 oscillator#623.frequency.linearRampToValueAtTime(193.0964,65.88)
+62.25 new gain#624
+62.25 gain#624.gain=0.2357
+62.25 gain#624->gain#605
+62.25 new oscillator#625
+62.25 oscillator#625.type=sawtooth
+62.25 oscillator#625.frequency.setValueAtTime(142.1079,65.4362)
+62.25 oscillator#625->gain#624
+62.25 oscillator#625.start(65.4362)
+62.25 oscillator#625.stop(65.93)
+62.25 oscillator#625.frequency.linearRampToValueAtTime(170.5294,65.6112)
+62.25 oscillator#625.frequency.linearRampToValueAtTime(142.1079,65.88)
+62.25 new gain#626
+62.25 gain#626.gain=0.2357
+62.25 gain#626->gain#605
+62.25 new oscillator#627
+62.25 oscillator#627.type=sawtooth
+62.25 oscillator#627.frequency.setValueAtTime(162.7483,65.413)
+62.25 oscillator#627->gain#626
+62.25 oscillator#627.start(65.413)
+62.25 oscillator#627.stop(65.93)
+62.25 oscillator#627.frequency.linearRampToValueAtTime(195.2979,65.588)
+62.25 oscillator#627.frequency.linearRampToValueAtTime(162.7483,65.88)
+62.25 new gain#628
+62.25 gain#628.gain=0.2357
+62.25 gain#628->gain#605
+62.25 new oscillator#629
+62.25 oscillator#629.type=sawtooth
+62.25 oscillator#629.frequency.setValueAtTime(183.5802,65.3926)
+62.25 oscillator#629->gain#628
+62.25 oscillator#629.start(65.3926)
+62.25 oscillator#629.stop(65.93)
+62.25 oscillator#629.frequency.linearRampToValueAtTime(220.2962,65.5676)
+62.25 oscillator#629.frequency.linearRampToValueAtTime(183.5802,65.88)
+62.25 new gain#630
+62.25 gain#630.gain=0.2357
+62.25 gain#630->gain#605
+62.25 new oscillator#631
+62.25 oscillator#631.type=sawtooth
+62.25 oscillator#631.frequency.setValueAtTime(166.2119,65.3955)
+62.25 oscillator#631->gain#630
+62.25 oscillator#631.start(65.3955)
+62.25 oscillator#631.stop(65.93)
+62.25 oscillator#631.frequency.linearRampToValueAtTime(199.4543,65.5705)
+62.25 oscillator#631.frequency.linearRampToValueAtTime(166.2119,65.88)
+62.25 new gain#632
+62.25 gain#632.gain=0.2357
+62.25 gain#632->gain#605
+62.25 new oscillator#633
+62.25 oscillator#633.type=sawtooth
+62.25 oscillator#633.frequency.setValueAtTime(153.0375,65.4007)
+62.25 oscillator#633->gain#632
+62.25 oscillator#633.start(65.4007)
+62.25 oscillator#633.stop(65.93)
+62.25 oscillator#633.frequency.linearRampToValueAtTime(183.645,65.5757)
+62.25 oscillator#633.frequency.linearRampToValueAtTime(153.0375,65.88)
+62.25 new gain#634
+62.25 gain#634.gain=0.2357
+62.25 gain#634->gain#605
+62.25 new oscillator#635
+62.25 oscillator#635.type=sawtooth
+62.25 oscillator#635.frequency.setValueAtTime(184.0291,65.4232)
+62.25 oscillator#635->gain#634
+62.25 oscillator#635.start(65.4232)
+62.25 oscillator#635.stop(65.93)
+62.25 oscillator#635.frequency.linearRampToValueAtTime(220.8349,65.5982)
+62.25 oscillator#635.frequency.linearRampToValueAtTime(184.0291,65.88)
+62.25 new gain#636
+62.25 gain#636.gain=0.2357
+62.25 gain#636->gain#605
+62.25 new oscillator#637
+62.25 oscillator#637.type=sawtooth
+62.25 oscillator#637.frequency.setValueAtTime(147.7824,65.4263)
+62.25 oscillator#637->gain#636
+62.25 oscillator#637.start(65.4263)
+62.25 oscillator#637.stop(65.93)
+62.25 oscillator#637.frequency.linearRampToValueAtTime(177.3389,65.6013)
+62.25 oscillator#637.frequency.linearRampToValueAtTime(147.7824,65.88)
+62.25 new gain#638
+62.25 gain#638.gain=0.2357
+62.25 gain#638->gain#605
+62.25 new oscillator#639
+62.25 oscillator#639.type=sawtooth
+62.25 oscillator#639.frequency.setValueAtTime(189.3686,65.4165)
+62.25 oscillator#639->gain#638
+62.25 oscillator#639.start(65.4165)
+62.25 oscillator#639.stop(65.93)
+62.25 oscillator#639.frequency.linearRampToValueAtTime(227.2423,65.5915)
+62.25 oscillator#639.frequency.linearRampToValueAtTime(189.3686,65.88)
+62.25 new gain#640
+62.25 gain#640.gain=0.2357
+62.25 gain#640->gain#605
+62.25 new oscillator#641
+62.25 oscillator#641.type=sawtooth
+62.25 oscillator#641.frequency.setValueAtTime(196.0065,65.4181)
+62.25 oscillator#641->gain#640
+62.25 oscillator#641.start(65.4181)
+62.25 oscillator#641.stop(65.93)
+62.25 oscillator#641.frequency.linearRampToValueAtTime(235.2078,65.5931)
+62.25 oscillator#641.frequency.linearRampToValueAtTime(196.0065,65.88)
+62.25 new gain#642
+62.25 gain#642.gain=0.2357
+62.25 gain#642->gain#605
+62.25 new oscillator#643
+62.25 oscillator#643.type=sawtooth
+62.25 oscillator#643.frequency.setValueAtTime(148.3484,65.3921)
+62.25 oscillator#643->gain#642
+62.25 oscillator#643.start(65.3921)
+62.25 oscillator#643.stop(65.93)
+62.25 oscillator#643.frequency.linearRampToValueAtTime(178.0181,65.5671)
+62.25 oscillator#643.frequency.linearRampToValueAtTime(148.3484,65.88)
+62.25 new gain#644
+62.25 gain#644.gain=0.2357
+62.25 gain#644->gain#605
+62.25 new oscillator#645
+62.25 oscillator#645.type=sawtooth
+62.25 oscillator#645.frequency.setValueAtTime(174.0805,65.4093)
+62.25 oscillator#645->gain#644
+62.25 oscillator#645.start(65.4093)
+62.25 oscillator#645.stop(65.93)
+62.25 oscillator#645.frequency.linearRampToValueAtTime(208.8966,65.5843)
+62.25 oscillator#645.frequency.linearRampToValueAtTime(174.0805,65.88)
+62.25 new gain#646
+62.25 gain#646.gain=0.2357
+62.25 gain#646->gain#605
+62.25 new oscillator#647
+62.25 oscillator#647.type=sawtooth
+62.25 oscillator#647.frequency.setValueAtTime(184.4038,65.4063)
+62.25 oscillator#647->gain#646
+62.25 oscillator#647.start(65.4063)
+62.25 oscillator#647.stop(65.93)
+62.25 oscillator#647.frequency.linearRampToValueAtTime(221.2846,65.5813)
+62.25 oscillator#647.frequency.linearRampToValueAtTime(184.4038,65.88)
+62.25 new buffersource#648
+62.25 buffersource#648.buffer=buffer#1
+62.25 buffersource#648.start(65.38,0.1906)
+62.25 buffersource#648.stop(65.93)
+62.25 new gain#649
+62.25 gain#649.gain=0.25
+62.25 gain#649->gain#605
+62.25 buffersource#648->gain#649
+62.25 new gain#650
+62.25 gain#650.gain.setValueAtTime(0,65.38)
+62.25 gain#650.gain.linearRampToValueAtTime(0.44,65.383)
+62.25 gain#650.gain.exponentialRampToValueAtTime(0.0001,66.1)
+62.25 gain#650->gain#382
+62.25 new oscillator#651
+62.25 oscillator#651.type=sine
+62.25 oscillator#651.frequency.setValueAtTime(83.7,65.38)
+62.25 oscillator#651->gain#650
+62.25 oscillator#651.start(65.38)
+62.25 oscillator#651.stop(66.15)
+62.25 oscillator#651.frequency.exponentialRampToValueAtTime(62,65.45)
+62.25 new gain#652
+62.25 gain#652.gain.setValueAtTime(0,65.38)
+62.25 gain#652.gain.linearRampToValueAtTime(0.1848,65.383)
+62.25 gain#652.gain.exponentialRampToValueAtTime(0.0001,65.716)
+62.25 gain#652->gain#382
+62.25 new oscillator#653
+62.25 oscillator#653.type=sine
+62.25 oscillator#653.frequency.setValueAtTime(133.083,65.38)
+62.25 oscillator#653->gain#652
+62.25 oscillator#653.start(65.38)
+62.25 oscillator#653.stop(65.766)
+62.25 oscillator#653.frequency.exponentialRampToValueAtTime(98.58,65.45)
+62.25 new gain#654
+62.25 gain#654.gain.setValueAtTime(0,65.38)
+62.25 gain#654.gain.linearRampToValueAtTime(0.088,65.383)
+62.25 gain#654.gain.exponentialRampToValueAtTime(0.0001,65.604)
+62.25 gain#654->gain#382
+62.25 new oscillator#655
+62.25 oscillator#655.type=sine
+62.25 oscillator#655.frequency.setValueAtTime(179.118,65.38)
+62.25 oscillator#655->gain#654
+62.25 oscillator#655.start(65.38)
+62.25 oscillator#655.stop(65.654)
+62.25 oscillator#655.frequency.exponentialRampToValueAtTime(132.68,65.45)
+62.25 new gain#656
+62.25 gain#656.gain.setValueAtTime(0,65.38)
+62.25 gain#656.gain.linearRampToValueAtTime(0.044,65.383)
+62.25 gain#656.gain.exponentialRampToValueAtTime(0.0001,65.524)
+62.25 gain#656->gain#382
+62.25 new oscillator#657
+62.25 oscillator#657.type=sine
+62.25 oscillator#657.frequency.setValueAtTime(221.805,65.38)
+62.25 oscillator#657->gain#656
+62.25 oscillator#657.start(65.38)
+62.25 oscillator#657.stop(65.574)
+62.25 oscillator#657.frequency.exponentialRampToValueAtTime(164.3,65.45)
+62.25 new gain#658
+62.25 gain#658.gain.setValueAtTime(0,65.38)
+62.25 gain#658.gain.linearRampToValueAtTime(0.022,65.383)
+62.25 gain#658.gain.exponentialRampToValueAtTime(0.0001,65.476)
+62.25 gain#658->gain#382
+62.25 new oscillator#659
+62.25 oscillator#659.type=sine
+62.25 oscillator#659.frequency.setValueAtTime(267.84,65.38)
+62.25 oscillator#659->gain#658
+62.25 oscillator#659.start(65.38)
+62.25 oscillator#659.stop(65.526)
+62.25 oscillator#659.frequency.exponentialRampToValueAtTime(198.4,65.45)
+62.25 new gain#660
+62.25 gain#660.gain.setValueAtTime(0,65.38)
+62.25 gain#660.gain.linearRampToValueAtTime(0.4,65.381)
+62.25 gain#660.gain.exponentialRampToValueAtTime(0.0001,65.66)
+62.25 gain#660->gain#382
+62.25 new biquadfilter#661
+62.25 biquadfilter#661.type=lowpass
+62.25 biquadfilter#661.frequency=170
+62.25 biquadfilter#661.Q=0.8
+62.25 biquadfilter#661.gain=0
+62.25 biquadfilter#661->gain#660
+62.25 new buffersource#662
+62.25 buffersource#662.buffer=buffer#1
+62.25 buffersource#662.start(65.38,0.1906)
+62.25 buffersource#662.stop(65.73)
+62.25 buffersource#662->biquadfilter#661
+62.25 new gain#663
+62.25 gain#663.gain.setValueAtTime(0,65.38)
+62.25 gain#663.gain.linearRampToValueAtTime(0.24,65.381)
+62.25 gain#663.gain.exponentialRampToValueAtTime(0.0001,65.41)
+62.25 gain#663->gain#382
+62.25 new biquadfilter#664
+62.25 biquadfilter#664.type=lowpass
+62.25 biquadfilter#664.frequency=2200
+62.25 biquadfilter#664.Q=0.7
+62.25 biquadfilter#664.gain=0
+62.25 biquadfilter#664->gain#663
+62.25 new buffersource#665
+62.25 buffersource#665.buffer=buffer#1
+62.25 buffersource#665.start(65.38,0.1906)
+62.25 buffersource#665.stop(65.48)
+62.25 buffersource#665->biquadfilter#664

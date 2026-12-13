@@ -74,6 +74,10 @@ _Avoid_: weather (that's rain and falling snow)
 The sounds of a town going about its own day, heard now and then from where they happen: a temple bell on the hour, footsteps, the night watch on its rounds. It is never about an agent; the chimes and responders' cues are. Each sheet chooses its own, and City's is silent. It can be switched off as a setting.
 _Avoid_: ambient bed, background noise, music (that's the score)
 
+**Score**:
+A theme's music, made in the browser as it plays rather than recorded: the park's band organ, and each of Japan's eras' tunes, one by day and one after dark. It plays under the music setting and its volume, never under the sound effects'.
+_Avoid_: soundtrack, tracks (those are recordings, which a score never uses)
+
 **Town**:
 What stands on one project's lot, kept by the server so every page sees the same: in City a block, in a race the hall and what's around it. A town is kept once and dressed by whichever Town-flow sheet is showing: every sheet dresses the same towns, and switching sheets changes how they're drawn, never what stands in them.
 _Avoid_: block (outside City), base
