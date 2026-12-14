@@ -20,6 +20,10 @@ _Avoid_: City's art style, City style, inked style
 Chats you've put together and named, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
 
+**Drop target**:
+A building you can drop a dragged building on to put its chat in a **Group**: another chat's building, on any lot or box, and a subagent's small copy, which counts as its chat's. A hall, a landmark and empty ground are not: empty ground within the lot is where a building is moved to.
+_Avoid_: drop zone, target building
+
 **Figure**:
 A person drawn on the map: a Park guest, staff or rider, a City café regular, a race's worker. Every theme's figures share one body and pose; what tells them apart is their kit.
 _Avoid_: sprite, person, unit, minion
