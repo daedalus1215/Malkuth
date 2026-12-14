@@ -159,8 +159,8 @@ const STYLE = `
 #proto-menu .pm-title .lp { color: var(--muted); font-size: 11px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
 #proto-menu .pm-head { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); padding: 6px 10px 2px; }
 #proto-menu .pm-sep { height: 1px; background: var(--line); margin: 4px 6px; }
-#proto-menu .pm-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit;
-  background: none; border: 0; border-radius: var(--r-sm); padding: 5px 10px; cursor: pointer; position: relative; }
+#proto-menu .pm-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: inherit; user-select: none;
+  background: none; border: 0; border-radius: var(--r-sm); padding: 5px 10px; cursor: pointer; position: relative; outline: none; }
 #proto-menu .pm-item:hover, #proto-menu .pm-item.cur { background: var(--hi-strong); }
 #proto-menu .pm-item .lb { flex: 1; }
 #proto-menu .pm-item kbd { font-size: 10px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
@@ -217,7 +217,7 @@ function ensureDom() {
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('.pm-item, .pm-verbs button');
     if (!b || b.classList.contains('grey')) return;
-    if (b.dataset.sub) { b.classList.toggle('open'); return; }
+    if (b.dataset.sub && !e.target.closest('.pm-sub')) { b.classList.toggle('open'); return; }
     const id = b.dataset.id;
     close();
     onAct?.(id);
@@ -250,9 +250,9 @@ function close() { if (menu) { menu.hidden = true; menu.innerHTML = ''; } }
 
 const itemHtml = (it) => {
   const cls = `pm-item${it.grey ? ' grey' : ''}${it.danger ? ' danger' : ''}${it.primary ? ' primary' : ''}`;
-  const sub = it.sub ? `<span class="more">▸</span><div class="pm-sub">${it.sub.map((s) => `<button type="button" class="pm-item" data-id="${esc(s.id)}" ${s.hue != null ? `style="--gh:${s.hue}"` : ''}>${s.hue != null ? '<span class="hue"></span>' : ''}<span class="lb">${esc(s.label)}</span></button>`).join('')}</div>` : '';
-  return `<button type="button" class="${cls}" data-id="${esc(it.id)}" ${it.sub ? 'data-sub="1"' : ''} ${it.grey ? `title="${esc(it.grey)}" aria-disabled="true"` : ''} tabindex="-1">
-    <span class="lb">${esc(it.label)}${it.about ? ` <small>· ${esc(it.about)}</small>` : ''}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}${sub}</button>`;
+  const sub = it.sub ? `<span class="more">▸</span><div class="pm-sub" role="menu">${it.sub.map((s) => `<div role="menuitem" tabindex="-1" class="pm-item" data-id="${esc(s.id)}" ${s.hue != null ? `style="--gh:${s.hue}"` : ''}>${s.hue != null ? '<span class="hue"></span>' : ''}<span class="lb">${esc(s.label)}</span></div>`).join('')}</div>` : '';
+  return `<div role="menuitem" class="${cls}" data-id="${esc(it.id)}" ${it.sub ? 'data-sub="1" aria-haspopup="menu"' : ''} ${it.grey ? `title="${esc(it.grey)}" aria-disabled="true"` : ''} tabindex="-1">
+    <span class="lb">${esc(it.label)}${it.about ? ` <small>· ${esc(it.about)}</small>` : ''}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ''}${sub}</div>`;
 };
 
 /** A: flat, with separators. */
