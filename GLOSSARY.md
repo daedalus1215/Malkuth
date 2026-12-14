@@ -25,7 +25,7 @@ What a **Group**'s members' buildings wear on the map, in the group's colour, so
 _Avoid_: outline, highlight, badge
 
 **Chat menu**:
-The one menu of what you can do to a chat (pin it, put it in or take it out of a **Group**, rename it, mark it unread, open its terminal or its folder), reached by right-clicking its row in a list or its building on the map. Empty ground keeps the lot's own menu.
+The one menu of what you can do to a chat (pin it, put it in or take it out of a **Group**, rename it, mark it unread, copy its last prompt, open its terminal or its folder; a past session's resumes it), reached by right-clicking its row in either list or its building on the map. Which menu you get follows the chat, running or past, never the list you were in. Empty ground keeps the lot's own menu.
 _Avoid_: context menu, row menu, right-click menu
 
 **Drop target**:
