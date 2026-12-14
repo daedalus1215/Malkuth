@@ -33,7 +33,7 @@ A building you can drop a dragged building on to put its chat in a **Group**: an
 _Avoid_: drop zone, target building
 
 **Sectioning**:
-How the Agents list is cut into folding sections, by one axis at a time: your **Groups** (with Not in a group at the tail), project, box, harness or state, or none. Chosen as a setting; the groups are the default.
+How the Agents list is cut into folding sections, by one axis at a time: your **Groups** (with Not in a group at the tail), project (a **Lot**), box, harness or state, or none. Chosen on the list and in Options; the groups are the default. The rail of boxes is not an axis: it only picks which box's chats are in the list.
 _Avoid_: group by (a **Group** is something you made), sort, view (that's the map's)
 
 **Prompt history**:
