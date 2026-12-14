@@ -17,12 +17,28 @@ The art style City, Japan and Park share: flat-faced, each thing outlined in a d
 _Avoid_: City's art style, City style, inked style
 
 **Group**:
-Chats you've put together and named, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
+Chats you've put together and named, from the list or by dropping one building onto another on the map, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
+
+**Group flag**:
+What a **Group**'s members' buildings wear on the map, in the group's colour, so a group reads at a glance and across lots. Each sheet draws its own: City a pennant, Japan a *nobori* banner, a race a pennant on the tower, Park's on the ride. It carries no name; the name is in the building's tag.
+_Avoid_: outline, highlight, badge
+
+**Chat menu**:
+The one menu of what you can do to a chat (pin it, put it in or take it out of a **Group**, rename it, mark it unread, open its terminal or its folder), reached by right-clicking its row in a list or its building on the map. Empty ground keeps the lot's own menu.
+_Avoid_: context menu, row menu, right-click menu
 
 **Drop target**:
 A building you can drop a dragged building on to put its chat in a **Group**: another chat's building, on any lot or box, and a subagent's small copy, which counts as its chat's. A hall, a landmark and empty ground are not: empty ground within the lot is where a building is moved to.
 _Avoid_: drop zone, target building
+
+**Sectioning**:
+How the Agents list is cut into folding sections, by one axis at a time: your **Groups** (with Not in a group at the tail), project, box, harness or state, or none. Chosen as a setting; the groups are the default.
+_Avoid_: group by (a **Group** is something you made), sort, view (that's the map's)
+
+**Prompt history**:
+What you've said to a chat, kept by the server so it outlasts a reload, stepped through in the message box with ↑ and ↓ or browsed and searched from it, for one chat or across all of them.
+_Avoid_: command history, history (that's the panel of past sessions)
 
 **Figure**:
 A person drawn on the map: a Park guest, staff or rider, a City café regular, a race's worker. Every theme's figures share one body and pose; what tells them apart is their kit.
