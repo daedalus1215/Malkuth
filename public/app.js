@@ -35,6 +35,9 @@ import { ticketIcon } from './app/words.js';
 import { renderBuildPick, selectLot, lotCommand, bindBuildPick } from './app/buildings.js';
 import { showLot, bindLots } from './app/lots.js';
 import { connect } from './app/live.js';
+import { bindPrototypeMenu } from './app/prototype-chat-menu.js'; // PROTOTYPE (ticket #49): on with ?variant=
+
+let protoMenu = () => false;
 
 const store = {
   agents: [],
@@ -99,7 +102,7 @@ const world = new World($('#world'), {
     select(id);
     answer(id);
   },
-  onPlotMenu: (plot, x, y) => showLot(plot, x, y),
+  onPlotMenu: (plot, x, y) => protoMenu(x, y) || showLot(plot, x, y), // PROTOTYPE: a chat's building gets the chat menu
   onSelectPlot: (ids, plot, x, y) => {
     // a theme whose console has a card for a lot (the park's): the hall itself is picked out, and a second click on it
     // is its menu
@@ -276,6 +279,7 @@ setInterval(() => {
 const buildPick = $('#build-pick');
 bindBuildPick();
 bindLots();
+protoMenu = bindPrototypeMenu(world); // PROTOTYPE (ticket #49)
 
 // ---------- live connection ----------
 
