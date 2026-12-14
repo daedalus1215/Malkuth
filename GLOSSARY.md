@@ -40,6 +40,10 @@ _Avoid_: group by (a **Group** is something you made), sort, view (that's the ma
 What you've said to a chat, kept by the server so it outlasts a reload, stepped through in the message box with ↑ and ↓ or browsed and searched from it, for one chat or across all of them.
 _Avoid_: command history, history (that's the panel of past sessions)
 
+**Site**:
+Where a chat's building stands on its lot once you've put it there, or its session is done with: kept by the server so every page and sheet has it there, going with the lot when the lot moves, and following the chat across `/clear` and a restart as its **Group** does. It outlasts the chat; only taking the building down removes it.
+_Avoid_: position, placement, station (where the layout puts a building nobody has moved), slot (that's a lot's spot on the map)
+
 **Figure**:
 A person drawn on the map: a Park guest, staff or rider, a City café regular, a race's worker. Every theme's figures share one body and pose; what tells them apart is their kit.
 _Avoid_: sprite, person, unit, minion
