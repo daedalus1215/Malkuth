@@ -3,6 +3,9 @@
 import { iso, poly } from '../draw.js';
 import { PLOT, BUSY, theme } from '../world.js';
 
+import { RAISE } from './proto-drag.js'; // PROTOTYPE (ticket #51)
+import { softShadow } from '../draw.js';
+
 const drawing = {
   /** The sprite's feet on screen. */
   feet(e) {
@@ -121,6 +124,12 @@ const drawing = {
     }
     const ents = [...this.ents.values()].filter((e) => e.gx != null);
     for (const e of ents) {
+      // PROTOTYPE (ticket #51): a lifted building rises where it stands, or rides under the pointer
+      const L = this.lift;
+      if (L?.ids.includes(e.id)) {
+        add(theme.stationDepth?.(e) ?? e.gx + e.gy, () => this.drawLifted(ctx, e, L));
+        continue;
+      }
       add(theme.stationDepth?.(e) ?? e.gx + e.gy, () => this.drawStation(ctx, e));
       add(e.pos ? e.pos[0] + e.pos[1] + 0.01 : e.gx + e.gy + 1.01, () => this.drawAgent(ctx, e));
     }
@@ -153,6 +162,7 @@ const drawing = {
       ctx.restore();
     }
     if (pl?.rally && pl.res) this.drawRally(ctx, this.plots.get(pl.rally), pl.res.at, pl.res.ok ? 0.9 : 0.4);
+    this.drawLiftMarks(ctx); // PROTOTYPE (ticket #51)
     if (pl?.lot && pl.res?.ox != null) {
       // where the lot would go: its ground, outlined, green where it can, red where it can't
       const { ox, oy, ok } = pl.res;
@@ -191,6 +201,19 @@ const drawing = {
       ctx.restore();
     }
 
+    // PROTOTYPE (ticket #51): the ring filling under the pointer while a press is held (variant B)
+    if (this.holding) {
+      const k = Math.min(1, (performance.now() - this.holding.t0) / this.holding.dur);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(this.holding.x, this.holding.y, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffd34d';
+      ctx.beginPath(); ctx.arc(this.holding.x, this.holding.y, 14, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      this.wake();
+    }
     // the box being dragged out (shift and drag), as the game draws it
     if (this.box) {
       const { x0, y0, x1, y1 } = this.box;
@@ -201,6 +224,99 @@ const drawing = {
       ctx.lineWidth = 1.5;
       ctx.strokeRect(Math.min(x0, x1) + 0.5, Math.min(y0, y1) + 0.5, Math.abs(x1 - x0), Math.abs(y1 - y0));
     }
+  },
+
+  // ---------- PROTOTYPE (ticket #51): the lifted building ----------
+
+  /** Where lifted ent e's building is drawn: the world delta from where it stands (A: none; B, C: under the pointer). */
+  liftDelta(e, L) {
+    if (!L.carry) return [0, 0];
+    const d = [L.at[0] - L.grab[0], L.at[1] - L.grab[1]];
+    const [ax, ay] = iso(e.gx, e.gy);
+    const [bx, by] = iso(e.gx + d[0], e.gy + d[1]);
+    return [bx - ax, by - ay];
+  },
+
+  /** A lifted building: a soft shadow on the ground where it hangs, the building raised over it, half-seen while carried. */
+  drawLifted(ctx, e, L) {
+    const [dx, dy] = this.liftDelta(e, L);
+    const up = RAISE * Math.min(1, (performance.now() - L.since) / 120); // (it rises over 120 ms)
+    const [fx, fy] = this.feet(e);
+    ctx.save();
+    softShadow(ctx, fx + dx, fy + dy + 4, 44, 20, 0.35);
+    ctx.translate(dx, dy - up);
+    ctx.globalAlpha = L.carry ? 0.8 : 1;
+    this.drawStation(ctx, e);
+    ctx.restore();
+    if (L.carry) { // a dashed footprint where it stood
+      const [cx, cy] = [e.gx - 0.4, e.gy - 1.55];
+      const f = 1.8;
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      [iso(cx, cy), iso(cx + f, cy), iso(cx + f, cy + f), iso(cx, cy + f)].forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (up < RAISE) this.wake();
+  },
+
+  /** While lifted: each building's footprint where it would land (green or red), or the drop target ringed, and a word by the pointer. */
+  drawLiftMarks(ctx) {
+    const L = this.lift;
+    if (!L) return;
+    if (L.target) {
+      const t = this.ents.get(L.target);
+      if (t) {
+        const [x, y] = this.feet(t);
+        ctx.save();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#7aa2ff';
+        ctx.setLineDash([8, 5]);
+        ctx.lineDashOffset = -(this.t * 40) % 13;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 8, 1.8 * 32 + 14, 1.8 * 16 + 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      for (const id of L.ids) {
+        const r = L.res[id];
+        if (!r?.spot) continue;
+        const [x0, y0] = r.spot;
+        const f = r.foot || 1;
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = r.ok && L.ok ? 'rgba(110,230,120,0.95)' : 'rgba(240,90,80,0.95)';
+        ctx.fillStyle = r.ok && L.ok ? 'rgba(110,230,120,0.22)' : 'rgba(240,90,80,0.18)';
+        ctx.beginPath();
+        [iso(x0, y0), iso(x0 + f, y0), iso(x0 + f, y0 + f), iso(x0, y0 + f)].forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // the word by the pointer, in screen space
+    const word = L.target ? L.label : L.ok ? (L.ids.length > 1 ? `Move ${L.ids.length}` : 'Move here') : (L.why || "Can't put it there");
+    if (L.sx != null) {
+      const dpr = devicePixelRatio || 1;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = '600 12px system-ui, sans-serif';
+      const w = ctx.measureText(word).width + 16;
+      const [x, y] = [L.sx + 16, L.sy + 18];
+      ctx.fillStyle = L.target ? 'rgba(122,162,255,0.95)' : L.ok ? 'rgba(110,230,120,0.95)' : 'rgba(240,90,80,0.95)';
+      ctx.beginPath(); ctx.roundRect(x, y, w, 22, 6); ctx.fill();
+      ctx.fillStyle = '#101418';
+      ctx.fillText(word, x + 8, y + 15);
+      ctx.restore();
+    }
+    this.wake();
   },
 
   /** On the ground: the rally points of the lots of those picked out. */

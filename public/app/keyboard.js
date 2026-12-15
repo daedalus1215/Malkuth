@@ -138,7 +138,7 @@ function bindKeys() {
     else if (k === 'Escape') {
       // placing a site: Esc just stops that; then a map view, back to the normal map; then the park's build menu; then
       // a hall picked out (its menu first, if that's open); otherwise the chat the keys go to closes
-      if (!world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) {
+      if (!world.cancelLift?.() && !world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) { // PROTOTYPE (ticket #51): Esc drops a lifted building back
         const ap = activePanel();
         if (store.lot && !store.selected) { if (lotPop.hidden) pickOutLot(); }
         else if (!ap || ap === panel) select(null);

@@ -35,6 +35,7 @@ import { ticketIcon } from './app/words.js';
 import { renderBuildPick, selectLot, lotCommand, bindBuildPick } from './app/buildings.js';
 import { showLot, bindLots } from './app/lots.js';
 import { connect } from './app/live.js';
+import { mountBar as mountProtoBar } from './world/proto-drag.js'; // PROTOTYPE (ticket #51)
 
 const store = {
   agents: [],
@@ -153,7 +154,20 @@ const world = new World($('#world'), {
   onPlaced: (id) => chime('ack', id),
   onPlacing: () => renderBuildPick(),
   onPlaceFail: (why) => toast(why, true),
-  onMoved: () => toast('Moved'),
+  onMoved: (lot, id, ids) => toast(ids?.length > 1 ? `Moved ${ids.length} · Undo (stub)` : 'Moved · Undo (stub)'),
+  // PROTOTYPE (ticket #51): what a drop on another building would do, in words, and the stub of doing it
+  onDropLabel: (ids, targetId) => {
+    const t = lookup(targetId);
+    const g = (store.groups || []).find((x) => x.members.includes(t?.key));
+    const who = ids.length > 1 ? `${ids.length} chats` : (lookup(ids[0])?.title || lookup(ids[0])?.name || 'it');
+    return g ? `${who} → join ${g.name}` : `Group ${who} with ${t?.title || t?.name || '?'}`;
+  },
+  onDropOn: (ids, targetId) => {
+    const t = lookup(targetId);
+    const g = (store.groups || []).find((x) => x.members.includes(t?.key));
+    toast(`Prototype: would ${g ? `put ${ids.length > 1 ? ids.length + ' chats' : 'it'} in ${g.name}` : `make a new group with ${t?.title || t?.name}`} · Undo (stub)`);
+  },
+  onLift: () => {},
   onRallyChange: (key, at) => postTowns({ rally: { [key]: at } }),
   onSlotChange: (key, slot) => postTowns({ slots: { [key]: slot } }), // (a lot moved: every page's map, the same)
   onRally: (key) => toast(`Rally point set: new agents in ${world.plots.get(key)?.name || 'this lot'} build near it`),
@@ -276,6 +290,7 @@ setInterval(() => {
 const buildPick = $('#build-pick');
 bindBuildPick();
 bindLots();
+mountProtoBar(); // PROTOTYPE (ticket #51)
 
 // ---------- live connection ----------
 
