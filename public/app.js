@@ -35,6 +35,7 @@ import { ticketIcon } from './app/words.js';
 import { renderBuildPick, selectLot, lotCommand, bindBuildPick } from './app/buildings.js';
 import { showLot, bindLots } from './app/lots.js';
 import { connect } from './app/live.js';
+import { bindPrototypePrompts } from './app/prototype-prompt-history.js'; // PROTOTYPE (ticket #50): on with ?prompts=
 
 const store = {
   agents: [],
@@ -276,6 +277,7 @@ setInterval(() => {
 const buildPick = $('#build-pick');
 bindBuildPick();
 bindLots();
+bindPrototypePrompts(); // PROTOTYPE (ticket #50)
 
 // ---------- live connection ----------
 
