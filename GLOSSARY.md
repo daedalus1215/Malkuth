@@ -29,8 +29,12 @@ The one menu of what you can do to a chat (pin it, put it in or take it out of a
 _Avoid_: context menu, row menu, right-click menu
 
 **Drop target**:
-A building you can drop a dragged building on to put its chat in a **Group**: another chat's building, on any lot or box, and a subagent's small copy, which counts as its chat's. A hall, a landmark and empty ground are not: empty ground within the lot is where a building is moved to.
+A building you can drop a dragged building on to put its chat in a **Group**: another chat's building, on any lot or box, a sleeping one's too, and a subagent's small copy, which counts as its chat's. A hall, a landmark, an ended session's building and empty ground are not: empty ground within the lot is where a building is moved to.
 _Avoid_: drop zone, target building
+
+**Lift**:
+A chat's building taken up off its **Site** by a hold on it and carried under the pointer until it's let go: on its own lot's ground it moves there, on a **Drop target** its chat joins a **Group**, and anywhere else, or on Esc, it goes back. A lifted building that is selected takes the selected buildings on its lot up with it, and they land together or not at all.
+_Avoid_: grab, pick up, carry (what a lifted building does under the pointer, not the act), move (one of the two outcomes)
 
 **Sectioning**:
 How the Agents list is cut into folding sections, by one axis at a time: your **Groups** (with Not in a group at the tail), project (a **Lot**), box, harness or state, or none. Chosen on the list and in Options; the groups are the default. The rail of boxes is not an axis: it only picks which box's chats are in the list.
