@@ -16,6 +16,10 @@ _Avoid_: look (that's a tower's chosen kind and crown), visual style
 The art style City, Japan and Park share: flat-faced, each thing outlined in a darker shade of its own colour (never black), going darker and bluer at night, like an inked field guide. It belongs to no one theme. City, Japan and Park draw it in 2D, in code; Warcraft Town models it in 3D with three.js, solids lit in the same light bands and outlined in the same ink. Its shared 2D code, the line (`ink.js`) and the night tint (`dim.js`), lives in `public/fieldguide/`; its shared 3D code, three.js (vendored), the renderer (`solid.js`) and the bake cache (`bake.js`), lives in `public/solid/`, used by Warcraft Town and by Japan's modelled people; each theme sets its zoom and darkness.
 _Avoid_: City's art style, City style, inked style
 
+**Chat**:
+An agent session as the lists and the map know it: named, in a **Group** if you've put it in one, with a **Prompt history** and, once you've moved it or it's done, a **Site**. It stays one chat when its session changes under it — on `/clear` or `/resume`, and, in a **Group**, when a new session starts in its folder; otherwise a new session is a new chat. Its past sessions are resumed from History.
+_Avoid_: session (one run of a chat, which a chat can have several of), agent (the process), conversation
+
 **Group**:
 Chats you've put together and named, from the list or by dropping one building onto another on the map, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
@@ -40,8 +44,12 @@ _Avoid_: grab, pick up, carry (what a lifted building does under the pointer, no
 How the Agents list is cut into folding sections, by one axis at a time: your **Groups** (with Not in a group at the tail), project (a **Lot**), box, harness or state, or none. Chosen on the list and in Options; the groups are the default. The rail of boxes is not an axis: it only picks which box's chats are in the list.
 _Avoid_: group by (a **Group** is something you made), sort, view (that's the map's)
 
+**Prompt**:
+One thing you said to a chat: a message sent from its box or typed in its terminal, or an order it was sent. A shell line (`!`) and a slash command are not prompts. Kept with its time; saying the same thing twice keeps two.
+_Avoid_: message (the box's text before it's sent), input, query
+
 **Prompt history**:
-What you've said to a chat, kept by the server so it outlasts a reload, stepped through in the message box with ↑ and ↓ or browsed and searched from it, for one chat or across all of them.
+What you've said to a chat, kept by the server so it outlasts a reload, stepped through in the message box with ↑ and ↓ or browsed and searched from it, for one chat or across all of them. It runs across a chat's sessions: a **Prompt** said before a `/clear` is still in it.
 _Avoid_: command history, history (that's the panel of past sessions)
 
 **Site**:
