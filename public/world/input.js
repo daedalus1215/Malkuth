@@ -26,6 +26,7 @@ const input = {
         if (h?.id && this.liftable(h.id)) {
           const v = protoVariant();
           down.liftId = h.id;
+          this.hooks.onHover?.(null); // (the tooltip goes while you hold)
           if (v.hold) {
             this.holding = v.cue ? { x: e.clientX, y: e.clientY, t0: performance.now(), dur: v.hold } : null;
             const d = down;

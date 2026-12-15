@@ -309,7 +309,7 @@ const drawing = {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.font = '600 12px system-ui, sans-serif';
       const w = ctx.measureText(word).width + 16;
-      const [x, y] = [L.sx + 16, L.sy + 18];
+      const [x, y] = [Math.min(L.sx + 16, this.W - w - 8), Math.min(L.sy + 18, this.H - 30)];
       ctx.fillStyle = L.target ? 'rgba(122,162,255,0.95)' : L.ok ? 'rgba(110,230,120,0.95)' : 'rgba(240,90,80,0.95)';
       ctx.beginPath(); ctx.roundRect(x, y, w, 22, 6); ctx.fill();
       ctx.fillStyle = '#101418';
