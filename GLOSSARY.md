@@ -29,8 +29,12 @@ What a **Group**'s members' buildings wear on the map, in the group's colour, so
 _Avoid_: outline, highlight, badge
 
 **Chat menu**:
-The one menu of what you can do to a chat (pin it, put it in or take it out of a **Group**, rename it, mark it unread, copy its last prompt, open its terminal or its folder; a past session's resumes it), reached by right-clicking its row in either list or its building on the map. Which menu you get follows the chat, running or past, never the list you were in. Empty ground keeps the lot's own menu.
+The one menu of what you can do to a chat (pin it, put it in or take it out of a **Group**, rename it, mark it unread, copy its last prompt, open its terminal or its folder; a past session's resumes it), reached by right-clicking its row in either list or its building on the map, or on the selected chat with Shift+F10 or the Menu key. Which menu you get follows the chat, running or past, never the list you were in. Empty ground keeps the lot's own menu; a group's header has the menu for the group.
 _Avoid_: context menu, row menu, right-click menu
+
+**Shortcut sheet**:
+What `?` opens: the one list of every key and click, grouped by where you use it (on the map, a building, the selected agent, groups of chats, pinned chats, everywhere). The chat menu's keys, the **Lift** and the **Prompt history** are named there.
+_Avoid_: keys sheet, help dialog, cheat sheet
 
 **Drop target**:
 A building you can drop a dragged building on to put its chat in a **Group**: another chat's building, on any lot or box, a sleeping one's too, and a subagent's small copy, which counts as its chat's. A hall, a landmark, an ended session's building and empty ground are not: empty ground within the lot is where a building is moved to.
