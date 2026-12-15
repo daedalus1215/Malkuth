@@ -75,6 +75,21 @@ test('digestSession: a turn carried over from the day before; a day with no mess
   assert.equal(day.digestSession([{ kind: 'tool', t: t0, id: 'x', cat: 'read' }]), null);
 });
 
+test('digestSession: a stored prompt keeps 4000 characters; the digest prints 600', () => {
+  const t0 = day.bounds('2026-11-06')[0] + 9 * 60 * MIN;
+  const long = 'x'.repeat(5000);
+  const s = day.digestSession([
+    { kind: 'user', t: t0, text: long },
+    { kind: 'assistant', t: t0 + MIN, text: 'y'.repeat(5000) },
+  ]);
+  assert.equal(day.PROMPT_CHARS, 4000);
+  assert.equal(s.turns[0].prompt, `${'x'.repeat(3999)}…`);
+  assert.equal(s.turns[0].reply, `${'y'.repeat(799)}…`);
+  const md = day.digestMarkdown({ date: '2026-11-06', idleGapMs: day.IDLE_GAP_MS, totals: { sessions: 1, projects: 1, agentMs: MIN, wallMs: MIN }, projects: [{ project: 'demo', cwd: '/work/demo', sessions: ['claude:s1'], agentMs: MIN, wallMs: MIN, first: t0, last: t0 + MIN }], sessions: [{ key: 'claude:s1', harness: 'claude', sessionId: 's1', cwd: '/work/demo', project: 'demo', first: t0, last: t0 + MIN, activeMs: MIN, turns: s.turns }] });
+  assert.match(md, /"x{599}…"/, 'the digest still prints 600');
+  assert.ok(!md.includes('x'.repeat(601)));
+});
+
 test('summarizeDay: agent time adds agents up, wall time counts overlap once', () => {
   const h = (n) => n * 60 * MIN;
   const mk = (key, cwd, spans) => ({ key, cwd, project: path.basename(cwd), first: spans[0][0], last: spans[spans.length - 1][1], activeMs: day.spanMs(spans), spans, turns: [{ prompt: 'x' }] });

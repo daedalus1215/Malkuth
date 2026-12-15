@@ -79,6 +79,7 @@ try {
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const SCAN_MS = 1000;
 const WINDOW_MS = 4000;
+const DAYS_RANGE_MAX = 60; // the most days /api/days gives at once (the prompt history reads it)
 
 let trackers = new Map(); // agent id -> tracker (has .feed)
 let agents = [];
@@ -273,10 +274,16 @@ function scan() {
       // same process, new session (Claude's /clear): it's still the agent you named and gave orders to
       const was = keyById.get(snap.id);
       if (was && was !== snap.key) {
-        if (memory.follow(was, snap.key, now)) memory.save(now, true);
+        memory.succeed(was, snap.key, now); // (the prompt history's record of it: only when the new key is fresh)
+        memory.follow(was, snap.key, now);
+        memory.save(now, true);
+        publishTowns();
         orders.follow(was, snap.key);
       }
       keys.set(snap.id, snap.key);
+      // a chat that was cleared keeps the last prompt it was given until it says something itself
+      if (snap.lastPrompt) memory.ownPrompt(snap.key);
+      else snap.lastPrompt = memory.lastPromptOf(snap.key);
     }
     named(snap);
     snap.window = windowInfo(snap.pid);
@@ -435,7 +442,12 @@ async function changesFor(id, scope) {
 /** The groups' members follow their sessions (every box's agents, as the pages see them); saved and sent if that moved any. */
 function observeGroups(now = Date.now()) {
   const asleep = (combined('sleepers') || []).map((s) => s.key).filter(Boolean);
-  if (memory.groups.observe(combined('agents') || [], asleep, now)) groupsChanged(now);
+  // a member that moves to a new key takes its site's building with it (lib/groups.js `observe`)
+  let moved = false;
+  const changed = memory.groups.observe(combined('agents') || [], asleep, now, (from, to) => { if (memory.followSite(from, to)) moved = true; });
+  if (changed) groupsChanged(now);
+  else if (moved) memory.save(now, true);
+  if (moved) publishTowns();
 }
 
 /** The groups changed: saved, and every page told. */
@@ -915,12 +927,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/groups' && req.method === 'POST') {
-      // make, change or break up a group of chats; the chats by id, as the page knows them (an outpost's too)
+      // make, change or break up a group of chats; the chats by id, as the page knows them (an outpost's too), or a
+      // past session's, whose id is `sleep:<key>` and whose folder comes from its History row
       try {
         const body = await readJson(req);
         const g = memory.groups;
-        const known = [...(combined('agents') || []), ...(combined('sleepers') || [])];
-        const chats = (Array.isArray(body.ids) ? body.ids : []).map((id) => known.find((a) => a.id === id)).filter((a) => a?.key);
+        const known = [...(combined('agents') || []), ...(combined('sleepers') || []), ...(combined('rested') || [])];
+        const chatOf = (id) => {
+          const hit = known.find((a) => a.id === id);
+          if (hit?.key) return hit;
+          const key = String(id).startsWith('sleep:') ? String(id).slice(6) : String(id);
+          const past = sessions.resolve(key);
+          return past ? { key: past.key, cwd: past.cwd } : null;
+        };
+        const chats = (Array.isArray(body.ids) ? body.ids : []).map(chatOf).filter((a) => a?.key);
         const group = String(body.group || '');
         let made = null;
         if (body.action === 'create') {
@@ -1109,6 +1129,39 @@ const server = http.createServer(async (req, res) => {
         const liveByKey = new Map((mine ? agents : combined('agents') || []).filter((a) => a.key && !a.lost).map((a) => [a.key, a.id]));
         for (const s of d.sessions) s.liveId = liveByKey.get(s.key) || null;
         sendJson(res, 200, { ok: true, today: day.dateKey(), ...d });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
+    if (p === '/api/days' && req.method === 'GET') {
+      // A range of days with the text of every turn, as /api/day gives one day: what the prompt history reads
+      // (the popover and the rows' last-prompt lines). /api/week and /api/metrics keep stripping the text.
+      // ?days=N&end=DATE (7 by default), or ?start=DATE&end=DATE; own=1: this box's own, for a hub (lib/outposts.js).
+      try {
+        const today = day.dateKey();
+        const wantedEnd = url.searchParams.get('end') || today;
+        day.bounds(wantedEnd); // (before asking the outposts about it)
+        const end = wantedEnd > today ? today : wantedEnd;
+        let dates;
+        if (url.searchParams.get('start')) {
+          dates = day.datesBetween(url.searchParams.get('start'), end);
+          if (!dates.length) throw new Error('That range ends before it starts');
+          if (dates.length > DAYS_RANGE_MAX) throw new Error(`Use a range of at most ${DAYS_RANGE_MAX} days`);
+        } else {
+          dates = day.rangeDates(end, Math.min(DAYS_RANGE_MAX, Math.max(1, Number(url.searchParams.get('days')) || 7)));
+        }
+        const mine = url.searchParams.get('own') === '1' || !outposts.list.length;
+        const theirs = mine ? { days: {}, succession: {} } : await outposts.rangeDaysOf(dates);
+        const days = day.readDays(dates, today, theirs.days);
+        const liveByKey = new Map((mine ? agents : combined('agents') || []).filter((a) => a.key && !a.lost).map((a) => [a.key, a.id]));
+        for (const d of days) for (const s of d.sessions) s.liveId = liveByKey.get(s.key) || null;
+        sendJson(res, 200, {
+          ok: true, today, dates,
+          // a chat's sessions under one process: old key -> new key (lib/state.js `succeed`), for joining its prompts
+          succession: { ...memory.successionView(), ...theirs.succession },
+          days: days.filter((d) => d.date <= today).map((d) => ({ date: d.date, projects: d.projects, sessions: d.sessions })),
+        });
       } catch (e) {
         sendJson(res, 400, { ok: false, error: errMsg(e) });
       }
