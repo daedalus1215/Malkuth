@@ -69,6 +69,18 @@ test('groups: a session already running beside a member, or in a group of its ow
   assert.deepEqual(g.byId(b.id).members.map((m) => m.key), ['mine']);
 });
 
+test('groups: a member that moves to a new key is reported, so its site goes with it', () => {
+  const g = new Groups();
+  const a = g.create('a', [ag('c:1', 'old', '/repo')], T);
+  const moved = [];
+  g.observe([ag('c:1', 'old', '/repo')], [], T, (from, to) => moved.push([from, to]));
+  g.observe([ag('c:1', 'new', '/repo')], [], T + 1000, (from, to) => moved.push([from, to])); // /clear
+  g.observe([], ['new'], T + 5000); // it exits (asleep)
+  g.observe([ag('c:2', 'next', '/repo', T + 8000)], ['new'], T + 9000, (from, to) => moved.push([from, to])); // a restart in its folder
+  assert.deepEqual(moved, [['old', 'new'], ['new', 'next']]);
+  assert.deepEqual(g.byId(a.id).members.map((m) => m.key), ['next']);
+});
+
 test('groups: a member long gone is forgotten; one asleep is kept', () => {
   const g = new Groups();
   const a = g.create('a', [ag('c:1', 'gone'), ag('c:2', 'asleep')], T);
