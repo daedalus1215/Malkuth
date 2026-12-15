@@ -475,6 +475,7 @@ function choose(i) {
   const text = boxRoot?.querySelector('#c-text');
   if (!text) return;
   const had = text.value.trim();
+  const replaced = text.value;
   let next = r.text;
   if (prefs.pick === 'append' && had) next = `${text.value.replace(/\s+$/, '')}\n\n${r.text}`;
   text.value = next;
@@ -482,6 +483,8 @@ function choose(i) {
   close();
   text.focus();
   text.setSelectionRange(text.value.length, text.value.length);
+  // replace: what it replaced is the draft ↓ brings back (and ↑ steps back from the picked one)
+  if (prefs.pick !== 'append') panelOf(boxRoot)?.history?.picked(r.text, replaced);
 }
 
 /** The key from a message box: open or close it. */

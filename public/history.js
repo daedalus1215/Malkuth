@@ -24,6 +24,16 @@ export class PromptHistory {
     this.done();
   }
 
+  /**
+   * PROTOTYPE (ticket #50): a prompt picked from the popover. It is in the box as if it were the newest one said,
+   * and what it replaced is the draft ↓ past it brings back. (A said prompt, so ↑ steps back from it too.)
+   */
+  picked(text, replaced) {
+    this.add(text);
+    this.at = this.list.length - 1;
+    this.draft = String(replaced ?? '');
+  }
+
   /** A prompt said: the newest now. Said again, it moves up to newest rather than coming back twice. */
   add(text) {
     const s = String(text ?? '').trim();
