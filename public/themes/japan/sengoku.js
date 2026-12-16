@@ -87,6 +87,7 @@ SENGOKU.agentShadows = B.shadows; // (for the ward's shadows, under its keep's)
 SENGOKU.features = {
   ...CITY.features,
   building: { ...CITY.features.building, drawStation: B.drawStation, drawAgent: B.drawAgent, changeLook: B.changeLook, lookHas: B.lookHas, growthOf: B.growthOf },
+  flag: { drawFlag: B.drawFlag }, // (a group's mark: a nobori by each of its chats' buildings)
   headquarters: {
     ...CITY.features.headquarters,
     drawPlotShadow: (ctx, p, o) => { (zoneOf(p.key) === 'industry' ? drawWorksOfficeShadow : hqShadow)(ctx, p, o); B.shadows(ctx, p); }, // (the keep's, and each yagura's)

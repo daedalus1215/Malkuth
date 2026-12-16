@@ -19,6 +19,7 @@ function humanKey(city, { carpark = 'horses' } = {}) {
       asleep: '"z z" over it, the tower darkened',
     },
     bubbles: null,
+    flag: { sign: 'Pennant off a tower\'s top', says: 'Its chat is in a group: every chat in the group flies its colour. Point at the tower, or select it, for the group\'s name on its tag.' },
     growing: { sign: 'Scaffold on a tower', unit: 'step', card: 'dust puffing as it rises', says: 'A tower rises with its agent\'s tokens: built up in scaffold, then each storey above the battlements in sixths, to the scout tower, the guard tower and its top tier; dust puffs while its agent works on it. A tier reached on screen plays its upgrade.' },
     works: null,
     traffic: { sign: 'Peasants, the cart and supply runs', says: 'Peasants on foot, carrying a hammer, lumber or gold: more the more agents are at work, and the more land there is, half as many after dark. The cart for each waystone or barracks you\'ve built facing a road; supply runs (an ox wagon now and then) for each works at work; a peasant on the lumber run calling at each lumber mill. Click one: how many, and why.' },

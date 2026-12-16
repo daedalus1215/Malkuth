@@ -1,9 +1,10 @@
 // Japan's building hooks (Town flow's core feature: the agent's building), for an era: each agent's own building (Edo's
 // machiya, Sengoku's yagura), or its pagoda, where its station is; its picture in its panel; their shadows on the ward;
-// and Change look and Change crown by the era's look rules (kept under its own sheet). Where each stands is Town flow's
-// placement, as City's.
+// and Change look and Change crown by the era's look rules (kept under its own sheet); and its group's nobori. Where each
+// stands is Town flow's placement, as City's.
 import { iso, castShadow } from '../../draw.js';
-import { darkness } from '../../fieldguide/dim.js';
+import { darkness, dim } from '../../fieldguide/dim.js';
+import { inkPoly } from '../../fieldguide/ink.js';
 import { HARNESS, BUSY } from '../city/js/palette.js';
 import { AT, FOOT } from '../city/js/sites.js';
 import { drawPagoda, LADDER as PAGODA } from './pagoda.js';
@@ -67,6 +68,29 @@ function eraBuilding(sheet, cityFeatures, { draw, heightAt }) {
     },
     lookHas: L.lookHas,
     lookOf: L.lookOf,
+    /**
+     * Its group's flag (Town flow's flag): a nobori, the tall banner a shop stands out at its front, on its pole by the
+     * building's front corner, in the group's colour (color), its loops down the pole's side. No name on it.
+     */
+    drawFlag(ctx, e, { t, color }) {
+      const [x, y] = corner(e);
+      const [px, py] = iso(x + 0.15, y + FOOT + 0.2);
+      const tip = py - 50;
+      const sway = Math.sin(t * 2.1 + (e.seed || 0)) * 1.2;
+      ctx.beginPath(); // (its pole, and the crossbar the banner hangs from)
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, tip);
+      ctx.moveTo(px, tip + 2);
+      ctx.lineTo(px + 11, tip + 2);
+      ctx.strokeStyle = dim('#5a4632');
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      const [b0, b1] = [tip + 3, tip + 36];
+      inkPoly(ctx, [[px + 1, b0], [px + 11, b0], [px + 11 + sway, b1], [px + 1 + sway * 0.6, b1]], dim(color, 0.5)); // (a signal: the night reaches it halfway)
+      ctx.fillStyle = dim('#f1ece0'); // (the loops round the pole)
+      for (let i = 0; i < 4; i++) ctx.fillRect(px - 1, b0 + 3 + i * 8, 3, 2);
+    },
   };
 }
 

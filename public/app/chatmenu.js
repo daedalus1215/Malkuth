@@ -6,7 +6,7 @@
 import { STATE, getTheme } from '../world.js';
 import { esc, rosterOrder, postJson } from '../panel.js';
 import { PARTS, subjectOf, nameOf, chatItems, groupItems, pickItems, shown, jumpTo } from '../chatmenu.js';
-import { store, world, panel } from '../app.js';
+import { store, panel } from '../app.js';
 import { $, tildify } from './util.js';
 import { lookup } from './boxes.js';
 import { pins, openPin, togglePin, panelHooks, toast } from './panels.js';
@@ -16,7 +16,7 @@ import { picked } from './chrome.js';
 import { resumeOne, resumeHere, dismiss, demolish } from './sleepers.js';
 import { terminalHere, filesHere } from './lots.js';
 import { openLaunch } from './launch.js';
-import { makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups } from './groups.js';
+import { makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups, frameGroup } from './groups.js';
 
 const menu = () => $('#chat-menu');
 const HEAD = Object.fromEntries(PARTS);
@@ -216,7 +216,7 @@ function openForGroup(gid, x, y, keys = false) {
     switch (id) {
       case 'gOpen': openGroup(g.id, false); break;
       case 'gStacked': openGroup(g.id, true); break;
-      case 'gFrame': world.focusOnMany(live.map((a) => a.id)); break;
+      case 'gFrame': frameGroup(g.id); break; // (as a click on its header)
       case 'gPin': pinAll(live); break;
       case 'gRename': startRename(g.id); break;
       case 'gStop': stopAll(live); break;

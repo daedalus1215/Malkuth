@@ -81,7 +81,7 @@ export function keySections(drag = 'select') {
       rows: [
         ['Ctrl+click rows in the list, then Group them', 'make a group of those chats, and name it (a chat is in one group at most)'],
         ['Drag a row onto a group', 'add it (its header, or one of its rows); onto Not in a group: take it out'],
-        ['Click a group\'s header', 'fold it (its chats that need you still show)'],
+        ['Click a group\'s header', 'the map round to its chats; its caret folds it (a folded group\'s chats that need you still show)'],
         ['Double-click a group\'s name', 'rename it'],
         ['⧉ on a group\'s header', 'open the whole group: its chats side by side, picked out together (Shift: stacked two high)'],
         ['× on a group\'s header', 'break it up (its chats stay)'],

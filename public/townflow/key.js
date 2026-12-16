@@ -17,7 +17,7 @@ const BUSY = new Set(['thinking', 'tool', 'responding']);
 const SECTIONS = [['agents', 'Your agents'], ['ways', 'On the ways'], ['town', 'The town']];
 /** Each signal on the map, in order: [id, its section]. 'states' is a row for each state, under its sign. */
 const SIGNALS = [
-  ['state', 'agents'], ['states', 'agents'], ['bubbles', 'agents'], ['rings', 'agents'], ['growing', 'agents'], ['subagents', 'agents'], ['works', 'agents'],
+  ['state', 'agents'], ['states', 'agents'], ['bubbles', 'agents'], ['rings', 'agents'], ['flag', 'agents'], ['growing', 'agents'], ['subagents', 'agents'], ['works', 'agents'],
   ['traffic', 'ways'], ['fire', 'ways'], ['police', 'ways'], ['walkers', 'ways'], ['carpark', 'ways'], ['trains', 'ways'], ['boats', 'ways'],
   ['lit', 'town'], ['celebration', 'town'], ['cheer', 'town'], ['suburbs', 'town'],
 ];

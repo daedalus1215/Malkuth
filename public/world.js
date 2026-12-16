@@ -17,6 +17,7 @@ import { loop } from './world/loop.js';
 import { placing } from './world/placing.js';
 import { drawing } from './world/drawing.js';
 import { pieces } from './world/pieces.js';
+import { groups } from './world/groups.js';
 
 export { TW, TH, iso, hash, shade };
 
@@ -170,6 +171,9 @@ export class World {
     this.bounds = { minX: -3, maxX: 3, minY: -3, maxY: 3 };
     this.selected = null;
     this.hovered = null;
+    this.groupOfKey = new Map(); // (each chat's group by its session key: world/groups.js)
+    this.groupsOnMap = 'always';
+    this.litGroup = null;
     this.hits = [];
     this.insets = { left: 0, right: 0, top: 0, bottom: 0 };
     this.t = 0;
@@ -216,7 +220,7 @@ export class World {
 }
 
 // World's methods, by part, from world/ (each as the class had it): on its prototype, not enumerable, as a class's are
-for (const part of [news, layout, camera, input, loop, placing, drawing, pieces]) {
+for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups]) {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(part))) Object.defineProperty(World.prototype, k, { ...d, enumerable: false });
 }
 

@@ -421,7 +421,7 @@ function particle(e, cat) {
   return { x: x + 26, y: top + 14, g: glyphs[(Math.random() * glyphs.length) | 0], c: CAT_COLOR[cat] || CAT_COLOR.other, font: `600 10px ${MONO}` };
 }
 
-function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom }) {
+function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom, chip }) {
   const { x, y, top } = placeOf(e);
   const bob = Math.sin(t * 3 + (e.seed || 0)) * 2;
   const by = top - 6;
@@ -434,12 +434,34 @@ function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom }) {
   else if (vs === 'idle' || vs === 'asleep') zzz(ctx, x + 6, top + 4, k, t * (vs === 'asleep' ? 0.6 : 1), e.seed || 0);
   // its name under it, zoomed in; one done with only close up (as the city builds up, they'd crowd the map), or picked out
   if (zoom >= (vs === 'rested' ? 1.2 : 0.5) || selected || hovered) {
-    tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343' });
+    tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343', chip });
   }
 }
 
-/** Rings round the tower's foot: pulsing when it wants you, safety yellow when it's picked out. */
-function drawRings(ctx, e, { vs, t, selected, hovered }) {
+/**
+ * Its group's flag (Town flow's flag): a pennant on a mast off its roof, beside its beacon, in the group's colour
+ * (color), flying in the wind. No name on it: that's in its tag.
+ */
+function drawFlag(ctx, e, { t, color }) {
+  const { x, top } = placeOf(e);
+  const px = x - FOOT * 12;
+  const [foot, tip] = [top + 18, top - 12];
+  const wave = Math.sin(t * 3.2 + (e.seed || 0)) * 1.6;
+  ctx.beginPath();
+  ctx.moveTo(px, foot);
+  ctx.lineTo(px, tip - 2);
+  ctx.strokeStyle = dim('#4a505a');
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  inkPoly(ctx, [[px, tip], [px + 19, tip + 5 + wave], [px, tip + 10]], dim(color, 0.5)); // (a signal, as its beacon is: the night reaches it halfway)
+}
+
+/**
+ * Rings round the tower's foot: pulsing when it wants you, safety yellow when it's picked out; kin (a colour): one of
+ * a lit group's, a lesser ring in its colour.
+ */
+function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
   const { x, y } = placeOf(e);
   const [rx, ry] = [FOOT * 32 + 14, FOOT * 16 + 7];
   if (vs === 'blocked' || vs === 'done') {
@@ -459,7 +481,15 @@ function drawRings(ctx, e, { vs, t, selected, hovered }) {
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.setLineDash([]);
-  } else if (hovered) {
+    return;
+  }
+  if (kin) {
+    ellipse(ctx, x, y, rx - 4, ry - 2);
+    ctx.strokeStyle = alpha(kin, 0.9);
+    ctx.lineWidth = 1.75;
+    ctx.stroke();
+  }
+  if (hovered) {
     ellipse(ctx, x, y, rx - 2, ry - 1);
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 1.5;
@@ -469,7 +499,7 @@ function drawRings(ctx, e, { vs, t, selected, hovered }) {
 
 export {
   FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
-  drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings,
+  drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings, drawFlag,
 };
 
 onWear(() => PLACES.clear()); // (worn again: where each was last drawn, forgotten)

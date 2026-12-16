@@ -27,6 +27,9 @@ const pieces = {
     ctx.save();
     ctx.globalAlpha = fade;
     const hit = theme.drawStation(ctx, e, { vs, t: this.t, fade, goneFor, band: modelColor(e.a.model) });
+    // its group's flag on it, in the group's colour: each sheet's own (City's pennant, Japan's nobori, …)
+    const g = this.flagOf(e);
+    if (g) theme.drawFlag?.(ctx, e, { vs, t: this.t, color: g.color });
     ctx.restore();
     // a theme whose station is the agent's to click (the park's ride) says where it is on the screen
     if (hit?.x0 != null && e.gone == null) this.hits.push({ id: e.id, ...hit });
@@ -46,7 +49,8 @@ const pieces = {
     };
     ctx.save();
     ctx.globalAlpha = fade;
-    drawSprite(ctx, x, y, o, () => theme.drawRings(ctx, e, { vs, t: this.t, x, y, selected, hovered }));
+    const kin = this.kinOf(e); // (the rest of a lit group: a lesser ring in its colour)
+    drawSprite(ctx, x, y, o, () => theme.drawRings(ctx, e, { vs, t: this.t, x, y, selected, hovered, kin }));
     // its subagents: a theme's own (Park's, under Field guide), else small copies of it beside it
     const own = !!theme.drawMinions && (a.subagents || []).length > 0;
     if (own) theme.drawMinions(ctx, e, { t: this.t, pop, band: modelColor(a.model), subs: a.subagents });
@@ -95,7 +99,12 @@ const pieces = {
     const fade = e.gone != null ? clamp(1 - (this.t - e.gone), 0, 1) : clamp((this.t - e.born) / 0.5, 0, 1);
     ctx.save();
     ctx.globalAlpha = fade;
-    theme.drawOverlay(ctx, e, { vs, t: this.t, k, x, y, a, selected: this.selected === e.id, hovered: this.hovered === e.id, zoom });
+    const selected = this.selected === e.id;
+    const hovered = this.hovered === e.id;
+    // its tag, hovered or selected, wears its group's chip: the group's name is there, never on the flag
+    const g = selected || hovered ? this.groupOfEnt(e) : null;
+    const chip = g ? { text: g.name, hue: g.hue } : null;
+    theme.drawOverlay(ctx, e, { vs, t: this.t, k, x, y, a, selected, hovered, zoom, chip });
     // looks stuck, or editing the same files as another agent: a badge over its head, whatever the theme
     const warn = e.gone != null ? null : a.stuck ? { glyph: '!', color: '#ff5f6d' } : a.conflicts?.some((c) => c.kind === 'file') ? { glyph: '⚡', color: '#ffb020' } : null;
     if (warn) (theme.drawWarning || drawWarning)(ctx, x - 22 * k, y - 62 * k, k, this.t, warn);

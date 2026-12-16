@@ -11,6 +11,7 @@ import { render, toggleFold, setHistoryAxis } from './chrome.js';
 import { axisOptions, HISTORY_AXES } from './sections.js';
 import { select } from './selection.js';
 import { openLaunch } from './launch.js';
+import { frameGroup } from './groups.js';
 
 function onSleepers(list) {
   const ids = new Set(list.map((r) => r.id));
@@ -233,6 +234,7 @@ function bindSleepers() {
   $('#h-sections').addEventListener('change', (e) => setHistoryAxis(e.target.value));
   $('#history-list').addEventListener('click', (e) => {
     const head = e.target.closest('.s-head');
+    if (head?.dataset.group && !e.target.closest('.s-caret')) { frameGroup(head.dataset.group); return; } // (a group's: the map round to its chats; its caret folds)
     if (head) { toggleFold('history', store.historySections, head.dataset.key); return; } // fold or open the section
     const row = e.target.closest('.agent-row');
     if (row) select(row.dataset.id === store.selected ? null : row.dataset.id);

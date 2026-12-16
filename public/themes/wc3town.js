@@ -23,6 +23,8 @@ import { STATE, BUSY, HARNESS, GROUND as CITY_GROUND } from './city/js/palette.j
 import { groundOf, isStreet } from './city/js/streets.js';
 import { fieldAt } from './city/js/country.js';
 import { drawRim, ring } from '../fieldguide/rim.js';
+import { dim } from '../fieldguide/dim.js';
+import { inkPoly } from '../fieldguide/ink.js';
 import { useBridges } from './city/js/bridges.js';
 import { HALF, WET, DIP, centreAt, riverIn, waterAt } from './city/js/river.js';
 import { advanceBoats, BOATS, placeOf, SHORT } from '../townflow/boats.js';
@@ -372,12 +374,35 @@ function raceTown(R) {
        * at 2M"; a works' name, and below 2M its next annex: "Foundry · a second furnace at 700K" (§16.2).
        */
       buildingLine: (e) => { const kind = lookNow(e).kind, q = quarterOf(kind); return q ? q.line(e.a?.tokensUsed, kind) : W.isWorks(kind) ? W.worksLine(e.a?.tokensUsed, kind) : T.towerLine(e.a?.tokensUsed, kind); },
+      /**
+       * Its group's flag (Town flow's flag): a long swallow-tailed pennant on a staff of its own off its top, a gilt
+       * finial on the staff and a pale band at the hoist, so it's never taken for the tower's own little pennants in
+       * its castle colour; in the group's colour (color), streaming. No name on it: that's in its tag.
+       */
+      drawFlag(ctx, e, { t, color }) {
+        const [cx, cy] = middle(e), [x, y] = iso(cx, cy), top = e.towerTop ?? y - 120;
+        const [px, foot, tip] = [x - 16, top + 14, top - 26];
+        const wave = Math.sin(t * 3 + (e.seed || 0)) * 2;
+        ctx.beginPath();
+        ctx.moveTo(px, foot);
+        ctx.lineTo(px, tip - 3);
+        ctx.strokeStyle = dim('#3b2f25');
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, tip - 4, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = dim('#e8c35a');
+        ctx.fill();
+        inkPoly(ctx, [[px, tip], [px + 28, tip + 1 + wave], [px + 19, tip + 7 + wave * 0.6], [px + 28, tip + 13 + wave], [px, tip + 13]], dim(color));
+        inkPoly(ctx, [[px, tip], [px + 4, tip + 0.2 + wave * 0.15], [px + 4, tip + 13 + wave * 0.15], [px, tip + 13]], dim('#efe6d2'), dim(color));
+      },
       /** Its signs over it (§5.2) and its name under it; no bubbles: the game's signs say it. */
-      drawOverlay(ctx, e, { vs, t, a, selected, hovered, zoom }) {
+      drawOverlay(ctx, e, { vs, t, a, selected, hovered, zoom, chip }) {
         const [cx, cy] = middle(e), [x, y] = iso(cx, cy), top = e.towerTop ?? y - 120;
         drawSigns(ctx, vs, x, top, t, e.seed || 0, e.spark, R.modules.signs.thinking);
         if (zoom >= (vs === 'rested' ? 1.2 : 0.5) || selected || hovered) {
-          tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343' });
+          tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343', chip });
         }
       },
     };
@@ -796,7 +821,7 @@ function raceTown(R) {
       const palette = setting('palette');
       const towers = towerHooks({ palette, colour: setting('castleColour') });
       const painted = paletteHooks(palette, sheet.features);
-      const { shadows, drawOverlay, kindOf, teamOf, ...building } = towers;
+      const { shadows, drawOverlay, drawFlag, kindOf, teamOf, ...building } = towers;
       const hall = setting('hall');
       const carpark = R.settings.some((x) => x.key === 'carpark') ? setting('carpark') : null; // (none: its own, if it has one)
       return {
@@ -820,6 +845,7 @@ function raceTown(R) {
           rim: { ...painted.rim, ...rimOf(palette) },
           building: { ...sheet.features.building, ...building },
           shows: { ...sheet.features.shows, drawOverlay },
+          flag: { drawFlag }, // (a group's mark: a swallow-tailed pennant off each of its chats' towers)
           headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette, carpark }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)
           zoning: { ...sheet.features.zoning, zones: ZONES }, // (its zones in its words: §10, §16.7)
           pulse: { ...painted.pulse, backdropKey: (w) => { const k = painted.pulse.backdropKey(w); watchLandmarks(w, { celebration: setting('celebration'), hall, colour: setting('castleColour') }); const bs = watchBasins(w); return bs ? `${k}|${bs}` : k; } }, // (the ground laid again when a harbour block's basin changes)
