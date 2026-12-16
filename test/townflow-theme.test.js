@@ -13,11 +13,15 @@ const sheet = (over = {}) => ({
   features: Object.fromEntries(FEATURES.map((f) => [f, {}])), ...over,
 });
 
-test('the fifteen core features, and a sheet without one is refused', () => {
-  assert.equal(FEATURES.length, 15);
+test('the sixteen core features (the group flag the latest: chat-list §2.1), and a sheet without one is refused', () => {
+  assert.equal(FEATURES.length, 16);
+  assert.ok(FEATURES.includes('flag'));
   const s = sheet();
   delete s.features.river;
   assert.throws(() => townTheme(s), /no river/);
+  const f = sheet();
+  delete f.features.flag;
+  assert.throws(() => townTheme(f), /no flag/);
 });
 
 test('the theme: the sheet\'s hooks, its words over the flow\'s, its labels, and wear when it\'s chosen', () => {

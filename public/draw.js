@@ -406,12 +406,21 @@ export function zzz(ctx, x, y, k, t, seed, color = 'rgba(200,210,230,') {
   ctx.restore();
 }
 
+/**
+ * A name tag under something on the map: its dot, its name. o.chip ({ text, hue }): a chip at its end in that hue, as
+ * a roster row's group chip is.
+ */
 export function tag(ctx, x, y, k, text, dot, selected, o = {}) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
   ctx.font = `600 11px ${o.font || SANS}`;
-  const w = ctx.measureText(text).width + 24;
+  const tw = ctx.measureText(text).width;
+  const chip = o.chip?.text ? trunc(o.chip.text, 20) : null;
+  ctx.font = `600 10px ${o.font || SANS}`;
+  const cw = chip ? ctx.measureText(chip).width + 12 : 0;
+  ctx.font = `600 11px ${o.font || SANS}`;
+  const w = tw + 24 + (chip ? cw + 6 : 0);
   rr(ctx, -w / 2, 0, w, 18, o.radius ?? 9, selected ? (o.selBg || 'rgba(30,40,70,0.95)') : (o.bg || 'rgba(12,15,24,0.8)'));
   ctx.strokeStyle = selected ? (o.selBorder || '#8fb4ff') : (o.border || 'rgba(255,255,255,0.08)');
   ctx.lineWidth = selected ? 1.5 : 1;
@@ -420,5 +429,16 @@ export function tag(ctx, x, y, k, text, dot, selected, o = {}) {
   ctx.fillStyle = o.fg || '#e6e9f2';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, -w / 2 + 18, 9.5);
+  if (chip) {
+    const h = o.chip.hue;
+    const cx = w / 2 - cw - 4;
+    rr(ctx, cx, 3, cw, 12, 6, `hsla(${h}, 60%, 45%, 0.45)`);
+    ctx.strokeStyle = `hsl(${h}, 55%, 55%)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = `600 10px ${o.font || SANS}`;
+    ctx.fillStyle = `hsl(${h}, 80%, 84%)`;
+    ctx.fillText(chip, cx + 6, 9.5);
+  }
   ctx.restore();
 }

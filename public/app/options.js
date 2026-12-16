@@ -70,6 +70,7 @@ function openOptions() {
   f.musicVol.value = store.musicVol;
   f.notify.checked = store.notify;
   f.drag.value = store.drag;
+  f.groupsOnMap.value = store.groupsOnMap;
   f.pinExpand.value = store.pinExpand;
   f.look.value = store.look;
   f.theme.innerHTML = themeSelect.innerHTML;
@@ -133,6 +134,8 @@ function bindOptions() {
     set('notify', f.notify.checked);
     set('drag', f.drag.value);
     world.dragMode = store.drag;
+    set('groupsOnMap', f.groupsOnMap.value);
+    world.setGroupsOnMap(store.groupsOnMap);
     if (f.pinExpand.value !== store.pinExpand) { set('pinExpand', f.pinExpand.value); updateInsets('smooth'); }
     if (f.look.value !== store.look) setLook(f.look.value);
     set('artStyle', f.artStyle.value);

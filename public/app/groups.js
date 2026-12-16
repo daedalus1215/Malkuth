@@ -1,12 +1,14 @@
 // Groups of chats, as the lists show them: a group's section header in the Agents list when it's sectioned by group
 // (its chats under it on its colour, the ones in no group below), and under any other axis each grouped row wearing
 // its group's chip, with a strip of the groups' chips over the list. A folded group still shows its chats that need
-// you. A row dragged onto a group (its header, its chip, one of its rows) goes in; onto "Not in a group", out.
+// you. A row dragged onto a group (its header, its chip, one of its rows) goes in; onto "Not in a group", out. On the
+// map (world/groups.js) each member's building flies the group's flag; pointing at a group's header lights them, and
+// clicking it takes the map round to them, its caret folding it.
 // The groups themselves are the server's (lib/groups.js), so every page and box sees the same ones; only which are
 // folded is this browser's (app/sections.js, malkuth.folds).
 import { STATE } from '../world.js';
 import { rosterOrder, summarize, esc, postJson } from '../panel.js';
-import { store, panel } from '../app.js';
+import { store, panel, world } from '../app.js';
 import { $, save } from './util.js';
 import { pins, openPin, unpin, setSeq, toast } from './panels.js';
 import { flatten } from './dock.js';
@@ -28,6 +30,7 @@ const any = () => groups().length > 0;
 
 function onGroups(list) {
   store.groups = Array.isArray(list) ? list : [];
+  world.setGroups(store.groups); // (each member's building flies its group's flag)
   // a group that's gone takes its folds with it (both lists' group axes); "not in a group" stays
   const keep = ['', ...groups().map((g) => g.id)];
   const goneAgents = pruneFolds(store.folds, 'agents', 'groups', keep);
@@ -77,6 +80,12 @@ async function moveAll(ids, group) {
   if (!r) return;
   const to = groups().find((g) => g.id === group);
   toast(to ? `${ids.length} chats → ${to.name}` : `${ids.length} chats taken out of their group`);
+}
+
+/** A group's header clicked (either list): the map round to its chats' buildings, as a control group pressed twice. */
+function frameGroup(group) {
+  const g = groups().find((x) => x.id === group);
+  if (g && !world.frameGroup(group)) toast(`None of ${g.name}'s chats are on the map`, true);
 }
 
 /** A group's name box opened on its header, as a double-click on its name does. */
@@ -208,6 +217,9 @@ function bindGroups() {
     const leg = t.closest('.g-leg');
     if (leg) { if (e.detail < 2) openGroup(leg.dataset.group, e.shiftKey); }
   });
+  // pointing at a group's header (either list) or its chip lights its buildings on the map with the lesser ring
+  roster.addEventListener('mouseover', (e) => world.lightGroup(e.target.closest?.('.s-head[data-group], .g-leg')?.dataset.group || null));
+  roster.addEventListener('mouseleave', () => world.lightGroup(null));
   roster.addEventListener('dblclick', (e) => {
     const nm = e.target.closest('.g-name');
     if (!nm) return;
@@ -263,4 +275,4 @@ function bindGroups() {
 }
 
 export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups,
-  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups };
+  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups };

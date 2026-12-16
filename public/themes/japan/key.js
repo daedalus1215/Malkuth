@@ -22,6 +22,7 @@ const EDO = {
   ...CITY,
   state: { sign: 'Lantern on a pole off a townhouse\'s roof', card: 'Its lantern', says: 'Its agent\'s state, a chōchin in the colours below: lit while it works or wants you, blinking when it calls for you. A pagoda wears no lantern: it shows only that its agent is at work, its next tier in scaffolding.' },
   states: LIT_STATES,
+  flag: { sign: 'Nobori banner by a townhouse', says: 'Its chat is in a group: every chat in the group flies its colour. Point at the townhouse, or select it, for the group\'s name on its tag.' },
   growing: { sign: 'A frame or scaffolding going up', unit: 'step', card: 'the next bay\'s frame, or scaffolding', says: 'Its agent is at work and its townhouse has steps still to go: the next bay\'s timber frame beside it, then scaffolding on its kura. It grows with its agent\'s tokens, to three bays and two kura.' },
   works: null,
   traffic: trafficRow('Peddlers, kago and carts', 'In the street, botefuri peddlers with shoulder yokes, the odd packhorse and a few on foot, half as many as City\'s cars, a chōchin in hand after dark', 'kago stand or post-station office', 'a daihachi cart calling at each carters\' yard'),
@@ -39,6 +40,7 @@ const EDO = {
 
 const SENGOKU = {
   ...EDO,
+  flag: { sign: 'Nobori banner by a yagura', says: 'Its chat is in a group: every chat in the group flies its colour. Point at the yagura, or select it, for the group\'s name on its tag.' },
   state: { sign: 'Jewel on a turret\'s top', card: 'Its jewel', says: 'Its agent\'s state, a hōju in the colours below: lit while it works or wants you, blinking when it awaits orders. A pagoda wears no jewel: it shows only that its agent is at work, its next tier in scaffolding.' },
   states: { ...LIT_STATES, done: 'lit, as it\'s finished its turn' },
   growing: { sign: 'Scaffolding on a turret\'s roof', unit: 'tier', card: 'its next tier in scaffolding', says: 'Its agent is at work and its turret has tiers still to go: the next tier\'s frame in scaffolding. It grows with its agent\'s tokens, to five tiers.' },

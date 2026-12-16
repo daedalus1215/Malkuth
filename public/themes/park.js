@@ -26,7 +26,7 @@ import { tick } from './park/js/tick.js';
 import { CUES, sound, drawAir } from './park/js/fireworks.js';
 import { drawStation, stationDepth } from './park/js/rides.js';
 import { HARNESS, STATE, TOOL_ICON, MINION_BAND, CUTOUT, drawAgent, drawMinions, drawFootprint, particle, drawOverlay,
-  drawRings } from './park/js/agents.js';
+  drawRings, drawFlag } from './park/js/agents.js';
 import { gateway } from './park/js/gate.js';
 import { plotScenery, BAND_LIST, DEFAULT_BAND } from './park/js/carry.js';
 import { drawBuilding, drawSign, drawCenter, drawLamp, decorAt, drawDecor, drawSky, drawEdges, drawGround,
@@ -141,6 +141,7 @@ export default {
   particle,
   drawOverlay,
   drawRings,
+  drawFlag, // (a group's mark on each of its chats' rides: a pennant off its top)
   minionBand: MINION_BAND,
   cutout: CUTOUT,
   sound,

@@ -42,7 +42,7 @@ const camera = {
 
   /**
    * The map small, seen from straight above as the game's minimap is: the ground, each lot's hall, every worker in its
-   * team colour, the ones picked out ringed.
+   * team colour, the ones picked out ringed (the rest of a lit group more lightly, in its colour).
    */
   drawMinimap(ctx, w, h, selected) {
     const m = this.minimapFrame(w, h);
@@ -65,10 +65,15 @@ const camera = {
       const [x, y] = e.pos || [e.gx + 0.5, e.gy + 0.5];
       ctx.fillStyle = modelColor(e.a.model);
       ctx.fillRect(ox + x * k - d, oy + y * k - d, 2 * d, 2 * d);
+      const kin = this.kinOf(e); // (the rest of a lit group: a lesser ring in its colour)
       if (e.id === selected || this.group?.has(e.id)) {
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = Math.max(1.5, k * 0.25);
         ctx.strokeRect(ox + x * k - d - 2, oy + y * k - d - 2, 2 * d + 4, 2 * d + 4);
+      } else if (kin) {
+        ctx.strokeStyle = kin;
+        ctx.lineWidth = Math.max(1, k * 0.18);
+        ctx.strokeRect(ox + x * k - d - 1.5, oy + y * k - d - 1.5, 2 * d + 3, 2 * d + 3);
       }
     }
     // what the camera sees, outlined as the game's is: the screen's corners, back down onto the ground

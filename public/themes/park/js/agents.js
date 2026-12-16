@@ -158,7 +158,7 @@ function crewSign(ctx, x, y, k, { subs, jobs }, t) {
   ctx.restore();
 }
 
-function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom }) {
+function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom, chip }) {
   if (!S.meta) return;
   const { x, y, top } = rideTop(e, vs);
   const bob = Math.sin(t * 3 + (e.seed || 0)) * 2;
@@ -175,12 +175,44 @@ function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom }) {
   if (busyCrew) crewSign(ctx, x - 14 * k, by + (vs === 'idle' ? 10 : bob * 0.5), k, crew, t); // (idle: no zzz; it isn't sleeping)
   else if (vs === 'idle' || vs === 'asleep') zzz(ctx, x + 6, top - 4, k, t * (vs === 'asleep' ? 0.6 : 1), e.seed);
   if (zoom >= 0.5 || selected || hovered) {
-    tag(ctx, x, y + 58, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected);
+    tag(ctx, x, y + 58, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { chip });
   }
 }
 
-/** The rings round a chat's ride, on the ground: dark at night as the ground is (Field guide's dim). */
-function drawRings(ctx, e, { vs, t, selected, hovered }) {
+/**
+ * Its group's flag: a pennant on a mast off its ride's top, a gilt ball on the mast, in the group's colour (color),
+ * dark at night as the ride is. No name on it: that's in its tag.
+ */
+function drawFlag(ctx, e, { vs, t, color }) {
+  if (!S.meta) return;
+  const { x, top } = rideTop(e, vs);
+  const [px, foot, tip] = [x - 20, top + 14, top - 14];
+  const wave = Math.sin(t * 3 + (e.seed || 0)) * 1.6;
+  ctx.beginPath();
+  ctx.moveTo(px, foot);
+  ctx.lineTo(px, tip);
+  ctx.strokeStyle = dim('#5b4a3a');
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ellipse(ctx, px, tip - 1.5, 2.2, 2.2, dim('#f2c94c'));
+  ctx.beginPath();
+  ctx.moveTo(px, tip + 1);
+  ctx.lineTo(px + 20, tip + 6 + wave);
+  ctx.lineTo(px, tip + 11);
+  ctx.closePath();
+  ctx.fillStyle = dim(color, 0.5); // (a signal: the night reaches it halfway)
+  ctx.fill();
+  ctx.strokeStyle = dim('#2b2f3a');
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/**
+ * The rings round a chat's ride, on the ground: dark at night as the ground is (Field guide's dim); kin (a colour):
+ * one of a lit group's, a lesser ring in its colour.
+ */
+function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
   if (!S.meta) return;
   const { x, y } = rideTop(e, vs);
   const crew = crewOf(e.a);
@@ -204,6 +236,12 @@ function drawRings(ctx, e, { vs, t, selected, hovered }) {
       ctx.stroke();
     }
   }
+  if (kin && !selected) {
+    ellipse(ctx, x, y, 90, 45);
+    ctx.strokeStyle = alpha(dim(kin), 0.9);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   if (selected || hovered) {
     ellipse(ctx, x, y, 94, 47);
     if (selected) {
@@ -217,4 +255,4 @@ function drawRings(ctx, e, { vs, t, selected, hovered }) {
   }
 }
 
-export { HARNESS, STATE, TOOL_ICON, MINION_BAND, CUTOUT, dirOf, drawAgent, MINION_OFF, drawMinions, drawFootprint, rideTop, particle, drawOverlay, drawRings };
+export { HARNESS, STATE, TOOL_ICON, MINION_BAND, CUTOUT, dirOf, drawAgent, MINION_OFF, drawMinions, drawFootprint, rideTop, particle, drawOverlay, drawRings, drawFlag };

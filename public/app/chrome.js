@@ -14,7 +14,7 @@ import { unlockAudio, chime, answer } from './notify.js';
 import { renderBanner } from './sleepers.js';
 import { pickOutLot, lotCard } from './buildings.js';
 import { openLaunch, openLaunchOn } from './launch.js';
-import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml } from './groups.js';
+import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml, frameGroup } from './groups.js';
 
 const NEEDS = new Set(['blocked', 'done']); // the rows a folded Agents section still shows
 const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
@@ -41,7 +41,7 @@ function agentHead(s, folded) {
   }
   if (s.group != null) { // a group: its colour, its name to rename, ⧉ and ×
     const g = store.groups.find((x) => x.id === s.group);
-    return headHtml(s, folded, { ...opts, hue: s.hue, name: groupNameHtml(g), extra: groupButtonsHtml(g), title: `${s.name}: ${WORST[w]} · ${fold} · drop a chat here to add it` });
+    return headHtml(s, folded, { ...opts, hue: s.hue, name: groupNameHtml(g), extra: groupButtonsHtml(g), title: `${s.name}: ${WORST[w]} · click: the map round to its chats · its ${folded ? '▸ opens' : '▾ folds'} it · drop a chat here to add it` });
   }
   if (s.lot != null) { // a project: a new agent in the lot's own folder, as the lot's menu has it
     const plus = `<button type="button" class="s-new" data-new-cwd="${esc(s.lot)}" title="New agent in ${esc(s.name)}" aria-label="New agent in ${esc(s.name)}">+</button>`;
@@ -72,7 +72,9 @@ function renderHistoryList(now) {
   const chips = axis !== 'group' && anyGroups();
   if (frozen()) return; // a row being dragged or a name typed: the list holds still
   renderSections($('#history-list'), plan, {
-    head: (s, folded) => headHtml(s, folded, { title: `${s.name} · click to ${folded ? 'open' : 'fold'}` }),
+    head: (s, folded) => headHtml(s, folded, { title: s.group != null
+      ? `${s.name} · click: the map round to its chats · its ${folded ? '▸ opens' : '▾ folds'} it`
+      : `${s.name} · click to ${folded ? 'open' : 'fold'}` }),
     row: (r) => historyRow(r, { selected: store.selected, now, chips, drag: axis === 'group' && anyGroups() }),
     empty: `<li class="empty">${store.history.length ? 'Nothing matches.' : 'No sessions in the last 7 days.'}</li>`,
   });
@@ -374,6 +376,7 @@ function bindChrome() {
     const head = e.target.closest('.s-head');
     if (head) { // fold or open the section (its own buttons and the name being typed are theirs)
       if (e.target.closest('button, input')) return;
+      if (head.dataset.group && !e.target.closest('.s-caret')) { frameGroup(head.dataset.group); return; } // (a group's: the map round to its chats; its caret folds)
       toggleFold('agents', store.sections, head.dataset.key);
       return;
     }

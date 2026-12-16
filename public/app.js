@@ -63,6 +63,7 @@ const store = {
   ctrlGroups: load('malkuth.ctrlGroups', {}), // '1'..'9' -> agent ids, as the game's control groups (Ctrl+number)
   alerts: [], // the agents pinged lately, newest last: Space goes back through them
   drag: load('malkuth.drag', 'select'), // a left drag on the map: a box to pick agents out, or moving the map
+  groupsOnMap: load('malkuth.groupsOnMap', 'always') === 'selected' ? 'selected' : 'always', // groups' flags on the map: always, or only the selected chat's group's
   season: load('malkuth.season', 'calendar'), // by the calendar (winter from December through February: snow on the ground, trees and rocks; the park has spring and autumn too), or one season always
   snow: load('malkuth.snow', 'falling'), // in winter: snow falling over the map, or only lying
   weather: load('malkuth.weather', 'day'), // the park's rain: some days, never, or always
@@ -181,6 +182,7 @@ const world = new World($('#world'), {
   onRally: (key) => toast(`Rally point set: new agents in ${world.plots.get(key)?.name || 'this lot'} build near it`),
 });
 world.dragMode = store.drag;
+world.setGroupsOnMap(store.groupsOnMap);
 
 const gameConsole = new Console($('#console'), {
   panelEl: () => panel.root, // the panel the card's buttons click into (the one you're looking at)

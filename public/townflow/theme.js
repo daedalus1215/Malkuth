@@ -20,7 +20,8 @@ import { mapKeyOf, agentSigns } from './key.js';
 import { trafficSays } from './traffic.js';
 
 // the core features (spec §2.2: every sheet redraws them, and none is ever dropped), each a group of the sheet's hooks
-const FEATURES = ['building', 'shows', 'headquarters', 'responders', 'build', 'pulse', 'landmarks', 'time', 'cues', 'ways', 'traffic',
+// flag: a group's mark on each member's building (drawFlag(ctx, e, { vs, t, color }), after its building: chat-list §2.1)
+const FEATURES = ['building', 'shows', 'flag', 'headquarters', 'responders', 'build', 'pulse', 'landmarks', 'time', 'cues', 'ways', 'traffic',
   'river', 'zoning', 'country', 'rim'];
 
 /**
@@ -103,6 +104,7 @@ function townTheme(sheet, { ambienceOn = () => true, seen = () => null } = {}) {
     // ground (laid with the backdrop) tinted under them as its shadows go down
     ...(hooks.drawBuilding ? { drawBuilding: ofTown(hooks.drawBuilding, plotOf) } : {}),
     ...(hooks.drawStation ? { drawStation: ofTown(hooks.drawStation, (ctx, e) => e?.plotKey ?? e?.plot?.key) } : {}),
+    ...(hooks.drawFlag ? { drawFlag: ofTown(hooks.drawFlag, (ctx, e) => e?.plotKey ?? e?.plot?.key) } : {}), // (it fades with its town in a map view)
     ...(shadow ? {
       drawPlotShadow: ofTown(function (ctx, p, o) {
         const t = TINTED.get(p?.key);
