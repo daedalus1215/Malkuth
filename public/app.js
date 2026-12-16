@@ -98,6 +98,8 @@ const historySettings = loadHistoryAxis(storage);
 if (historySettings.migrated) save('malkuth.historySections', historySettings.axis);
 const foldSettings = loadFolds(storage); // malkuth.groupFold and malkuth.boxClosed come in as the groups and box axes
 if (foldSettings.migrated) save('malkuth.folds', foldSettings.folds);
+// (moved onto the new keys above: the old ones go, so nothing reads them again)
+for (const k of ['malkuth.boxLayout', 'malkuth.groupFold', 'malkuth.boxClosed']) try { storage?.removeItem(k); } catch { /* private mode */ }
 Object.assign(store, {
   sections: listSettings.axis, // the Agents list: groups | project | box | harness | state | none
   historySections: historySettings.axis, // History: day | project | harness | outcome | group | none

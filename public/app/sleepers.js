@@ -133,6 +133,7 @@ function setRosterTab(tab) {
   store.rtab = tab;
   for (const b of document.querySelectorAll('.r-tabs [data-rtab]')) b.classList.toggle('on', b.dataset.rtab === tab);
   $('#roster-list').hidden = tab !== 'agents';
+  document.querySelector('#roster .r-bar').hidden = tab !== 'agents'; // (the Agents list's Sections: History has its own)
   $('#history').hidden = tab !== 'history';
   $('#day').hidden = tab !== 'day';
   clearInterval(historyTimer);

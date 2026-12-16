@@ -857,10 +857,11 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #history-list .empty { padding: 14px 10px; color: var(--muted); }
 /* the axis each list is cut by: on the bar over the Agents list, beside the History filter */
 .r-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; }
+.r-bar[hidden] { display: none; }
 .s-pick { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; font-size: 11px; color: var(--dim); }
 .s-pick select {
   font: inherit; font-size: 11px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm); padding: 2px 4px; cursor: pointer;
+  border-radius: var(--r-sm); padding: 2px 4px; cursor: pointer; max-width: 9em; /* (beside the filter: the filter keeps its room) */
 }
 .agent-row[data-vs="asleep"] .badge { filter: grayscale(0.85) brightness(0.7); }
 .agent-row[data-vs="asleep"] .nm { color: var(--muted); }
