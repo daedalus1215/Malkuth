@@ -12,7 +12,8 @@ import { THEMES, DEFAULT_THEME } from './themes/index.js';
 import { Console } from './console.js';
 import { Panel, setRowHook, rosterOrder } from './panel.js';
 import { rowHook, bindGroups } from './app/groups.js';
-import { $, load } from './app/util.js';
+import { $, load, save } from './app/util.js';
+import { loadAgentSections, loadHistoryAxis, loadFolds } from './app/sections.js';
 import { lookup } from './app/boxes.js';
 import { applyTheme, bindThemes } from './app/themes.js';
 import { dressLook } from './app/look.js';
@@ -78,14 +79,31 @@ const store = {
   groups: [], // groups of chats, the server's (lib/groups.js): [{ id, name, hue, members: [session key] }]
   lots: [],
   rtab: 'agents',
-  // other boxes (outposts): how the list shows them, which one the rail has picked, and whether the map follows it
+  // other boxes (outposts): the rail of them beside the list, which one it has picked, and whether the map follows it
   here: '', // this machine's name
   outposts: [], // [{ name, state, error, … }]
-  boxLayout: load('malkuth.boxLayout', 'sections'), // mixed | sections | rail
   box: load('malkuth.box', 'all'), // on the rail: 'all', '' (this box) or an outpost's name
   boxMap: load('malkuth.boxMap', 'picked'), // on the rail: the map shows every box, or only the picked one
-  boxClosed: load('malkuth.boxClosed', {}), // box -> folded in the list
 };
+
+// ---------- the two lists: one axis at a time each, folds per axis (app/sections.js), with the old keys migrated ----------
+
+const storage = (() => { try { return localStorage; } catch { return null; } })();
+const listSettings = loadAgentSections(storage);
+if (listSettings.migrated) { // the old one setting (a section per box / a rail / all together) becomes the axis and the rail
+  save('malkuth.sections', listSettings.axis);
+  save('malkuth.rail', listSettings.rail);
+}
+const historySettings = loadHistoryAxis(storage);
+if (historySettings.migrated) save('malkuth.historySections', historySettings.axis);
+const foldSettings = loadFolds(storage); // malkuth.groupFold and malkuth.boxClosed come in as the groups and box axes
+if (foldSettings.migrated) save('malkuth.folds', foldSettings.folds);
+Object.assign(store, {
+  sections: listSettings.axis, // the Agents list: groups | project | box | harness | state | none
+  historySections: historySettings.axis, // History: day | project | harness | outcome | group | none
+  rail: listSettings.rail, // the rail of boxes beside the list: only decides which box's chats are in it
+  folds: foldSettings.folds, // { agents: { axis: { section: true } }, history: { axis: { section: true } } }
+});
 
 // ---------- boxes (this one and its outposts) ----------
 

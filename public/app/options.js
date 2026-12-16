@@ -5,9 +5,10 @@ import { THEMES } from '../themes/index.js';
 import { store, themeSelect, world } from '../app.js';
 import { $, save } from './util.js';
 import { multiBox, boxNames, onRail, pickBox } from './boxes.js';
+import { AGENT_AXES, HISTORY_AXES, axisOptions } from './sections.js';
 import { seasonPrefs, applyTheme } from './themes.js';
 import { dressLook, flipped } from './look.js';
-import { updateInsets, render } from './chrome.js';
+import { updateInsets, render, setAgentAxis, setHistoryAxis } from './chrome.js';
 import { unlockAudio, chime } from './notify.js';
 import { hasMusic, playMusic } from './music.js';
 import { showNews } from './ticker.js';
@@ -89,8 +90,10 @@ function openOptions() {
   f.snow.value = store.snow;
   f.weather.value = store.weather;
   $('#o-boxes-wrap').hidden = !multiBox();
-  f.boxLayout.value = store.boxLayout;
+  f.rail.value = store.rail ? 'on' : 'off';
   f.boxMap.value = store.boxMap;
+  f.sections.value = store.sections;
+  f.historySections.value = store.historySections;
   $('#options').showModal();
 }
 /** The panels' colours, kept and worn: from the menu, or flipped (Shift+L, a chat's ☀ / ☾). */
@@ -113,7 +116,10 @@ function stepBox(dir) {
 
 /** The options menu: what each control sets as it changes; its Done and the button that opens it. (Once, as the page loads: app.js.) */
 function bindOptions() {
-  $('#options-form').addEventListener('input', (e) => {
+  const form = $('#options-form');
+  form.sections.innerHTML = axisOptions(AGENT_AXES, store.sections);
+  form.historySections.innerHTML = axisOptions(HISTORY_AXES, store.historySections);
+  form.addEventListener('input', (e) => {
     const f = e.currentTarget;
     const set = (k, v) => { store[k] = v; save(`malkuth.${k}`, v); };
     set('sound', f.sound.checked);
@@ -145,11 +151,14 @@ function bindOptions() {
     set('season', f.season.value);
     set('snow', f.snow.value);
     set('weather', f.weather.value);
-    if (f.boxLayout.value !== store.boxLayout || f.boxMap.value !== store.boxMap) {
-      set('boxLayout', f.boxLayout.value);
+    if (f.rail.value !== (store.rail ? 'on' : 'off') || f.boxMap.value !== store.boxMap) {
+      set('rail', f.rail.value === 'on');
       set('boxMap', f.boxMap.value);
-      pickBox(store.box); // the list, the rail and the map, as the new layout has them
+      pickBox(store.box); // the list, the rail and the map, as the new settings have them
     }
+    // the lists' own controls say the same as these
+    if (f.sections.value !== store.sections) setAgentAxis(f.sections.value);
+    if (f.historySections.value !== store.historySections) setHistoryAxis(f.historySections.value);
     getTheme().setSeason?.(seasonPrefs());
     world.wake?.();
     if (e.target === f.notify && store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();

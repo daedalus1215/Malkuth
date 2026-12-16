@@ -1,34 +1,38 @@
-// Groups of chats, as the roster shows them: a folding header per group in the Agents tab, its chats under it
-// on its colour and the ones in no group below. A folded group still shows its chats that need you. Where the roster
-// keeps a section per box instead (several boxes, Sections), each grouped row carries its group's chip, and a strip of
-// the groups' chips over the list stands in for the headers.
+// Groups of chats, as the lists show them: a group's section header in the Agents list when it's sectioned by group
+// (its chats under it on its colour, the ones in no group below), and under any other axis each grouped row wearing
+// its group's chip, with a strip of the groups' chips over the list. A folded group still shows its chats that need
+// you. A row dragged onto a group (its header, its chip, one of its rows) goes in; onto "Not in a group", out.
 // The groups themselves are the server's (lib/groups.js), so every page and box sees the same ones; only which are
-// folded is this browser's.
+// folded is this browser's (app/sections.js, malkuth.folds).
 import { STATE } from '../world.js';
-import { rowHtml, rosterOrder, summarize, esc, postJson } from '../panel.js';
+import { rosterOrder, summarize, esc, postJson } from '../panel.js';
 import { store, panel } from '../app.js';
-import { $, load, save } from './util.js';
+import { $, save } from './util.js';
 import { pins, openPin, unpin, setSeq, toast } from './panels.js';
 import { flatten } from './dock.js';
 import { render, pickOut, picked, updateInsets } from './chrome.js';
+import { pruneFolds } from './sections.js';
 
-const NEEDS = new Set(['blocked', 'done']);
 const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
 
 const ui = {
-  folded: load('malkuth.groupFold', {}), // group id -> folded, in this browser
   editing: null, // the group being renamed
   dragging: null, // the chat being dragged
 };
 
 /** The groups, from the server: [{ id, name, hue, members: [session key] }]. */
 const groups = () => store.groups || [];
+/** The group a chat (a live agent, a sleeper or a History row, by its session key) is in, or null. */
 const groupOf = (a) => (a?.key ? groups().find((g) => g.members.includes(a.key)) || null : null);
 const any = () => groups().length > 0;
 
 function onGroups(list) {
   store.groups = Array.isArray(list) ? list : [];
-  for (const id of Object.keys(ui.folded)) if (!groups().some((g) => g.id === id)) delete ui.folded[id];
+  // a group that's gone takes its folds with it (both lists' group axes); "not in a group" stays
+  const keep = ['', ...groups().map((g) => g.id)];
+  const goneAgents = pruneFolds(store.folds, 'agents', 'groups', keep);
+  const goneHistory = pruneFolds(store.folds, 'history', 'group', keep);
+  if (goneAgents || goneHistory) save('malkuth.folds', store.folds);
   render();
 }
 
@@ -49,7 +53,7 @@ async function makeGroup(ids) {
   render();
 }
 
-/** A chat into a group, or (group '') out of its own. */
+/** A chat into a group, or (group '') out of its own. Any row of either list: a running agent, a sleeper, a past session. */
 async function moveTo(id, group) {
   const a = lookupAny(id);
   const from = groupOf(a);
@@ -92,85 +96,39 @@ function openGroup(group, stacked) {
 
 const worst = (c) => (c.needs ? 'blocked' : c.error ? 'error' : c.working ? 'tool' : 'idle');
 
-function tally(c, asleep) {
-  return [
-    c.needs ? `<span class="g-pill" style="--c:${STATE.blocked.color}">${c.needs} need${c.needs === 1 ? 's' : ''} you</span>` : '',
-    c.error ? `<span class="g-pill" style="--c:${STATE.error.color}">${c.error} error</span>` : '',
-    c.working ? `<span class="g-pill" style="--c:${STATE.tool.color}">${c.working} busy</span>` : '',
-    c.idle ? `<span class="g-pill dim">${c.idle} idle</span>` : '',
-    asleep ? `<span class="g-pill dim">${asleep} asleep</span>` : '',
-  ].join('');
-}
-
-function nameHtml(g) {
+/** A group's name in its header: the name itself, or the box it's being renamed in. */
+function groupNameHtml(g) {
   return ui.editing === g.id
     ? `<input class="g-rename" data-group="${esc(g.id)}" value="${esc(g.name)}" maxlength="40" spellcheck="false" aria-label="Group name">`
     : `<span class="g-name" title="Double-click to rename">${esc(g.name)}</span>`;
 }
 
-/** A group's header: its colour, name, count, worst state and tally; ⧉ opens it (Shift: stacked), × breaks it up. */
-function headHtml(g, list, asleep, folded) {
-  const c = summarize(list);
-  const w = worst(c);
-  return `<li class="g-head${folded ? ' shut' : ''}" data-group="${esc(g.id)}" data-drop="${esc(g.id)}" data-worst="${w}" style="--gh:${g.hue};--gw:${STATE[w].color}" title="${esc(g.name)}: ${WORST[w]} · click to ${folded ? 'open' : 'fold'} · drop a chat here to add it">
-      <span class="g-caret">${folded ? '▸' : '▾'}</span><span class="g-worst"></span>${nameHtml(g)}<span class="g-count">${list.length}</span>
-      <button type="button" class="g-open" title="Open the group: its chats side by side (Shift+click: stacked two high)" aria-label="Open ${esc(g.name)}">⧉</button><button type="button" class="g-break" title="Break up the group (its chats stay)" aria-label="Break up ${esc(g.name)}">×</button>
-      <span class="g-tally">${tally(c, asleep)}</span>
-    </li>`;
-}
+/** What a group's header adds to the one header shape: ⧉ opens it (Shift: stacked), × breaks it up. */
+const groupButtonsHtml = (g) => `<button type="button" class="g-open" title="Open the group: its chats side by side (Shift+click: stacked two high)" aria-label="Open ${esc(g.name)}">⧉</button>`
+  + `<button type="button" class="g-break" title="Break up the group (its chats stay)" aria-label="Break up ${esc(g.name)}">×</button>`;
 
-/** Each row's group bits (panel.js asks): draggable, where it drops, picked out; its chip where there are no headers. */
-function rowHook(a) {
+/**
+ * Each row's group bits (panel.js asks): draggable, where it drops, picked out; under a header it's set in on the
+ * group's colour, and where there are no group headers it wears its group's chip instead.
+ */
+function rowHook(a, { chips = false, drag = true } = {}) {
   if (!a.key) return null;
   const g = groupOf(a);
   const picked = store.group?.includes(a.id) ? ' picked' : '';
   if (!any()) return picked ? { cls: picked } : null;
   return {
-    cls: picked + (g && !chipsOnly() ? ' g-in' : ''),
-    attrs: ` draggable="true" data-drop="${esc(g?.id || '')}"`,
+    cls: picked + (g && !chips ? ' g-in' : ''),
+    attrs: drag ? ` draggable="true" data-drop="${esc(g?.id || '')}"` : '',
     style: g ? `;--gh:${g.hue}` : '',
-    chip: g && chipsOnly() ? `<span class="g-chip" style="--gh:${g.hue}" title="In ${esc(g.name)}">${esc(g.name)}</span>` : '',
+    chip: g && chips ? `<span class="g-chip" style="--gh:${g.hue}" title="In ${esc(g.name)}">${esc(g.name)}</span>` : '',
   };
 }
 
-let sections = false; // the roster's drawn as a section per box: the groups show as chips (chrome.js sets it)
-const chipsOnly = () => sections;
-
-/** While a name's being typed or a row dragged, the list holds still: redrawing it would lose either. */
+/** While a name's being typed or a row dragged, the lists hold still: redrawing them would lose either. */
 const frozen = () => !!ui.dragging || (!!ui.editing && document.activeElement?.classList.contains('g-rename'));
 
-/**
- * The Agents tab as a folding header per group, its running chats under it, then the ones in no group, then those
- * asleep. A folded group still shows its chats that need you. Returns the rows' order (1–9, Tab and N go by it).
- */
-function renderGrouped(el, agents, asleep, selected, now, empty) {
-  sections = false;
-  const order = [];
-  let n = 0;
-  const row = (a) => { order.push(a); return rowHtml(a, { selected, now, kbd: n < 9 ? ++n : (n++, null), noHost: !!empty }); };
-  const sleeping = new Set(store.sleepers.map((s) => s.key));
-  let html = '';
-  for (const g of groups()) {
-    const list = rosterOrder(agents.filter((a) => g.members.includes(a.key)));
-    const folded = !!ui.folded[g.id];
-    html += headHtml(g, list, g.members.filter((k) => sleeping.has(k)).length, folded);
-    html += (folded ? list.filter((a) => NEEDS.has(a.vs)) : list).map(row).join('');
-    if (!list.length && !folded) html += `<li class="g-empty" data-drop="${esc(g.id)}">None of its chats are running. Drop one here to add it.</li>`;
-  }
-  const loose = rosterOrder(agents.filter((a) => !groupOf(a)));
-  html += `<li class="g-loose" data-drop="" title="Drop a chat here to take it out of its group">Not in a group · ${loose.length}</li>`;
-  html += loose.map(row).join('');
-  if (asleep.length) {
-    html += `<li class="section">Asleep · ${asleep.length}</li>`;
-    html += asleep.map((a) => rowHtml(a, { selected, now, noHost: !!empty })).join('');
-  }
-  if (!frozen()) el.innerHTML = html;
-  return order;
-}
-
-/** The bar over the list: "Group them" for chats picked out, and (with a section per box) the groups' chips. */
-function renderGroupBar(boxSections) {
-  sections = boxSections && any();
+/** The bar over the Agents list: "Group them" for chats picked out, and (under any axis but groups) the groups' chips. */
+function renderGroupBar(chips) {
   const many = store.group?.length > 1 ? store.group : null;
   $('#g-pick').hidden = !many;
   if (many) {
@@ -179,14 +137,14 @@ function renderGroupBar(boxSections) {
     $('#g-make').hidden = !!g;
   }
   const leg = $('#g-legend');
-  leg.hidden = !sections;
+  leg.hidden = !chips;
   if (!leg.hidden && !frozen()) {
     leg.innerHTML = groups().map((g) => {
       const list = store.agents.filter((a) => g.members.includes(a.key));
       const c = summarize(list);
       const w = worst(c);
       return `<span class="g-chip g-leg" data-group="${esc(g.id)}" data-drop="${esc(g.id)}" style="--gh:${g.hue};--gw:${STATE[w].color}" title="${esc(g.name)}: ${list.length} running, ${WORST[w]} · click to open it (Shift: stacked) · double-click to rename · drop a chat here to add it">
-          <span class="g-worst"></span>${nameHtml(g)}<b>${list.length}</b>${c.needs ? `<em style="--c:${STATE.blocked.color}" title="${c.needs} need you">●${c.needs}</em>` : ''}${c.error ? `<em style="--c:${STATE.error.color}" title="${c.error} in error">●${c.error}</em>` : ''}<button type="button" class="g-break" title="Break up ${esc(g.name)}" aria-label="Break up ${esc(g.name)}">×</button></span>`;
+          <span class="g-worst"></span>${groupNameHtml(g)}<b>${list.length}</b>${c.needs ? `<em style="--c:${STATE.blocked.color}" title="${c.needs} need you">●${c.needs}</em>` : ''}${c.error ? `<em style="--c:${STATE.error.color}" title="${c.error} in error">●${c.error}</em>` : ''}<button type="button" class="g-break" title="Break up ${esc(g.name)}" aria-label="Break up ${esc(g.name)}">×</button></span>`;
     }).join('') + '<span class="g-chip g-out" data-drop="" title="Drop a chat here to take it out of its group">no group</span>';
   }
   $('#g-bar').hidden = $('#g-pick').hidden && leg.hidden;
@@ -194,7 +152,8 @@ function renderGroupBar(boxSections) {
   if (input && document.activeElement !== input) { input.focus(); input.select(); }
 }
 
-const lookupAny = (id) => store.byId.get(id) || store.sleepers.find((s) => s.id === id) || null;
+/** Any chat the lists know by id: a running agent, a sleeper, a session read from disk, a History row. */
+const lookupAny = (id) => store.byId.get(id) || store.records.get(id) || store.sleepers.find((s) => s.id === id) || store.history.find((r) => r.id === id || r.liveId === id) || null;
 
 // ---------- events ----------
 
@@ -223,14 +182,7 @@ function bindGroups() {
     const open = t.closest('.g-open');
     if (open) { openGroup(open.closest('[data-group]').dataset.group, e.shiftKey); return; }
     const leg = t.closest('.g-leg');
-    if (leg) { if (e.detail < 2) openGroup(leg.dataset.group, e.shiftKey); return; }
-    const head = t.closest('.g-head');
-    if (head) {
-      const id = head.dataset.group;
-      if (ui.folded[id]) delete ui.folded[id]; else ui.folded[id] = true;
-      save('malkuth.groupFold', ui.folded);
-      render();
-    }
+    if (leg) { if (e.detail < 2) openGroup(leg.dataset.group, e.shiftKey); }
   });
   roster.addEventListener('dblclick', (e) => {
     const nm = e.target.closest('.g-name');
@@ -250,37 +202,40 @@ function bindGroups() {
     if (input && ui.editing === input.dataset.group) rename(input.dataset.group, input.value);
   });
 
-  // a row dragged onto a group (its header, its chip, one of its rows) goes in; onto "Not in a group", out
-  roster.addEventListener('dragstart', (e) => {
-    const row = e.target.closest?.('.agent-row[draggable="true"]');
-    if (!row) return;
-    ui.dragging = row.dataset.id;
-    e.dataTransfer.setData('text/plain', row.dataset.id);
-    e.dataTransfer.effectAllowed = 'move';
-    document.body.classList.add('g-dragging');
-  });
-  const target = (e) => (ui.dragging ? e.target.closest?.('[data-drop]') : null);
-  roster.addEventListener('dragover', (e) => {
-    const t = target(e);
-    for (const x of roster.querySelectorAll('.g-over')) if (x !== t) x.classList.remove('g-over');
-    if (!t) return;
-    e.preventDefault();
-    t.classList.add('g-over');
-  });
-  roster.addEventListener('drop', (e) => {
-    const t = target(e);
-    if (!t) return;
-    e.preventDefault();
-    const id = ui.dragging;
-    ui.dragging = null;
-    moveTo(id, t.dataset.drop);
-  });
-  roster.addEventListener('dragend', () => {
-    ui.dragging = null;
-    document.body.classList.remove('g-dragging');
-    for (const x of roster.querySelectorAll('.g-over')) x.classList.remove('g-over');
-    render();
-  });
+  // a row dragged onto a group (its header, its chip, one of its rows) goes in; onto "Not in a group", out. Either
+  // list: in History the groups' sections are where to drop it.
+  for (const list of [$('#roster'), $('#history')]) {
+    list.addEventListener('dragstart', (e) => {
+      const row = e.target.closest?.('.agent-row[draggable="true"]');
+      if (!row) return;
+      ui.dragging = row.dataset.id;
+      e.dataTransfer.setData('text/plain', row.dataset.id);
+      e.dataTransfer.effectAllowed = 'move';
+      document.body.classList.add('g-dragging');
+    });
+    const target = (e) => (ui.dragging ? e.target.closest?.('[data-drop]') : null);
+    list.addEventListener('dragover', (e) => {
+      const t = target(e);
+      for (const x of document.querySelectorAll('.g-over')) if (x !== t) x.classList.remove('g-over');
+      if (!t) return;
+      e.preventDefault();
+      t.classList.add('g-over');
+    });
+    list.addEventListener('drop', (e) => {
+      const t = target(e);
+      if (!t) return;
+      e.preventDefault();
+      const id = ui.dragging;
+      ui.dragging = null;
+      moveTo(id, t.dataset.drop);
+    });
+    list.addEventListener('dragend', () => {
+      ui.dragging = null;
+      document.body.classList.remove('g-dragging');
+      for (const x of document.querySelectorAll('.g-over')) x.classList.remove('g-over');
+      render();
+    });
+  }
 }
 
-export { onGroups, rowHook, renderGrouped, renderGroupBar, frozen, any as anyGroups, bindGroups };
+export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups };

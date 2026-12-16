@@ -49,12 +49,13 @@ export function rosterOrder(agents) {
   return [...agents].sort((a, b) => (PRIORITY[a.vs] ?? 5) - (PRIORITY[b.vs] ?? 5) || (b.stateSince || 0) - (a.stateSince || 0));
 }
 
-// Each row's group bits (app/groups.js): { cls, attrs, style, chip }, or null.
+// Each row's group bits (app/groups.js): { cls, attrs, style, chip }, or null. `chips`: wear its group's chip rather
+// than sit under a group header; `drag`: it can be dragged onto a group.
 let rowHook = () => null;
 export function setRowHook(fn) { rowHook = fn; }
 
-export function rowHtml(a, { selected, now, kbd = null, extra = '', noHost = false }) {
-  const hk = rowHook(a) || {};
+export function rowHtml(a, { selected, now, kbd = null, extra = '', noHost = false, chips = false, drag = true }) {
+  const hk = rowHook(a, { chips, drag }) || {};
   const H = HARNESS[a.harness] || HARNESS.claude;
   const st = STATE[a.vs] || STATE.idle;
   const sub = [harnessLabel(a.harness), shortModel(a.model), a.project].filter(Boolean).map(esc).join(' · ');
@@ -91,51 +92,30 @@ export function boxCounts(agents) {
 }
 
 /**
- * The agent list as one section per box: this one, then each outpost, with how it's doing and whether it's
- * reachable. A closed section shows only its header. `groups`: [{ box, label, state, error, agents, sleepers }]
+ * One section header for either list: the fold caret, the worst-state dot (the Agents list's), the name and the
+ * count. `extra` is what the axis adds (+ on a box or a project, ⧉ and × on a group); `hue` is the colour a box's
+ * or a group's header keeps. A folded section's caret points right.
  */
-export function renderRosterBoxes(el, groups, closed, selected, now) {
-  let n = 0;
-  let html = '';
-  for (const g of groups) {
-    const c = boxCounts(g.agents);
-    const shut = !!closed[g.box];
-    const down = g.state && g.state !== 'up';
-    const tally = [
-      `${c.total} agent${c.total === 1 ? '' : 's'}`,
-      c.needs ? `<span class="b-needs">${c.needs} need${c.needs === 1 ? 's' : ''} you</span>` : '',
-      c.working ? `<span class="b-work">${c.working} working</span>` : '',
-    ].filter(Boolean).join(' · ');
-    const why = down ? `${g.state}${g.error ? `: ${g.error}` : ''}` : g.box ? `Reached over ssh` : 'This machine';
-    html += `<li class="box-head${shut ? ' shut' : ''}${down ? ' down' : ''}" data-box="${esc(g.box)}" style="--bh:${boxHue(g.box)}" title="${esc(why)} · click to ${shut ? 'open' : 'fold'}">
-        <span class="b-caret">${shut ? '▸' : '▾'}</span><span class="b-name">${esc(g.label)}</span>${down ? `<span class="b-down">${esc(g.state === 'down' ? 'unreachable' : g.state)}</span>` : ''}<button type="button" class="b-new" data-new-box="${esc(g.box)}" title="New agent on ${esc(g.label)}" aria-label="New agent on ${esc(g.label)}">+</button><span class="b-tally">${tally}</span>
-      </li>`;
-    if (shut) continue;
-    if (!g.agents.length && !g.sleepers.length) {
-      html += `<li class="box-empty">${down ? `Can't reach ${esc(g.label)}${g.error ? `: ${esc(g.error)}` : ''}` : 'No agents here'}</li>`;
-      continue;
-    }
-    html += g.agents.map((a) => rowHtml(a, { selected, now, kbd: n < 9 ? ++n : (n++, null), noHost: true })).join('');
-    if (g.sleepers.length) {
-      html += `<li class="section">Asleep · ${g.sleepers.length}</li>`;
-      html += g.sleepers.map((a) => rowHtml(a, { selected, now, noHost: true })).join('');
-    }
-  }
-  el.innerHTML = html;
+export function headHtml(s, folded, { name = esc(s.name), worst = null, color = '', extra = '', title = '', hue = null } = {}) {
+  const style = [hue != null ? `--sh:${hue}` : '', color ? `--sw:${color}` : ''].filter(Boolean).join(';');
+  return `<li class="s-head${hue != null ? ' hued' : ''}${folded ? ' shut' : ''}" data-key="${esc(s.id ?? '')}"${s.drop != null ? ` data-drop="${esc(s.drop)}"` : ''}`
+    + `${s.group != null ? ` data-group="${esc(s.group)}"` : ''}${worst ? ` data-worst="${worst}"` : ''}${style ? ` style="${style}"` : ''} title="${esc(title)}">`
+    + `<span class="s-caret">${folded ? '▸' : '▾'}</span>${worst ? '<span class="s-worst"></span>' : ''}<span class="s-name">${name}</span>`
+    + `<span class="s-count">${s.rows.length}</span>${extra}</li>`;
 }
 
-export function renderRoster(el, ordered, sleepers, selected, now, empty = null) {
-  const noHost = !!empty; // one box picked on the rail: its name on every row says nothing
-  let html = ordered.map((a, i) => rowHtml(a, { selected, now, kbd: i < 9 ? i + 1 : null, noHost })).join('');
-  if (!ordered.length && empty) html = `<li class="empty">${empty}</li>`; // one box picked on the rail: why it's empty
-  else if (!ordered.length) {
-    html = `<li class="empty">No agents running${sleepers.length ? '' : ' yet'}.<br>Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal.</li>`;
+/**
+ * Draws a list cut into sections: `plan` is what app/sections.js laid out. head(section, folded) and row(row, kbd,
+ * section) give the HTML; note(section) is a line under a header with nothing to show; empty is the whole list's.
+ */
+export function renderSections(el, plan, { head, row, note = () => '', empty = '' }) {
+  let html = '';
+  for (const s of plan.sections) {
+    if (s.section.head !== false) html += head(s.section, s.folded);
+    for (const r of s.rows) html += row(r.row, r.kbd, s.section);
+    if (!s.rows.length && !s.folded && s.section.head !== false) html += note(s.section);
   }
-  if (sleepers.length) {
-    html += `<li class="section">Asleep · ${sleepers.length}</li>`;
-    html += sleepers.map((a) => rowHtml(a, { selected, now, noHost })).join('');
-  }
-  el.innerHTML = html;
+  el.innerHTML = html || empty;
 }
 
 const OUTCOME = {
@@ -143,19 +123,19 @@ const OUTCOME = {
   finished: ['finished', '#7ee2a0'], interrupted: ['interrupted', '#8a93a6'], error: ['error', '#ff5f6d'],
 };
 
-export function renderHistory(el, list, filter, selected, now) {
-  const q = filter.trim().toLowerCase();
-  const rows = q ? list.filter((r) => [r.title, r.name, r.project, r.cwd, r.model, r.harness, r.lastPrompt, r.activity]
-    .some((v) => v && String(v).toLowerCase().includes(q))) : list;
-  if (!rows.length) {
-    el.innerHTML = `<li class="empty">${list.length ? 'Nothing matches.' : 'No sessions in the last 7 days.'}</li>`;
-    return;
-  }
-  el.innerHTML = rows.map((r) => {
-    const [label, color] = OUTCOME[r.outcome] || ['', '#8a93a6'];
-    const tag = r.liveId ? '<span class="live-tag">running</span>' : `<span class="oc" style="--oc:${color}">${label}</span>`;
-    return rowHtml({ ...r, vs: r.liveId ? 'idle' : 'asleep', id: r.liveId || r.id, stateSince: r.lastActivityAt }, { selected, now, extra: ` ${tag}` });
-  }).join('');
+/** A History row: as a row of either list, with how the session ended (or that it's running) at its end. */
+export function historyRow(r, { selected, now, chips = false, drag = false }) {
+  const [label, color] = OUTCOME[r.outcome] || ['', '#8a93a6'];
+  const tag = r.liveId ? '<span class="live-tag">running</span>' : `<span class="oc" style="--oc:${color}">${label}</span>`;
+  return rowHtml({ ...r, vs: r.liveId ? 'idle' : 'asleep', id: r.liveId || r.id, stateSince: r.lastActivityAt }, { selected, now, extra: ` ${tag}`, chips, drag });
+}
+
+/** What a list's filter keeps: rows with the words in any of the fields a row shows. */
+export function filterRows(list, filter) {
+  const q = String(filter || '').trim().toLowerCase();
+  if (!q) return list;
+  return list.filter((r) => [r.title, r.name, r.project, r.cwd, r.model, r.harness, r.lastPrompt, r.activity]
+    .some((v) => v && String(v).toLowerCase().includes(q)));
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');

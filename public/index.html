@@ -34,13 +34,19 @@
       <button data-rtab="history" role="tab" title="Recent sessions from the last 7 days (H)">History</button>
       <button data-rtab="day" role="tab" title="What the agents did on a day, and notes from it (D)">Day</button>
     </div>
+    <div class="r-bar">
+      <label class="s-pick">Sections: <select id="r-sections" aria-label="How the Agents list is cut into sections"></select></label>
+    </div>
     <div id="g-bar" hidden>
       <div id="g-pick" class="g-row g-pick" hidden><span id="g-pick-n"></span><button type="button" id="g-make" title="Make these chats a group, and name it">Group them</button><button type="button" id="g-unpick" class="g-x" title="Let them go" aria-label="Let them go">×</button></div>
       <div id="g-legend" class="g-row g-legend" hidden></div>
     </div>
     <ul id="roster-list"></ul>
     <div id="history" hidden>
-      <input id="h-filter" type="search" placeholder="Filter by title, project, model…" autocomplete="off" spellcheck="false">
+      <div class="h-bar">
+        <input id="h-filter" type="search" placeholder="Filter by title, project, model…" autocomplete="off" spellcheck="false">
+        <label class="s-pick">Sections: <select id="h-sections" aria-label="How the History list is cut into sections"></select></label>
+      </div>
       <ul id="history-list"></ul>
     </div>
     <div id="day" hidden>
@@ -273,13 +279,17 @@
           <option value="day">always day</option>
         </select></label>
       </fieldset>
+      <fieldset>
+        <legend>Agent list</legend>
+        <label class="o-range">Sections <select name="sections" aria-label="How the Agents list is cut into sections"></select></label>
+        <label class="o-range">History sections <select name="historySections" aria-label="How the History list is cut into sections"></select></label>
+      </fieldset>
       <fieldset id="o-boxes-wrap" hidden>
         <legend>Boxes</legend>
         <span class="muted o-note">The other machines in MALKUTH_OUTPOSTS. <kbd>[</kbd> <kbd>]</kbd> step through them on the rail.</span>
-        <label class="o-range">Agent list <select name="boxLayout" aria-label="Agent list">
-          <option value="sections">a section per box</option>
-          <option value="rail">a rail of boxes, one at a time</option>
-          <option value="mixed">all together, each marked with its box</option>
+        <label class="o-range">Rail of boxes <select name="rail" aria-label="Rail of boxes beside the list">
+          <option value="on">on: one box's chats in the list at a time</option>
+          <option value="off">off: every box's chats</option>
         </select></label>
         <label class="o-range">With the rail, the map shows <select name="boxMap" aria-label="With the rail, the map shows">
           <option value="picked">only the picked box</option>

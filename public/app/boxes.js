@@ -17,7 +17,8 @@ function boxNames() {
 }
 const boxLabel = (b) => b || store.here || 'this box';
 const boxState = (b) => (b ? store.outposts.find((o) => o.name === b) || { state: 'down', error: 'not in MALKUTH_OUTPOSTS any more' } : { state: 'up' });
-const onRail = () => multiBox() && store.boxLayout === 'rail';
+/** The rail of boxes beside the list: its own setting now (malkuth.rail), off unless there are outposts to step through. */
+const onRail = () => multiBox() && store.rail === true;
 /** The box the rail has picked, or null for all of them (or no rail). */
 function pickedBox() {
   if (!onRail() || store.box === 'all') return null;
