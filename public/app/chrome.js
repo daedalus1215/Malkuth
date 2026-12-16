@@ -115,7 +115,7 @@ function render() {
   const asleep = store.sleepers.filter(inList);
   const axis = store.sections;
   const chips = axis !== 'groups' && anyGroups();
-  renderGroupBar(chips); // (first: with no group headers, the groups show as chips on the rows)
+  renderGroupBar(chips, store.rtab === 'agents' && chips); // (first: with no group headers, the groups show as chips on the rows; the strip of them is the Agents list's alone)
   const b = pickedBox();
   const down = b != null && boxState(b).state !== 'up' ? boxState(b) : null;
   const none = b == null ? null : down ? `Can't reach ${esc(boxLabel(b))}${down.error ? `: ${esc(down.error)}` : ` (${esc(down.state)})`}.` : `No agents on ${esc(boxLabel(b))}.`;

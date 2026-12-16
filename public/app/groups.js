@@ -127,8 +127,11 @@ function rowHook(a, { chips = false, drag = true } = {}) {
 /** While a name's being typed or a row dragged, the lists hold still: redrawing them would lose either. */
 const frozen = () => !!ui.dragging || (!!ui.editing && document.activeElement?.classList.contains('g-rename'));
 
-/** The bar over the Agents list: "Group them" for chats picked out, and (under any axis but groups) the groups' chips. */
-function renderGroupBar(chips) {
+/**
+ * The bar over the Agents list: "Group them" for chats picked out, and (under any axis but groups) the groups' chips;
+ * strip: whether they show now (not over History or Day, where they'd count the running chats of another list).
+ */
+function renderGroupBar(chips, strip = chips) {
   const many = store.group?.length > 1 ? store.group : null;
   $('#g-pick').hidden = !many;
   if (many) {
@@ -137,7 +140,7 @@ function renderGroupBar(chips) {
     $('#g-make').hidden = !!g;
   }
   const leg = $('#g-legend');
-  leg.hidden = !chips;
+  leg.hidden = !strip;
   if (!leg.hidden && !frozen()) {
     leg.innerHTML = groups().map((g) => {
       const list = store.agents.filter((a) => g.members.includes(a.key));
