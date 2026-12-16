@@ -93,9 +93,10 @@ const input = {
     this.hooks.onHover?.(id, sx, sy, h?.plot || null, h?.item || null);
   },
 
-  /** Right-click: the options for the lot under the pointer (or under the agent there). */
+  /** Right-click: a chat's building, its chat menu (if the page has one); else the options for the lot under the pointer. */
   menuAt(sx, sy) {
     const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
+    if (h?.id && this.hooks.onChatMenu?.(h.id, sx, sy)) return;
     const plot = h?.plot || (h?.id && this.ents.get(h.id)?.plot) || null;
     if (h?.item) this.hooks.onItem?.(h.item, sx, sy);
     else if (plot) this.hooks.onPlotMenu?.(plot, sx, sy);

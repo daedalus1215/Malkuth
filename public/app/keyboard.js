@@ -18,6 +18,7 @@ import { lotCommand, pickOutLot } from './buildings.js';
 import { terminalHere, filesHere } from './lots.js';
 import { stepMapView, endMapView } from './views.js';
 import { toggleMapKey } from './mapkey.js';
+import { openOnSelected } from './chatmenu.js';
 
 let alertStep = 0; // how far back Space has gone through the alerts
 let groupTap = { k: null, at: 0 }; // the control group's number last pressed, and when: twice quickly centres on it
@@ -153,6 +154,7 @@ function bindKeys() {
     else if (k === 'F2') { const ap = activePanel(); if (ap) { e.preventDefault(); ap.askRename(); } }
     else if (k === '0') world.fit(true);
     else if (k === 'm') $('#btn-sound').click();
+    else if ((k === 'F10' && e.shiftKey) || k === 'ContextMenu') { e.preventDefault(); openOnSelected(); } // the selected chat's menu
     else if (e.key === 'F10') {
       e.preventDefault();
       if ($('#options').open) $('#options').close();

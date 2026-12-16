@@ -29,6 +29,7 @@ import { bindTicker } from './app/ticker.js';
 import { bindLaunch } from './app/launch.js';
 import { bindFolders } from './app/folders.js';
 import { bindSleepers } from './app/sleepers.js';
+import { bindChatMenu, onMapMenu } from './app/chatmenu.js';
 import { bindKeys } from './app/keyboard.js';
 import { postTowns, startBuild } from './app/town.js';
 import { ticketsShown, renderTickets, toggleParkBuild, showItem } from './app/parkitems.js';
@@ -120,6 +121,7 @@ const world = new World($('#world'), {
     answer(id);
   },
   onPlotMenu: (plot, x, y) => showLot(plot, x, y),
+  onChatMenu: (id, x, y) => onMapMenu(id, x, y), // (a building: its chat's menu; a hall, a landmark, the ground: the lot's)
   onSelectPlot: (ids, plot, x, y) => {
     // a theme whose console has a card for a lot (the park's): the hall itself is picked out, and a second click on it
     // is its menu
@@ -265,6 +267,7 @@ $('#btn-build').addEventListener('click', () => toggleParkBuild()); // (the park
 
 bindSleepers();
 bindGroups();
+bindChatMenu();
 setRowHook(rowHook);
 
 // ---------- keyboard ----------

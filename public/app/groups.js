@@ -71,6 +71,20 @@ async function breakUp(group) {
   if (g && await send({ action: 'break', group })) toast(`${g.name} broken up: its chats stay`);
 }
 
+/** Several chats into a group (or, group '', out of theirs), as the chat menu's picked-out items do. */
+async function moveAll(ids, group) {
+  const r = await send(group ? { action: 'add', group, ids } : { action: 'take', ids });
+  if (!r) return;
+  const to = groups().find((g) => g.id === group);
+  toast(to ? `${ids.length} chats → ${to.name}` : `${ids.length} chats taken out of their group`);
+}
+
+/** A group's name box opened on its header, as a double-click on its name does. */
+function startRename(group) {
+  ui.editing = group;
+  render();
+}
+
 /**
  * Opens a whole group in one move: its neediest running chat to the fore, the rest pinned beside it (side by side, or
  * stacked two high), and all of them picked out together, so the message box can go to each.
@@ -79,6 +93,12 @@ function openGroup(group, stacked) {
   const g = groups().find((x) => x.id === group);
   const list = rosterOrder(store.agents.filter((a) => g?.members.includes(a.key)));
   if (!list.length) { toast(`None of ${g?.name || 'that group'}'s chats are running`, true); return; }
+  openSideBySide(list, stacked);
+  toast(`Opened ${g.name}: ${list.length} chat${list.length === 1 ? '' : 's'}${stacked ? ', stacked' : ''}`);
+}
+
+/** Running chats (neediest first) opened together: the first to the fore, the rest pinned beside it, all picked out. */
+function openSideBySide(list, stacked = false) {
   for (const p of [...pins]) unpin(p.id);
   const lead = pickOut(list.map((a) => a.id), list[0].id);
   const ps = list.filter((a) => a.id !== lead).reverse().map((a) => openPin(a, 'off', { quiet: true })).filter(Boolean); // the neediest nearest the fore
@@ -89,7 +109,6 @@ function openGroup(group, stacked) {
   for (const p of seq) p.h = 1;
   setSeq(flatten(cols));
   updateInsets('smooth');
-  toast(`Opened ${g.name}: ${list.length} chat${list.length === 1 ? '' : 's'}${stacked ? ', stacked' : ''}`);
 }
 
 // ---------- drawing ----------
@@ -162,14 +181,16 @@ const lookupAny = (id) => store.byId.get(id) || store.records.get(id) || store.s
 
 function bindGroups() {
   const roster = $('#roster');
-  // Ctrl+click (⌘ on a Mac) picks a row out with the others picked out, or lets it go: for "Group them"
+  // Ctrl+click (⌘ on a Mac) picks a row out with the others picked out, or lets it go: for "Group them". Either list,
+  // one selection: picking in one list lets go of what was picked out in the other
   roster.addEventListener('click', (e) => {
-    const row = e.target.closest('#roster-list .agent-row');
+    const row = e.target.closest('#roster-list .agent-row, #history-list .agent-row');
     if (!row || !(e.ctrlKey || e.metaKey)) return;
     e.stopPropagation();
     e.preventDefault();
     const id = row.dataset.id;
-    const cur = picked();
+    const list = row.closest('ul');
+    const cur = picked().filter((x) => list.querySelector(`.agent-row[data-id="${CSS.escape(x)}"]`));
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     pickOut(next, next.includes(store.selected) ? store.selected : next[0]);
     render();
@@ -241,4 +262,5 @@ function bindGroups() {
   }
 }
 
-export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups };
+export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups,
+  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups };

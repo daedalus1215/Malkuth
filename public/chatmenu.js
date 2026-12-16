@@ -1,0 +1,139 @@
+// The chat menu's items (docs/specs/chat-list.md §5): what the one menu offers a chat, a group's header, or several
+// picked out, and which items are hidden (never apply) or greyed (can't right now, with why). It follows the chat,
+// never the list: a running session's History row gets the live items, a sleeper the past ones wherever it's opened.
+// No page here, so the tests can read it; app/chatmenu.js draws the menu and does what's picked.
+
+/** The parts the items come in, in order, and their headings (the building and the end have none). */
+export const PARTS = [['now', 'Now'], ['keep', 'Keep'], ['group', 'Group'], ['copy', 'Copy'], ['folder', 'Folder'], ['building', ''], ['end', '']];
+
+/**
+ * The chat under a row or a building: { kind, a, id, key }, kind 'live' (running), 'asleep' (a sleeper: running when
+ * malkuth last stopped, its building standing), 'rested' (done with, its building still standing) or 'log' (a History
+ * row and nothing else). src: { byId, sleepers, rested, history }.
+ */
+export function subjectOf(id, src) {
+  const live = src.byId.get(id);
+  if (live) return { kind: 'live', a: live, id, key: live.key };
+  const row = (src.history || []).find((r) => r.id === id || r.liveId === id);
+  if (row?.liveId && src.byId.get(row.liveId)) return subjectOf(row.liveId, src);
+  const key = row?.key ?? (String(id).startsWith('sleep:') ? String(id).slice(6) : null);
+  const sleeper = src.sleepers.find((s) => s.id === id || (key && s.key === key));
+  if (sleeper) return { kind: 'asleep', a: sleeper, id: sleeper.id, key: sleeper.key };
+  const rested = (src.rested || []).find((s) => s.id === id || (key && s.key === key));
+  if (rested) return { kind: 'rested', a: rested, id: rested.id, key: rested.key };
+  return row ? { kind: 'log', a: row, id: row.id, key: row.key } : null;
+}
+
+export const nameOf = (a) => a?.title || a?.name || a?.key || '?';
+
+/** A group's submenu: the groups (but the one it's in) with their hue dots, and A new group… last. */
+const groupSub = (groups, but) => [
+  ...groups.filter((x) => x !== but).map((x) => ({ id: `group:${x.id}`, label: x.name, hue: x.hue })),
+  { id: 'group:new', label: 'A new group…' },
+];
+
+/**
+ * A chat's items (§5.3 live, §5.4 past). Each: { id, label, part, key?, hidden?, grey? (why), sub?, danger?, primary?,
+ * about? }. ctx: { groups, pinned, word (the showing sheet's building: tower, machiya, ride), park, canUnread, canLook,
+ * canMove, terminal (a past session's terminal kept open) }.
+ */
+export function chatItems(s, ctx) {
+  const a = s.a;
+  const g = ctx.groups.find((x) => s.key && x.members.includes(s.key)) || null;
+  const noFolder = !a.cwd || a.cwd === '?' ? 'It has no folder' : null;
+  const group = [
+    { id: 'group', label: g ? 'Move it to a group' : 'Put it in a group', part: 'group', sub: groupSub(ctx.groups, g), hidden: !s.key },
+    { id: 'ungroup', label: `Take it out of ${g?.name}`, part: 'group', hidden: !g },
+  ];
+  const copy = [
+    { id: 'copyPrompt', label: 'Copy its last prompt', part: 'copy', grey: a.lastPrompt ? null : 'It hasn\'t been asked anything yet' },
+    { id: 'copyId', label: 'Copy its session id', part: 'copy', grey: a.sessionId || s.key ? null : 'It has no session yet' },
+  ];
+  const folder = [
+    { id: 'termHere', label: 'A terminal in its folder', key: 'O', part: 'folder', grey: noFolder },
+    { id: 'files', label: 'Open its folder', key: 'L', part: 'folder', grey: noFolder },
+    { id: 'newHere', label: 'New agent in its folder', part: 'folder', grey: noFolder },
+  ];
+  const pin = { id: 'pin', label: ctx.pinned ? 'Unpin it' : 'Pin it', key: 'Shift+P', part: 'keep' };
+  const rename = { id: 'rename', label: 'Rename it', key: 'F2', part: 'keep' };
+  const look = { id: 'look', label: 'Its look…', part: 'building', hidden: ctx.park || !ctx.canLook };
+  if (s.kind === 'live') {
+    return [
+      { id: 'write', label: 'Write to it', key: '/', part: 'now', grey: a.control ? null : 'Not in tmux: it can\'t be written to from here' },
+      { id: 'terminal', label: 'Its terminal', key: 'T', part: 'now', grey: a.control ? null : 'Not in tmux: there\'s no terminal to show' },
+      { id: 'focus', label: 'Focus its terminal', key: 'F', part: 'now' },
+      pin,
+      { id: 'unread', label: 'Mark it unread', key: 'U', part: 'keep', hidden: !ctx.canUnread },
+      rename,
+      ...group, ...copy, ...folder,
+      { id: 'move', label: `Move its ${ctx.word}`, part: 'building', hidden: !ctx.canMove },
+      look,
+      { id: 'stop', label: 'Stop it', part: 'end', danger: true },
+    ];
+  }
+  // a past session: a sleeper or one done with has a building standing; a log-only row has nothing but its log
+  const closed = ctx.terminal ? null : 'Its terminal has been closed';
+  const standing = s.kind === 'asleep' || s.kind === 'rested';
+  return [
+    { id: 'resume', label: 'Resume it', part: 'now', primary: true },
+    { id: 'resumeHere', label: 'Resume it here, in its terminal', part: 'now', grey: closed },
+    pin, rename,
+    ...group, ...copy,
+    { id: 'focus', label: 'Focus its terminal', key: 'F', part: 'folder', grey: closed },
+    ...folder,
+    { id: 'move', label: `Move its ${ctx.word}`, part: 'building', hidden: s.kind !== 'asleep' || !ctx.canMove },
+    { ...look, hidden: look.hidden || !standing },
+    { id: 'rest', label: 'Put it to rest', about: `its ${ctx.word} stays standing`, part: 'end', hidden: s.kind !== 'asleep' },
+    { id: 'demolish', label: ctx.park ? 'Take the ride down' : `Demolish its ${ctx.word}`, part: 'end', danger: true, hidden: s.kind !== 'rested' },
+  ];
+}
+
+/** A group's header's items (§5.5); those that need running chats grey out when it has none. */
+export function groupItems(g, running) {
+  const none = running ? null : 'None of its chats are running';
+  return [
+    { id: 'gOpen', label: 'Open the group: its chats side by side', key: '⧉', part: 'now', grey: none },
+    { id: 'gStacked', label: 'Open it stacked, two high', key: 'Shift+⧉', part: 'now', grey: none },
+    { id: 'gFrame', label: 'The map round to them', part: 'now', grey: none },
+    { id: 'gPin', label: `Pin its chats (${running})`, part: 'keep', grey: none },
+    { id: 'gRename', label: 'Rename it', part: 'keep' },
+    { id: 'gStop', label: 'Stop its chats', part: 'end', danger: true, grey: none },
+    { id: 'gBreak', label: 'Break it up (its chats stay)', key: '×', part: 'end', danger: true },
+  ];
+}
+
+/** Several picked out (§5.6): subjects as subjectOf gives them; groups the server's. */
+export function pickItems(subs, groups) {
+  const n = subs.length;
+  const keys = subs.map((s) => s.key).filter(Boolean);
+  const all = keys.length === n ? groups.find((g) => keys.every((k) => g.members.includes(k))) : null;
+  const live = subs.filter((s) => s.kind === 'live').length;
+  const past = n - live;
+  return [
+    { id: 'mWrite', label: `Write to all ${n}`, key: '/', part: 'now',
+      grey: past ? `${past} of them ${past === 1 ? 'isn\'t' : 'aren\'t'} running` : subs.some((s) => s.a.control) ? null : 'None of them is in tmux: they can\'t be written to from here' },
+    { id: 'mResume', label: `Resume the ${past} that ${past === 1 ? 'isn\'t' : 'aren\'t'} running`, part: 'now', hidden: !past },
+    { id: 'mOpen', label: 'Open them side by side', part: 'now', grey: live ? null : 'None of them are running' },
+    all
+      ? { id: 'mUngroup', label: `Take them out of ${all.name}`, part: 'group' }
+      : keys.some((k) => groups.some((g) => g.members.includes(k)))
+        ? { id: 'mGroup', label: 'Move them to a group', part: 'group', sub: groupSub(groups, null) }
+        : { id: 'mGroupNew', label: 'Group them', part: 'group', hidden: !keys.length },
+    { id: 'mPin', label: `Pin all ${n}`, part: 'keep' },
+    { id: 'mCopy', label: 'Copy their last prompts', part: 'copy', grey: subs.some((s) => s.a.lastPrompt) ? null : 'None of them has been asked anything' },
+    { id: 'mStop', label: `Stop the ${live} running`, part: 'end', danger: true, hidden: !live },
+  ];
+}
+
+/** The items as they show: hidden ones dropped, leaving no gap. */
+export const shown = (items) => items.filter((it) => it && !it.hidden);
+
+/** The next item at or after `from` whose label starts with a letter, round to the start (a typed letter jumps). */
+export function jumpTo(labels, letter, from) {
+  const l = letter.toLowerCase();
+  for (let i = 0; i < labels.length; i++) {
+    const j = (from + i) % labels.length;
+    if (labels[j].trim().toLowerCase().startsWith(l)) return j;
+  }
+  return -1;
+}

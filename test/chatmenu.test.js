@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { subjectOf, chatItems, groupItems, pickItems, shown, jumpTo } from '../public/chatmenu.js';
+
+const live = { id: 'a1', key: 'claude:a1', title: 'Alpha', cwd: '/w/api', lastPrompt: 'fix it', control: { own: true }, vs: 'tool' };
+const sleeper = { id: 'sleep:claude:s1', key: 'claude:s1', title: 'Sleeper', cwd: '/w/api', vs: 'asleep' };
+const rested = { id: 'sleep:claude:r1', key: 'claude:r1', title: 'Rested', cwd: '/w/web', vs: 'rested' };
+const src = {
+  byId: new Map([[live.id, live]]),
+  sleepers: [sleeper],
+  rested: [rested],
+  history: [
+    { id: 'sleep:claude:a1', key: 'claude:a1', liveId: 'a1', title: 'Alpha' },
+    { id: 'sleep:claude:s1', key: 'claude:s1', title: 'Sleeper' },
+    { id: 'sleep:claude:r1', key: 'claude:r1', title: 'Rested' },
+    { id: 'sleep:claude:l1', key: 'claude:l1', title: 'Log only', cwd: '/w/api', lastPrompt: 'old' },
+  ],
+};
+const groups = [{ id: 'g1', name: 'Review pass', hue: 40, members: ['claude:a1', 'claude:l1'] }, { id: 'g2', name: 'Other', hue: 200, members: [] }];
+const ctx = { groups, pinned: false, word: 'tower', park: false, canUnread: true, canLook: true, canMove: true, terminal: null };
+const ids = (items) => shown(items).map((it) => it.id);
+const item = (items, id) => items.find((it) => it.id === id);
+
+test('the menu follows the chat, never the list', () => {
+  assert.equal(subjectOf('a1', src).kind, 'live');
+  assert.equal(subjectOf('sleep:claude:a1', src).kind, 'live', 'a running session\'s History row gets the live menu');
+  assert.equal(subjectOf('sleep:claude:s1', src).kind, 'asleep', 'a sleeper: the past menu, in either list');
+  assert.equal(subjectOf('sleep:claude:r1', src).kind, 'rested');
+  assert.equal(subjectOf('sleep:claude:l1', src).kind, 'log');
+  assert.equal(subjectOf('nope', src), null);
+});
+
+test('a live row: Write to it first, the parts in order, the group it is in', () => {
+  const items = chatItems(subjectOf('a1', src), ctx);
+  assert.deepEqual(ids(items), ['write', 'terminal', 'focus', 'pin', 'unread', 'rename', 'group', 'ungroup', 'copyPrompt', 'copyId',
+    'termHere', 'files', 'newHere', 'move', 'look', 'stop']);
+  assert.equal(item(items, 'group').label, 'Move it to a group');
+  assert.equal(item(items, 'ungroup').label, 'Take it out of Review pass');
+  assert.deepEqual(item(items, 'group').sub.map((x) => x.label), ['Other', 'A new group…'], 'the groups but its own, A new group… last');
+  assert.equal(item(items, 'move').label, 'Move its tower');
+  assert.equal(item(chatItems({ ...subjectOf('a1', src), a: { ...live, control: null } }, ctx), 'write').grey, 'Not in tmux: it can\'t be written to from here');
+});
+
+test('a past session: Resume first, nothing that never applies, greyed what can\'t be done now', () => {
+  const asleep = chatItems(subjectOf('sleep:claude:s1', src), ctx);
+  assert.deepEqual(ids(asleep).slice(0, 2), ['resume', 'resumeHere']);
+  for (const never of ['write', 'unread', 'stop', 'terminal']) assert.ok(!ids(asleep).includes(never), never);
+  assert.equal(item(asleep, 'resumeHere').grey, 'Its terminal has been closed');
+  assert.equal(item(chatItems(subjectOf('sleep:claude:s1', src), { ...ctx, terminal: 'tmux' }), 'resumeHere').grey, null);
+  assert.deepEqual(ids(asleep).slice(-3), ['move', 'look', 'rest'], 'a sleeper: its building, then put it to rest');
+  assert.equal(item(asleep, 'copyPrompt').grey, 'It hasn\'t been asked anything yet');
+  assert.ok(ids(chatItems(subjectOf('sleep:claude:r1', src), ctx)).includes('demolish'), 'once rested: demolish');
+  assert.equal(item(chatItems(subjectOf('sleep:claude:r1', src), { ...ctx, park: true }), 'demolish').label, 'Take the ride down');
+  const log = ids(chatItems(subjectOf('sleep:claude:l1', src), ctx));
+  for (const none of ['move', 'look', 'rest', 'demolish']) assert.ok(!log.includes(none), `a log-only row has no ${none}`);
+  assert.ok(log.includes('ungroup'), 'any History row can be grouped');
+});
+
+test('a group\'s header greys what needs running chats', () => {
+  assert.equal(item(groupItems(groups[0], 0), 'gOpen').grey, 'None of its chats are running');
+  assert.equal(item(groupItems(groups[0], 2), 'gPin').label, 'Pin its chats (2)');
+  assert.equal(item(groupItems(groups[0], 0), 'gBreak').grey, undefined);
+});
+
+test('several picked out', () => {
+  const both = pickItems([subjectOf('a1', src), subjectOf('sleep:claude:l1', src)], groups);
+  assert.equal(item(both, 'mWrite').grey, '1 of them isn\'t running');
+  assert.equal(item(both, 'mResume').label, 'Resume the 1 that isn\'t running');
+  assert.deepEqual(ids(both).filter((x) => x.startsWith('mUn') || x.startsWith('mGroup')), ['mUngroup'], 'all in one group: take them out');
+  const mixed = pickItems([subjectOf('a1', src), subjectOf('sleep:claude:s1', src)], groups);
+  assert.ok(ids(mixed).includes('mGroup'));
+  const loose = pickItems([subjectOf('sleep:claude:s1', src), subjectOf('sleep:claude:r1', src)], groups);
+  assert.ok(ids(loose).includes('mGroupNew'));
+  assert.ok(!ids(loose).includes('mStop'), 'none running: no stop');
+});
+
+test('a typed letter jumps to the next item starting with it', () => {
+  const labels = ['Resume it', 'Rename it', 'Pin it', 'Resume it here'];
+  assert.equal(jumpTo(labels, 'r', 1), 1);
+  assert.equal(jumpTo(labels, 'r', 2), 3);
+  assert.equal(jumpTo(labels, 'r', 4 % 4), 0);
+  assert.equal(jumpTo(labels, 'z', 0), -1);
+});
