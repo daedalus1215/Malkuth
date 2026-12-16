@@ -7,7 +7,8 @@ import { $, save, load, tildify } from './util.js';
 import { lookup } from './boxes.js';
 import { pushWorld } from './themes.js';
 import { pins, savePins, toast } from './panels.js';
-import { render } from './chrome.js';
+import { render, toggleFold, setHistoryAxis } from './chrome.js';
+import { axisOptions, HISTORY_AXES } from './sections.js';
 import { select } from './selection.js';
 import { openLaunch } from './launch.js';
 
@@ -227,7 +228,11 @@ function bindSleepers() {
   for (const b of document.querySelectorAll('.r-tabs [data-rtab]')) b.addEventListener('click', () => setRosterTab(b.dataset.rtab));
   $('#h-filter').addEventListener('input', render);
   $('#h-filter').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); render(); } });
+  $('#h-sections').innerHTML = axisOptions(HISTORY_AXES, store.historySections);
+  $('#h-sections').addEventListener('change', (e) => setHistoryAxis(e.target.value));
   $('#history-list').addEventListener('click', (e) => {
+    const head = e.target.closest('.s-head');
+    if (head) { toggleFold('history', store.historySections, head.dataset.key); return; } // fold or open the section
     const row = e.target.closest('.agent-row');
     if (row) select(row.dataset.id === store.selected ? null : row.dataset.id);
   });

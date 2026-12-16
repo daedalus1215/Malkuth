@@ -847,16 +847,20 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #day-list .section:first-child { margin-top: 2px; border-top: 0; padding-top: 0; }
 #day-list .section .d-t { color: var(--muted); text-transform: none; letter-spacing: 0; }
 #history { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.h-bar { display: flex; align-items: center; gap: 6px; margin: 6px 8px 2px; }
 #h-filter {
-  margin: 6px 8px 2px; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line-strong);
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line-strong);
   border-radius: var(--r-sm); padding: 6px 9px; outline: none;
 }
 #h-filter:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 #history-list { list-style: none; margin: 0; padding: 6px; overflow: auto; }
 #history-list .empty { padding: 14px 10px; color: var(--muted); }
-#roster-list .section {
-  margin: 10px 8px 2px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--dim);
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+/* the axis each list is cut by: on the bar over the Agents list, beside the History filter */
+.r-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; }
+.s-pick { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; font-size: 11px; color: var(--dim); }
+.s-pick select {
+  font: inherit; font-size: 11px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm); padding: 2px 4px; cursor: pointer;
 }
 .agent-row[data-vs="asleep"] .badge { filter: grayscale(0.85) brightness(0.7); }
 .agent-row[data-vs="asleep"] .nm { color: var(--muted); }
@@ -963,31 +967,7 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #console .c-u-bar.band { bottom: -23%; background: var(--band); }
 #console .c-more { color: #f6c843; font-size: 1.2em; font-weight: 700; text-shadow: 0 1px 2px #000; }
 
-/* ---------- boxes: a section per box in the list, or a rail of them beside it ---------- */
-#roster-list .box-head {
-  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 1px; margin: 8px 2px 4px; padding: 6px 8px; cursor: pointer; user-select: none;
-  border-radius: var(--r-sm); border-left: 3px solid hsl(var(--bh) 60% 60%);
-  background: color-mix(in srgb, hsl(var(--bh) 60% 50%) 12%, transparent);
-  font-size: 12px; color: var(--text);
-}
-#roster-list .box-head:first-child { margin-top: 2px; }
-#roster-list .box-head:hover { background: color-mix(in srgb, hsl(var(--bh) 60% 50%) 20%, transparent); }
-#roster-list .box-head.down { border-left-color: var(--blocked); }
-.box-head .b-caret { color: var(--dim); width: 10px; flex: none; }
-.box-head .b-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.box-head .b-new {
-  margin-left: auto; align-self: center; flex: none; width: 20px; height: 20px; padding: 0; line-height: 18px; font-size: 14px;
-  border: 1px solid color-mix(in srgb, hsl(var(--bh) 60% 60%) 60%, transparent); border-radius: var(--r-sm);
-  background: transparent; color: var(--text); cursor: pointer;
-}
-.box-head .b-new:hover { background: color-mix(in srgb, hsl(var(--bh) 60% 50%) 35%, transparent); }
-.box-head .b-down { font-size: 10px; color: var(--blocked); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 0 5px; }
-/* the counts go on their own line under the name: a box's name is what you scan for */
-.box-head .b-tally { flex-basis: 100%; padding-left: 16px; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.box-head .b-needs { color: var(--blocked); }
-.box-head .b-work { color: #4fc3f7; }
-#roster-list .box-empty { padding: 4px 12px 8px 26px; font-size: 12px; color: var(--muted); }
-
+/* ---------- boxes: the rail of them beside the list ---------- */
 #box-rail {
   position: fixed; top: 68px; left: 12px; width: 52px; max-height: calc(100% - 80px); z-index: 2;
   display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-y: auto;
@@ -1275,7 +1255,6 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 :root[data-look="light"] .host { color: hsl(var(--bh, 210) 55% 36%); }
 :root[data-look="light"] .oc { color: color-mix(in srgb, var(--oc) 60%, #000); }
 :root[data-look="light"] .live-tag { color: #1a8a4a; border-color: rgba(26, 138, 74, 0.45); }
-:root[data-look="light"] .box-head .b-work { color: #0a7fae; }
 :root[data-look="light"] :is(.conn.ok, .outposts.ok)::before { color: #1a8a4a; }
 :root[data-look="light"] .outposts.part::before { color: #a87a00; }
 :root[data-look="light"] #banner .moon { color: #4a5a9a; }
@@ -1346,34 +1325,43 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 .g-pick button.g-x { background: var(--hi); border-color: var(--line); padding: 2px 6px; }
 .agent-row.picked { outline: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
 
-/* a group's header: its colour, name, count and worst state; its chats under it, set in a little, on its colour */
-.g-head {
-  display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; row-gap: 2px; margin: 8px 2px 4px; padding: 5px 6px 5px 8px;
-  border-radius: var(--r-sm); border-left: 4px solid hsl(var(--gh) 65% 62%); cursor: pointer; user-select: none;
-  background: color-mix(in srgb, hsl(var(--gh) 60% 50%) 14%, transparent); font-size: 12px; color: var(--text);
+/* ---------- the lists' sections: one header shape (fold caret, worst-state dot, name, count) ---------- */
+.s-head {
+  display: flex; align-items: center; gap: 6px; margin: 8px 2px 4px; padding: 5px 6px 5px 8px; cursor: pointer; user-select: none;
+  border-radius: var(--r-sm); border-left: 4px solid var(--line-strong); background: var(--hi); font-size: 12px; color: var(--text);
 }
-#roster-list .g-head:first-child { margin-top: 2px; }
-.g-head:hover { background: color-mix(in srgb, hsl(var(--gh) 60% 50%) 22%, transparent); }
-.g-head[data-worst="blocked"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gw) 55%, transparent); }
-.g-caret { color: var(--dim); width: 10px; flex: none; }
-.g-worst { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--gw); }
-.g-head[data-worst="blocked"] > .g-worst { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gw) 30%, transparent); animation: pulse 1.2s ease-in-out infinite; }
-.g-head .g-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; max-width: calc(100% - 110px); }
-.g-count { margin-right: auto; font-size: 10px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 5px; }
-.g-head button { flex: none; width: 20px; height: 20px; padding: 0; line-height: 18px; font-size: 13px; border: 1px solid color-mix(in srgb, hsl(var(--gh) 60% 60%) 50%, transparent); border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
-.g-head button:hover { background: color-mix(in srgb, hsl(var(--gh) 60% 50%) 35%, transparent); }
-.g-tally { flex-basis: 100%; padding-left: 16px; display: flex; gap: 4px; flex-wrap: wrap; }
-.g-pill { font-size: 10px; color: var(--c, var(--muted)); border: 1px solid color-mix(in srgb, var(--c, var(--muted)) 55%, transparent); border-radius: var(--r-pill); padding: 0 6px; white-space: nowrap; }
-.g-pill.dim { opacity: 0.75; }
-.g-rename { font: inherit; font-weight: 700; color: var(--text); background: var(--field); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; min-width: 0; width: 9em; flex: 1; }
-#roster-list .agent-row.g-in { margin-left: 9px; }
-#roster-list .agent-row.g-in::after { content: ""; position: absolute; left: -7px; top: 3px; bottom: 3px; width: 3px; border-radius: 3px; background: hsl(var(--gh) 60% 60% / 0.7); }
-#roster-list .g-empty { padding: 4px 10px 8px 22px; font-size: 11px; color: var(--dim); }
-#roster-list .g-loose { margin: 12px 4px 2px; padding: 6px 4px 2px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
-.g-over { outline: 2px solid var(--accent) !important; outline-offset: -2px; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
-.g-dragging .g-loose, .g-dragging .g-out { color: var(--text); border-style: dashed; }
+.s-head:first-child { margin-top: 2px; }
+.s-head:hover { background: var(--hi-strong); }
+/* a box's or a group's header keeps its colour */
+.s-head.hued { border-left-color: hsl(var(--sh) 65% 62%); background: color-mix(in srgb, hsl(var(--sh) 60% 50%) 14%, transparent); }
+.s-head.hued:hover { background: color-mix(in srgb, hsl(var(--sh) 60% 50%) 22%, transparent); }
+.s-head[data-worst="blocked"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sw) 55%, transparent); }
+.s-caret { color: var(--dim); width: 10px; flex: none; }
+.s-worst { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--sw); }
+.s-head[data-worst="blocked"] > .s-worst { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sw) 30%, transparent); animation: pulse 1.2s ease-in-out infinite; }
+.s-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.s-count { margin-right: auto; font-size: 10px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 5px; }
+.s-head button {
+  flex: none; width: 20px; height: 20px; padding: 0; line-height: 18px; font-size: 13px; border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer;
+}
+.s-head button:hover { background: var(--hi-strong); }
+.s-head.hued button { border-color: color-mix(in srgb, hsl(var(--sh) 60% 60%) 50%, transparent); }
+.s-head.hued button:hover { background: color-mix(in srgb, hsl(var(--sh) 60% 50%) 35%, transparent); }
+.s-tag { flex: none; font-size: 10px; color: var(--blocked); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 0 5px; }
+/* the line under a header with nothing to show: why a box is empty, or how to fill a group */
+.s-note { padding: 4px 10px 8px 22px; font-size: 11px; color: var(--dim); }
 
-/* with a section per box: a chip on each grouped row, and the groups' chips over the list */
+/* a group picked out, or a group's chip in the strip over the list: its worst state as a dot */
+.g-worst { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--gw); }
+.g-rename { font: inherit; font-weight: 700; color: var(--text); background: var(--field); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; min-width: 0; width: 9em; flex: 1; }
+/* under a group's header its chats are set in a little, on its colour */
+#roster-list .agent-row.g-in, #history-list .agent-row.g-in { margin-left: 9px; }
+#roster-list .agent-row.g-in::after, #history-list .agent-row.g-in::after { content: ""; position: absolute; left: -7px; top: 3px; bottom: 3px; width: 3px; border-radius: 3px; background: hsl(var(--gh) 60% 60% / 0.7); }
+.g-over { outline: 2px solid var(--accent) !important; outline-offset: -2px; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+.g-dragging .g-out { color: var(--text); border-style: dashed; }
+
+/* under any axis but groups: a chip on each grouped row, and the groups' chips over the list */
 .g-chip {
   display: inline-flex; align-items: center; gap: 3px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 10px; font-weight: 600; line-height: 15px; padding: 0 6px; border-radius: var(--r-pill);

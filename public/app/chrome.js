@@ -1,50 +1,147 @@
 // Rendering the chrome: the top bar, the roster, the counts, the console.
 // (Moved out of app.js as it was: see its head for the whole app.)
-import { STATE, BUSY } from '../world.js';
-import { renderRoster, renderRosterBoxes, renderHistory, renderDay, renderWeek, rosterOrder, summarize,
-  esc } from '../panel.js';
+import { STATE, HARNESS, BUSY } from '../world.js';
+import { renderSections, headHtml, rowHtml, historyRow, filterRows, boxHue, rosterOrder, summarize, esc } from '../panel.js';
 import { store, world, gameConsole, panel } from '../app.js';
 import { $, save } from './util.js';
 import { shortLabel } from './words.js';
-import { boxOf, multiBox, boxNames, boxLabel, boxState, pickedBox, inList, renderRail, lookup,
-  pickBox } from './boxes.js';
+import { boxNames, boxLabel, boxState, pickedBox, inList, renderRail, lookup, pickBox } from './boxes.js';
+import { agentSections, historySections, layout, isFolded, toggleFold as flipFold, axisOptions, AGENT_AXES, HISTORY_AXES } from './sections.js';
 import { pins, markPinnedRows, markActive, togglePin, dockColumns } from './panels.js';
 import { heights } from './dock.js';
 import { select } from './selection.js';
 import { unlockAudio, chime, answer } from './notify.js';
 import { renderBanner } from './sleepers.js';
 import { pickOutLot, lotCard } from './buildings.js';
-import { openLaunchOn } from './launch.js';
-import { renderGrouped, renderGroupBar, frozen, anyGroups } from './groups.js';
+import { openLaunch, openLaunchOn } from './launch.js';
+import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml } from './groups.js';
+
+const NEEDS = new Set(['blocked', 'done']); // the rows a folded Agents section still shows
+const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
+const worstOf = (c) => (c.needs ? 'blocked' : c.error ? 'error' : c.working ? 'tool' : 'idle');
+const harnessLabel = (h) => HARNESS[h]?.label || h;
+const lotKeyOf = (a) => a.lot || a.cwd || '?';
+/** A lot's name, as its hall is named on the map (a lot the map doesn't show: its folder's name). */
+const lotNameOf = (key) => world.plots.get(key)?.name || store.lots.find((l) => l.cwd === key)?.project
+  || key.replace(/^[^/:]+:(?=\/)/, '').split('/').filter(Boolean).pop() || key;
+
+/** A section header of the Agents list: the one shape, with what its axis adds. */
+function agentHead(s, folded) {
+  const c = summarize(s.rows);
+  const w = worstOf(c);
+  const fold = `click to ${folded ? 'open' : 'fold'}`;
+  const tally = `${s.rows.length} agent${s.rows.length === 1 ? '' : 's'}${c.needs ? ` · ${c.needs} need${c.needs === 1 ? 's' : ''} you` : ''}${c.working ? ` · ${c.working} working` : ''}`;
+  const opts = { worst: w, color: STATE[w].color };
+  if (s.box != null) { // a box: its colour, what's there in the tooltip, and a new agent on it
+    const down = s.state && s.state.state !== 'up';
+    const why = down ? `${s.state.state}${s.state.error ? `: ${s.state.error}` : ''}` : s.box ? 'Reached over ssh' : 'This machine';
+    const tag = down ? `<span class="s-tag">${esc(s.state.state === 'down' ? 'unreachable' : s.state.state)}</span>` : '';
+    const plus = `<button type="button" class="s-new" data-new-box="${esc(s.box)}" title="New agent on ${esc(s.name)}" aria-label="New agent on ${esc(s.name)}">+</button>`;
+    return headHtml(s, folded, { ...opts, hue: boxHue(s.box), title: `${s.name} · ${tally} · ${why} · ${fold}`, extra: tag + plus });
+  }
+  if (s.group != null) { // a group: its colour, its name to rename, ⧉ and ×
+    const g = store.groups.find((x) => x.id === s.group);
+    return headHtml(s, folded, { ...opts, hue: s.hue, name: groupNameHtml(g), extra: groupButtonsHtml(g), title: `${s.name}: ${WORST[w]} · ${fold} · drop a chat here to add it` });
+  }
+  if (s.lot != null) { // a project: a new agent in the lot's own folder, as the lot's menu has it
+    const plus = `<button type="button" class="s-new" data-new-cwd="${esc(s.lot)}" title="New agent in ${esc(s.name)}" aria-label="New agent in ${esc(s.name)}">+</button>`;
+    return headHtml(s, folded, { ...opts, title: `${s.name} · ${tally} · ${fold}`, extra: plus });
+  }
+  if (s.tail) return headHtml(s, folded, { ...opts, title: `${s.name} · ${fold} · drop a chat here to take it out of its group` });
+  return headHtml(s, folded, { ...opts, title: `${s.name}: ${WORST[w]} · ${fold}` });
+}
+
+/** The line under a header with nothing to show: why a box is empty, or how to fill a group. */
+function agentNote(s) {
+  if (s.group != null) return `<li class="s-note" data-drop="${esc(s.group)}">None of its chats are running. Drop one here to add it.</li>`;
+  if (s.box != null) {
+    const down = s.state && s.state.state !== 'up';
+    return `<li class="s-note">${down ? `Can't reach ${esc(s.name)}${s.state.error ? `: ${esc(s.state.error)}` : ''}` : 'No agents here'}</li>`;
+  }
+  return '';
+}
+
+/** The History list, cut by its own axis: the filter narrows within the sections and hides one left empty. */
+function renderHistoryList(now) {
+  const axis = store.historySections;
+  const q = $('#h-filter').value;
+  const sections = historySections(filterRows(store.history, q), axis, {
+    groups: store.groups, now, projectName: (r) => r.project || r.cwd || '?', harnessLabel,
+  });
+  const plan = layout(sections, { folded: (s) => isFolded(store.folds, 'history', axis, s.id), hideEmpty: !!q.trim() });
+  const chips = axis !== 'group' && anyGroups();
+  if (frozen()) return; // a row being dragged or a name typed: the list holds still
+  renderSections($('#history-list'), plan, {
+    head: (s, folded) => headHtml(s, folded, { title: `${s.name} · click to ${folded ? 'open' : 'fold'}` }),
+    row: (r) => historyRow(r, { selected: store.selected, now, chips, drag: axis === 'group' && anyGroups() }),
+    empty: `<li class="empty">${store.history.length ? 'Nothing matches.' : 'No sessions in the last 7 days.'}</li>`,
+  });
+}
+
+/** Folds or opens a section of either list: kept per axis, in this browser. */
+function toggleFold(list, axis, key) {
+  flipFold(store.folds, list, axis, key);
+  save('malkuth.folds', store.folds);
+  render();
+}
+
+/** The control over a list and the one in Options say the same thing. */
+function syncSectionControls() {
+  for (const [sel, value] of [['#r-sections', store.sections], ['#h-sections', store.historySections]]) { const el = $(sel); if (el) el.value = value; }
+  const f = $('#options-form');
+  if (f?.sections) f.sections.value = store.sections;
+  if (f?.historySections) f.historySections.value = store.historySections;
+}
+
+function setAgentAxis(axis) {
+  if (!AGENT_AXES.some((a) => a.id === axis)) return;
+  store.sections = axis;
+  save('malkuth.sections', axis);
+  syncSectionControls();
+  render();
+}
+
+function setHistoryAxis(axis) {
+  if (!HISTORY_AXES.some((a) => a.id === axis)) return;
+  store.historySections = axis;
+  save('malkuth.historySections', axis);
+  syncSectionControls();
+  render();
+}
 
 function render() {
   const now = Date.now();
   const live = store.agents.filter(inList);
   const asleep = store.sleepers.filter(inList);
-  const boxSections = multiBox() && (store.boxLayout === 'sections' || (store.boxLayout === 'rail' && pickedBox() == null));
-  renderGroupBar(boxSections); // (first: with a section per box, the groups show as chips on the rows)
-  if (boxSections) {
-    const groups = boxNames().map((b) => ({
-      box: b, label: boxLabel(b), ...boxState(b),
-      agents: rosterOrder(live.filter((a) => boxOf(a) === b)),
-      sleepers: asleep.filter((a) => boxOf(a) === b),
-    }));
-    // 1–9, Tab and N go in the order you see them: box by box, skipping folded ones
-    store.order = groups.flatMap((g) => (store.boxClosed[g.box] ? [] : g.agents));
-    if (!frozen()) renderRosterBoxes($('#roster-list'), groups, store.boxClosed, store.selected, now);
-  } else {
-    const b = pickedBox();
-    const down = b != null && boxState(b).state !== 'up' ? boxState(b) : null;
-    const empty = b == null ? null : down ? `Can't reach ${esc(boxLabel(b))}${down.error ? `: ${esc(down.error)}` : ` (${esc(down.state)})`}.` : `No agents on ${esc(boxLabel(b))}.`;
-    if (anyGroups()) store.order = renderGrouped($('#roster-list'), live, asleep, store.selected, now, empty); // a header per group
-    else {
-      store.order = rosterOrder(live);
-      if (!frozen()) renderRoster($('#roster-list'), store.order, asleep, store.selected, now, empty);
-    }
+  const axis = store.sections;
+  const chips = axis !== 'groups' && anyGroups();
+  renderGroupBar(chips); // (first: with no group headers, the groups show as chips on the rows)
+  const b = pickedBox();
+  const down = b != null && boxState(b).state !== 'up' ? boxState(b) : null;
+  const none = b == null ? null : down ? `Can't reach ${esc(boxLabel(b))}${down.error ? `: ${esc(down.error)}` : ` (${esc(down.state)})`}.` : `No agents on ${esc(boxLabel(b))}.`;
+  const sections = agentSections([...live, ...asleep], axis, {
+    groups: store.groups, sort: rosterOrder,
+    boxNames: b == null ? boxNames() : [b], boxLabel, boxState, // (with a box picked on the rail, the list is that box's)
+    lotKey: lotKeyOf, lotName: lotNameOf, harnessLabel,
+  });
+  // 1–9, Tab and N go in the order you see them: section by section, skipping a folded section's hidden rows
+  const plan = layout(sections, {
+    folded: (s) => isFolded(store.folds, 'agents', axis, s.id),
+    showThrough: (a) => NEEDS.has(a.vs),
+    number: (a) => !a.asleep,
+  });
+  store.order = plan.order;
+  if (!frozen()) {
+    renderSections($('#roster-list'), plan, {
+      head: agentHead,
+      row: (a, kbd) => rowHtml(a, { selected: store.selected, now, kbd, noHost: b != null, chips }),
+      note: agentNote,
+      empty: `<li class="empty">${none || `No agents running${live.length + asleep.length ? '' : ' yet'}.<br>Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal.`}</li>`,
+    });
   }
   markPinnedRows();
   renderRail();
-  if (store.rtab === 'history') renderHistory($('#history-list'), store.history, $('#h-filter').value, store.selected, Date.now());
+  if (store.rtab === 'history') renderHistoryList(now);
   if (store.rtab === 'day') {
     if (store.dayMode === 'week') renderWeek($('#day-list'), $('#d-sum'), store.week);
     else renderDay($('#day-list'), $('#d-sum'), store.day, store.selected, Date.now());
@@ -265,16 +362,19 @@ function bindChrome() {
 
   // Shift+click pins: keep the browser from stretching a text selection (and scrolling the list) on the way
   $('#roster-list').addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.agent-row')) e.preventDefault(); });
+  $('#r-sections').innerHTML = axisOptions(AGENT_AXES, store.sections);
+  $('#r-sections').addEventListener('change', (e) => setAgentAxis(e.target.value));
   $('#roster-list').addEventListener('click', (e) => {
-    const plus = e.target.closest('.b-new');
-    if (plus) { openLaunchOn(plus.dataset.newBox); return; } // a new agent on that box, not a fold
-    const head = e.target.closest('.box-head');
-    if (head) { // fold or open a box's section
-      const b = head.dataset.box;
-      if (store.boxClosed[b]) delete store.boxClosed[b];
-      else store.boxClosed[b] = true;
-      save('malkuth.boxClosed', store.boxClosed);
-      render();
+    const plus = e.target.closest('.s-new');
+    if (plus) { // a new agent on that box, or in that lot's own folder: not a fold
+      if (plus.dataset.newBox != null) openLaunchOn(plus.dataset.newBox);
+      else openLaunch(plus.dataset.newCwd);
+      return;
+    }
+    const head = e.target.closest('.s-head');
+    if (head) { // fold or open the section (its own buttons and the name being typed are theirs)
+      if (e.target.closest('button, input')) return;
+      toggleFold('agents', store.sections, head.dataset.key);
       return;
     }
     const row = e.target.closest('.agent-row');
@@ -300,4 +400,5 @@ function bindChrome() {
   });
 }
 
-export { render, setGroup, picked, pickOut, showConsole, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome };
+export { render, setGroup, picked, pickOut, showConsole, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome,
+  toggleFold, setAgentAxis, setHistoryAxis, syncSectionControls };
