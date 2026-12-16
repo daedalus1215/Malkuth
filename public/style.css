@@ -314,6 +314,35 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 #lot-pop[hidden] { display: none; }
+
+/* the chat menu: a title block (name and state dot, state · folder, its last prompt), then its parts, each under a small heading */
+#chat-menu {
+  position: fixed; z-index: 8; min-width: 230px; max-width: min(380px, calc(100vw - 24px)); padding: 6px; outline: none;
+  background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 12.5px; color: var(--text); user-select: none;
+}
+#chat-menu[hidden] { display: none; }
+.cm-title { padding: 5px 10px 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+.cm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--st); margin-right: 6px; }
+.cm-nm { font-weight: 700; }
+.cm-sub-line { margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-prompt { margin-top: 4px; font-size: 11px; font-style: italic; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-head { padding: 6px 10px 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+.cm-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.cm-item { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: var(--r-sm); cursor: pointer; outline: none; }
+.cm-item.cur { background: var(--hi-strong); }
+.cm-item .cm-lb { flex: 1; white-space: nowrap; }
+.cm-item small { color: var(--dim); font-size: 10.5px; }
+.cm-item kbd { font-size: 10px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
+.cm-item.grey { opacity: 0.45; cursor: default; }
+.cm-item.danger { color: var(--error, #ff5f6d); }
+.cm-item.primary .cm-lb { font-weight: 700; }
+.cm-more { color: var(--muted); }
+.cm-sub { display: none; position: absolute; top: -6px; left: 100%; margin-left: 4px; min-width: 170px; padding: 6px;
+  background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+#chat-menu.flip .cm-sub { left: auto; right: 100%; margin: 0 4px 0 0; }
+.cm-item.open > .cm-sub { display: block; }
+.cm-hue { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--gh) 70% 55%); }
 #lot-pop .tt-act { display: block; }
 .lp-row { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 9px; }
 .lp-row button { white-space: nowrap; }
