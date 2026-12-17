@@ -137,9 +137,10 @@ function bindKeys() {
     else if (k === '-' || k === '=' || k === '+') { const ap = activePanel(); if (ap) ap.stepFont(k === '-' ? -1 : 1); }
     else if (k === '/' || k === 'i') { const ap = activePanel(); if (ap?.focusComposer()) e.preventDefault(); }
     else if (k === 'Escape') {
-      // placing a site: Esc just stops that; then a map view, back to the normal map; then the park's build menu; then
-      // a hall picked out (its menu first, if that's open); otherwise the chat the keys go to closes
-      if (!world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) {
+      // a building lifted: Esc drops it back, silently (§7.5); placing a site: Esc just stops that; then a map view,
+      // back to the normal map; then the park's build menu; then a hall picked out (its menu first, if that's open);
+      // otherwise the chat the keys go to closes
+      if (!world.cancelLift() && !world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) {
         const ap = activePanel();
         if (store.lot && !store.selected) { if (lotPop.hidden) pickOutLot(); }
         else if (!ap || ap === panel) select(null);

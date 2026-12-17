@@ -2,9 +2,9 @@
 // Each project (cwd) is a plot around a central square; each agent is a sprite at a station on it.
 // Busy sprites face their station; finished or blocked ones turn around to face you.
 // What everything looks like comes from the current theme (themes/); this file owns layout, camera, input and order.
-// World's methods are in world/, a part per file (news, layout, camera, input, loop, placing, drawing, pieces), each
-// as the class had them; this file keeps the class's constructor and what's above it, and puts the parts' methods on
-// its prototype.
+// World's methods are in world/, a part per file (news, layout, camera, input, loop, placing, drawing, pieces, groups,
+// lift), each as the class had them; this file keeps the class's constructor and what's above it, and puts the parts'
+// methods on its prototype.
 import {
   TW, TH, iso, hash, hash2, shade, hslHex, ellipse, cutout, softShadow,
 } from './draw.js';
@@ -18,6 +18,7 @@ import { placing } from './world/placing.js';
 import { drawing } from './world/drawing.js';
 import { pieces } from './world/pieces.js';
 import { groups } from './world/groups.js';
+import { lift } from './world/lift.js';
 
 export { TW, TH, iso, hash, shade };
 
@@ -172,6 +173,9 @@ export class World {
     this.selected = null;
     this.hovered = null;
     this.groupOfKey = new Map(); // (each chat's group by its session key: world/groups.js)
+    this.holding = null; // (a press held on a building, till it lifts: world/lift.js)
+    this.lift = null; // (a building lifted, and the selection on its lot with it)
+    this.lifts = 0; // (how many times one has been)
     this.groupsOnMap = 'always';
     this.litGroup = null;
     this.hits = [];
@@ -220,7 +224,7 @@ export class World {
 }
 
 // World's methods, by part, from world/ (each as the class had it): on its prototype, not enumerable, as a class's are
-for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups]) {
+for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups, lift]) {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(part))) Object.defineProperty(World.prototype, k, { ...d, enumerable: false });
 }
 

@@ -7,7 +7,7 @@ const pieces = {
   drawBuilding(ctx, p) {
     const active = p.ents?.some((e) => e.gone == null && BUSY.has(e.a.vs));
     const hit = theme.drawBuilding(ctx, p, { active, t: this.t, todayMs: this.today?.[p.key] || 0, lot: this.lotInfo(p.key), picked: this.pickedLot === p.key });
-    if (hit) this.hits.push({ plot: p, ...hit });
+    if (hit) this.hits.push({ plot: p, hall: true, ...hit });
   },
 
   drawSign(ctx, p) {
@@ -17,22 +17,26 @@ const pieces = {
     const changed = this.git?.[p.key]?.changed || 0;
     const time = (ms >= 60e3 ? ` · ${hoursMinutes(ms)}` : '') + (changed ? ` · ±${changed}` : '');
     const hit = theme.drawSign(ctx, p, { label, time, t: this.t });
-    if (hit) this.hits.push({ plot: p, ...hit });
+    if (hit) this.hits.push({ plot: p, sign: true, ...hit });
   },
 
-  drawStation(ctx, e) {
+  /**
+   * Agent e's building (its station), and its group's flag. lifted: drawn riding under the pointer (lift.js), at that
+   * alpha, not to be clicked.
+   */
+  drawStation(ctx, e, { lifted = null } = {}) {
     const vs = e.a.vs || e.a.state;
     const goneFor = e.gone != null ? this.t - e.gone : null;
     const fade = goneFor != null ? clamp(1 - goneFor, 0, 1) : clamp((this.t - e.born) / 0.4, 0, 1);
     ctx.save();
-    ctx.globalAlpha = fade;
+    ctx.globalAlpha = fade * (lifted ?? 1);
     const hit = theme.drawStation(ctx, e, { vs, t: this.t, fade, goneFor, band: modelColor(e.a.model) });
     // its group's flag on it, in the group's colour: each sheet's own (City's pennant, Japan's nobori, …)
     const g = this.flagOf(e);
     if (g) theme.drawFlag?.(ctx, e, { vs, t: this.t, color: g.color });
     ctx.restore();
     // a theme whose station is the agent's to click (the park's ride) says where it is on the screen
-    if (hit?.x0 != null && e.gone == null) this.hits.push({ id: e.id, ...hit });
+    if (hit?.x0 != null && e.gone == null && lifted == null) this.hits.push({ id: e.id, ...hit });
   },
 
   drawAgent(ctx, e) {

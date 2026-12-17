@@ -423,11 +423,14 @@ const panelHooks = {
   },
   // (a theme whose card names an agent's building: Warcraft Town's tower by its tier)
   buildingLine: (a) => getTheme().buildingLine?.({ ...(world.ents.get(a.id) || { id: a.id }), a }) || null,
-  // (a theme where an agent's building can be moved about its block: Town flow's)
-  canMove: (a) => !!getTheme().moveAgent && world.ents.get(a.id)?.station != null,
+  // (a theme where an agent's building can be moved about its block: Town flow's; the park's ride is moved by its
+  // card's Build, so its panel has no Move)
+  canMove: (a) => canMoveBuilding(a) && !getTheme().placeHint,
+  // (the chat menu's Move its building: every sheet's, the park's ride too)
+  canMoveBuilding: (a) => canMoveBuilding(a),
   onMoveBuilding: (a) => {
     const why = world.startMovingAgent(a.id);
-    toast(why || 'Click a free place on its block or the lawns round it · Esc or right-click to leave it', !!why);
+    toast(why || getTheme().placeHint || 'Click a free place on its block or the lawns round it · Esc or right-click to leave it', !!why);
   },
   onSent: () => chime('ack', store.selected),
   openPrompts: (self) => openPrompts(self),
@@ -436,6 +439,9 @@ const panelHooks = {
   onSelect: (id) => { if (lookup(id)) select(id); },
   group: () => (store.group || []).map(lookup).filter(Boolean),
 };
+
+/** Whether a chat's building can be moved (its theme moves them, and it's standing on the map). */
+const canMoveBuilding = (a) => !!getTheme().moveAgent && world.ents.get(a.id)?.station != null;
 
 let toastTimer = null;
 /** A word at the foot of the screen; `undo`, a function: an Undo button beside it that runs it. */

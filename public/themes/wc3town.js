@@ -843,7 +843,7 @@ function raceTown(R) {
           ...painted,
           ways: (() => { const w = waysHooks(palette, painted.ways); return { ...w, ...countryHooks(palette, w) }; })(),
           rim: { ...painted.rim, ...rimOf(palette) },
-          building: { ...sheet.features.building, ...building },
+          building: { ...sheet.features.building, ...building, buildingWord: (e) => (e?.works ? 'works' : 'tower') }, // (its word in the chat menu: a works on an industrial lot, §13)
           shows: { ...sheet.features.shows, drawOverlay },
           flag: { drawFlag }, // (a group's mark: a swallow-tailed pennant off each of its chats' towers)
           headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette, carpark }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)

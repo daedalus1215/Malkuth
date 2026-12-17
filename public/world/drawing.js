@@ -120,15 +120,22 @@ const drawing = {
       if (visible(c[0], c[1])) add(d.gx + d.gy, () => theme.drawDecor(ctx, d, this.t));
     }
     const ents = [...this.ents.values()].filter((e) => e.gx != null);
+    const lifted = this.lift ? ents.filter((e) => this.lift.ids.includes(e.id)) : [];
     for (const e of ents) {
+      if (lifted.includes(e)) continue; // (lifted: drawn riding under the pointer, below)
       add(theme.stationDepth?.(e) ?? e.gx + e.gy, () => this.drawStation(ctx, e));
       add(e.pos ? e.pos[0] + e.pos[1] + 0.01 : e.gx + e.gy + 1.01, () => this.drawAgent(ctx, e));
     }
     items.sort((a, b) => a.d - b.d);
     for (const it of items) it.f();
+    // a building lifted (lift.js), riding over all that stands, in the scene's light
+    for (const e of lifted) this.drawLifted(ctx, e);
     theme.drawAir?.(ctx); // what's flying, over all that stands on the ground
     // the light over it all (a theme's time of day), under the bubbles and names, which stay readable
     theme.drawLight?.(ctx, { t: this.t, lamps: this.lamps });
+    // a lifted one's cues over the light, as a site being placed: the footprint it left, where it would land or what
+    // it would join
+    this.drawLiftMarks(ctx);
     // the site being placed, over it all, as the game shows it
     const pl = this.placing;
     if (pl?.res?.spot) {
@@ -174,7 +181,7 @@ const drawing = {
     ents.sort((a, b) => depth(a) - depth(b));
     for (const e of ents) this.drawParticles(ctx, e);
     this.drawClashes(ctx, ents);
-    for (const e of ents) this.drawOverlay(ctx, e);
+    for (const e of ents) if (!lifted.includes(e)) this.drawOverlay(ctx, e); // (a lifted one's tag and bubble wait till it lands)
     // the pings: rings spreading on the ground from each pinged agent
     for (const p of this.livePings()) {
       const [x, y] = iso(p.pos[0], p.pos[1]);
@@ -191,6 +198,9 @@ const drawing = {
       ctx.restore();
     }
 
+    // a press held on a building, its ring filling; a lifted one's word by the pointer
+    this.drawHold(ctx);
+    this.drawLiftWord(ctx);
     // the box being dragged out (shift and drag), as the game draws it
     if (this.box) {
       const { x0, y0, x1, y1 } = this.box;

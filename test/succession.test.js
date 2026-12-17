@@ -52,6 +52,17 @@ test('succession: a /clear records old key → new key, carries the last prompt,
   assert.deepEqual(back.towns.sites, { 'claude:s2': { lot: '/work/web', at: [3, 4] } });
 });
 
+test('succession: the park\'s ride, where it was put, goes along too; one the new key has of its own stays', () => {
+  const m = memory();
+  m.observe([agent('s1')], T);
+  m.mergeTowns({ rides: { 'claude:s1': [40, 41] } });
+  assert.equal(m.succeed('claude:s1', 'claude:s2', T + 1000), true);
+  assert.deepEqual(m.towns.rides, { 'claude:s2': [40, 41] }, 'the ride stays where it was dragged');
+  m.mergeTowns({ rides: { 'claude:s3': [10, 10], 'claude:s4': [20, 20] } });
+  assert.equal(m.followSite('claude:s3', 'claude:s4'), false);
+  assert.deepEqual(m.towns.rides['claude:s4'], [20, 20]);
+});
+
 test('succession: chained through repeated clears; a chat that has said nothing carries nothing', () => {
   const m = memory();
   m.observe([agent('s1', { lastPrompt: null })], T);

@@ -18,7 +18,7 @@ import { dim } from '../../../fieldguide/dim.js';
 import { HARNESS, STATE, BUSY, TOOL_ICON, CAT_COLOR, CAT_GLYPHS } from './palette.js';
 import { KIND_NAMES, TALL, storeysFor, zOf, drawTower, drawCrane, drawPlant, line, floodlight } from './tower.js';
 import { chosenLook, chooseLook } from './looks.js';
-import { FOOT, AT, siteOf, keepSite, siteBoxes, allSites } from './sites.js';
+import { FOOT, AT, siteOf, keepSite, forgetSite, siteBoxes, allSites } from './sites.js';
 import { ITEMS, boxOf, lotClear as itemsClear, hiddenGround } from './build.js';
 import { CELL } from './streets.js';
 import { riverCell } from './river.js';
@@ -56,11 +56,22 @@ const MOVE_WORDS = { nokey: 'It can be moved once it has a session (after its fi
   here: 'It stands there already', taken: 'Something stands there' };
 /**
  * Where agent e's building would go, moved, with the pointer at map point at (the world's agentSiteAt): a free place on
- * its own block or the lawns round it. { spot, ok, why, foot }.
+ * its own block or the lawns round it. { spot, ok, why, foot, box }. o.skip: the rest of a set lifted with it.
  */
-const agentSiteAt = (e, at, plots) => PLACE.moveSite(e, at, plots?.get?.(e?.plotKey), plots, MOVE_WORDS);
+const agentSiteAt = (e, at, plots, o = {}) => PLACE.moveSite(e, at, plots?.get?.(e?.plotKey), plots, MOVE_WORDS, o.skip);
 /** Agent e's building moved to spot (from agentSiteAt), kept there for good: whether it was. */
 const moveAgent = (e, spot, plots) => PLACE.moveTo(e, spot, plots?.get?.(e?.plotKey));
+/** Where agent e's building stands now ({ spot, foot }: the dashed footprint a lifted one leaves). */
+const agentFootprint = (e) => PLACE.footprintOf(e);
+/** What keeps agent e's building where it is (its site, or null: its station), to put back with restoreAgentPlace. */
+const agentPlaceOf = (e) => siteOf(e?.a?.key);
+/** A move undone: agent e's building back on the site it had, or (none) its station again. */
+function restoreAgentPlace(e, place) {
+  const key = e?.a?.key;
+  if (!key) return;
+  if (place) keepSite(key, place);
+  else forgetSite(key);
+}
 
 const CROWNS = ['spire', 'dome', 'antenna', 'helipad', 'pyramid', 'garden', 'stepped', 'tank'];
 // (the zone sets: each zone's own buildings, sets.js; as each lands it goes here, and in ZONE_KINDS)
@@ -498,7 +509,7 @@ function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
 }
 
 export {
-  FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
+  FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
   drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings, drawFlag,
 };
 

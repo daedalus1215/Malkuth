@@ -191,7 +191,7 @@ function siteAt(e, at, ctx) {
   for (const p of plots.values()) {
     if (overlaps(mine, [p.ox + 1, p.oy + 1, p.ox + 4, p.oy + 5])) return { spot, ok: false, why: "That's the kiosk" };
     for (const o of p.ents || []) {
-      if (o === e || o.gx == null || o.gone != null || o.station == null) continue; // (rides only: no subagent)
+      if (o === e || ctx.skip?.has(o) || o.gx == null || o.gone != null || o.station == null) continue; // (rides only: no subagent; none lifted with it)
       const [cx, cy] = rideAt(o);
       if (overlaps(mine, takes([cx - 1.5, cy - 1.5]))) return { spot, ok: false, why: 'Too close to another ride' };
     }
@@ -213,6 +213,33 @@ function placeSite(e, spot) {
   keepPlaced();
   RIDE_SINK?.({ rides: { [e.a.key]: spot } });
   return true;
+}
+
+// ---------- the building drag (docs/specs/chat-list.md §9.3): the chat's ride moved, kept here as a ride put down is ----------
+
+/** Where e's ride stands now, as its footprint: { spot (its top corner), foot }. */
+const agentFootprint = (e) => { const [cx, cy] = rideAt(e); return { spot: [cx - 1.5, cy - 1.5], foot: 3 }; };
+/**
+ * Where e's ride would go, lifted and let go at grid point at (the world's agentSiteAt, as siteAt has it): { spot, ok,
+ * why, foot, box (the ground it takes), here (where it stands already) }. o: { ground (what each square is), skip (the
+ * rest of a set lifted with it) }.
+ */
+function agentSiteAt(e, at, plots, o = {}) {
+  const r = siteAt(e, at, { plots, ground: o.ground || (() => null), skip: o.skip });
+  const [x, y] = agentFootprint(e).spot;
+  const here = r.ok && Math.hypot(r.spot[0] - x, r.spot[1] - y) < 1; // (a ride on its slot stands between the tiles)
+  return { ...r, ...(here ? { ok: false, why: 'It stands there already', here } : {}), foot: 3, box: takes(r.spot) };
+}
+/** What keeps e's ride where it is (where it was put, or null: its slot), to put back with restoreAgentPlace. */
+const agentPlaceOf = (e) => (e?.a?.key && PLACED.get(e.a.key)?.slice()) || null;
+/** A move undone: e's ride back where it was put, or (none) on its slot again. */
+function restoreAgentPlace(e, place) {
+  const key = e?.a?.key;
+  if (!key) return;
+  if (place) PLACED.set(key, place);
+  else PLACED.delete(key);
+  keepPlaced();
+  RIDE_SINK?.({ rides: { [key]: place || null } });
 }
 
 /** While choosing where a ride goes: its ground outlined, and the ride itself, faint, green where it can go. */
@@ -239,4 +266,4 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
 }
 
 export { PLACED, keepPlaced, KINDS, RIDE_SINK, adoptRides, syncRides, changeRide, HELD, placedOf, AREA_CELL, freeSlot,
-  stationAt, takes, overlaps, siteAt, placeSite, drawGhost };
+  stationAt, takes, overlaps, siteAt, placeSite, drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace };

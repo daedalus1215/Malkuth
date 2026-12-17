@@ -6,7 +6,7 @@
 import { STATE, getTheme } from '../world.js';
 import { esc, rosterOrder, postJson } from '../panel.js';
 import { PARTS, subjectOf, nameOf, chatItems, groupItems, pickItems, shown, jumpTo } from '../chatmenu.js';
-import { store, panel } from '../app.js';
+import { store, panel, world } from '../app.js';
 import { $, tildify } from './util.js';
 import { lookup } from './boxes.js';
 import { pins, openPin, togglePin, panelHooks, toast } from './panels.js';
@@ -25,7 +25,9 @@ const isPinned = (id) => pins.some((p) => p.id === id);
 const src = () => ({ byId: store.byId, sleepers: store.sleepers, rested: store.rested, history: store.history });
 
 /** What the showing sheet calls an agent's building: tower, machiya, yagura; a ride in the park. */
-const buildingWord = () => (getTheme()?.id === 'park' ? 'ride' : String(getTheme()?.copy?.agent || 'building').split(' · ')[0]);
+/** A chat's building, in the showing sheet's word (§13): a ride, a tower, a machiya or yagura; a works on Warcraft Town's industrial lot. */
+const buildingWord = (id = null) => (getTheme()?.id === 'park' ? 'ride'
+  : getTheme()?.buildingWord?.(id != null ? world.ents.get(id) : null) || String(getTheme()?.copy?.agent || 'building').split(' · ')[0]);
 
 // ---------- drawing ----------
 
@@ -168,7 +170,7 @@ function doChat(s, id) {
     case 'resume': resumeOne(a, localStorage.getItem('malkuth.resumeTerminal') !== '0'); break;
     case 'resumeHere': resumeHere(a); break;
     case 'rest': dismiss(a); break;
-    case 'demolish': if (confirm(`Take ${nameOf(a)}'s ${buildingWord()} down? The session stays in History.`)) demolish(a); break;
+    case 'demolish': if (confirm(`Take ${nameOf(a)}'s ${buildingWord(s.id)} down? The session stays in History.`)) demolish(a); break;
   }
 }
 
@@ -180,8 +182,8 @@ function openFor(id, x, y, keys = false) {
   if (many.length > 1 && (many.includes(id) || many.includes(s.id))) return openForPick(many, x, y, keys);
   const a = s.a;
   const ctx = {
-    groups: groups(), pinned: isPinned(s.id), word: buildingWord(), park: getTheme()?.id === 'park',
-    canUnread: s.kind === 'live' && canUnread(a), canLook: !!panelHooks.canLook(a), canMove: !!panelHooks.canMove(a),
+    groups: groups(), pinned: isPinned(s.id), word: buildingWord(s.id), park: getTheme()?.id === 'park',
+    canUnread: s.kind === 'live' && canUnread(a), canLook: !!panelHooks.canLook(a), canMove: !!panelHooks.canMoveBuilding(a),
     terminal: a.key ? store.terminals[a.key] || null : null,
   };
   open(chatItems(s, ctx), titleOf(s), x, y, (item) => doChat(s, item), keys);
@@ -284,4 +286,4 @@ function bindChatMenu() {
   });
 }
 
-export { bindChatMenu, openOnSelected, onMapMenu, close as closeChatMenu };
+export { bindChatMenu, openOnSelected, onMapMenu, close as closeChatMenu, buildingWord };
