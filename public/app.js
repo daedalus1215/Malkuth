@@ -11,7 +11,7 @@ import { World, getTheme } from './world.js';
 import { THEMES, DEFAULT_THEME } from './themes/index.js';
 import { Console } from './console.js';
 import { Panel, setRowHook, rosterOrder } from './panel.js';
-import { rowHook, bindGroups } from './app/groups.js';
+import { rowHook, bindGroups, dropOnto } from './app/groups.js';
 import { $, load, save } from './app/util.js';
 import { loadAgentSections, loadHistoryAxis, loadFolds } from './app/sections.js';
 import { lookup } from './app/boxes.js';
@@ -29,7 +29,7 @@ import { bindTicker } from './app/ticker.js';
 import { bindLaunch } from './app/launch.js';
 import { bindFolders } from './app/folders.js';
 import { bindSleepers } from './app/sleepers.js';
-import { bindChatMenu, onMapMenu } from './app/chatmenu.js';
+import { bindChatMenu, onMapMenu, buildingWord } from './app/chatmenu.js';
 import { bindKeys } from './app/keyboard.js';
 import { postTowns, startBuild } from './app/town.js';
 import { ticketsShown, renderTickets, toggleParkBuild, showItem } from './app/parkitems.js';
@@ -177,6 +177,14 @@ const world = new World($('#world'), {
   onPlacing: () => renderBuildPick(),
   onPlaceFail: (why) => toast(why, true),
   onMoved: () => toast('Moved'),
+  // the building drag (docs/specs/chat-list.md §7–§9): dropped on another chat's building, the chats grouped; on its
+  // lot's ground, moved; either with a toast and Undo
+  onDropOn: (ids, target) => dropOnto(ids, target),
+  onMovedSet: (ids, was) => {
+    const a = lookup(ids[0]);
+    const said = ids.length > 1 ? `Moved ${ids.length} together` : `Moved ${a?.title || a?.name || 'its'}${a ? "'s" : ''} ${buildingWord(ids[0])}`;
+    toast(said, false, { undo: () => world.putBack(was) });
+  },
   onRallyChange: (key, at) => postTowns({ rally: { [key]: at } }),
   onSlotChange: (key, slot) => postTowns({ slots: { [key]: slot } }), // (a lot moved: every page's map, the same)
   onRally: (key) => toast(`Rally point set: new agents in ${world.plots.get(key)?.name || 'this lot'} build near it`),

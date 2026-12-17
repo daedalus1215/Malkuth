@@ -6,7 +6,7 @@
 //
 // Where it stands is from its block's corner (lot: the block's key), so a block moved takes its towers with it; one
 // out on the lawns round it too, a whole number of the grid's cells away, so still off the streets.
-import { isSite, siteOf, adoptSites, syncSites, keepSite, allSites, clearSites } from '../../../townflow/stores.js';
+import { isSite, siteOf, adoptSites, syncSites, keepSite, forgetSite, allSites, clearSites } from '../../../townflow/stores.js';
 
 const FOOT = 1.8; // an agent's tower's footprint, in squares (each way)
 // the agent's point (the world's e.gx, e.gy, its feet half a square on): its door, in front of the tower's middle
@@ -30,4 +30,4 @@ function siteBoxes(plots, lot = null) {
   return out;
 }
 
-export { FOOT, AT, towerBox, isSite, siteOf, adoptSites, syncSites, keepSite, allSites, siteBoxes, clearSites };
+export { FOOT, AT, towerBox, isSite, siteOf, adoptSites, syncSites, keepSite, forgetSite, allSites, siteBoxes, clearSites };

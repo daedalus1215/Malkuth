@@ -33,7 +33,7 @@ import { drawEdges } from './city/js/island.js';
 import { decorAt, drawDecor as decor, drawLamp as lamp, drawCenter } from './city/js/scenery.js';
 import { drawBuilding as drawHQ, drawPlotShadow as hqShadow, drawSign, LADDER } from './city/js/tower.js';
 import { stationAt, stationDepth, drawStation, drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings,
-  drawFlag, changeLook, lookHas, blockClear, lookOf, agentSiteAt, moveAgent } from './city/js/skyline.js';
+  drawFlag, changeLook, lookHas, blockClear, lookOf, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace } from './city/js/skyline.js';
 import { hearPower, powered, powerSays, REACHES } from './city/js/power.js';
 import { ZONES, zoneOf, chooseZone } from './city/js/zones.js';
 import { useItems } from '../townflow/index.js';
@@ -119,6 +119,7 @@ const SHEET = {
       lookHas, // (which of those it has to choose: a works has no crown)
       agentSiteAt, // (its panel's Move: where its building would go, a free place on its block or the lawns round it)
       moveAgent, // (and put there, kept for good, as one done with is)
+      agentFootprint, agentPlaceOf, restoreAgentPlace, // (the building drag: the footprint a lifted one leaves, and a move undone)
       lotClear: blockClear, // (a new project's block, or one moved: not on what you've built, nor where towers stand)
       keepsRested: true, // (a session done with leaves its tower standing, where it stood: sites.js)
       agentSites: false, // (an agent's tower goes up by itself: B is the Build menu, an agent picked out or not)

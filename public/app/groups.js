@@ -82,6 +82,39 @@ async function moveAll(ids, group) {
   toast(to ? `${ids.length} chats → ${to.name}` : `${ids.length} chats taken out of their group`);
 }
 
+/**
+ * Chats dropped on another chat's building on the map (docs/specs/chat-list.md §8): they end up wherever it is, in its
+ * group (leaving theirs), or a new group of them and it, auto-named, its header straight into rename. Never a merge;
+ * their buildings stay where they stand. A toast says what happened, with an Undo that puts each back as it was.
+ */
+async function dropOnto(ids, target) {
+  const t = lookupAny(target);
+  const chats = ids.map(lookupAny);
+  if (!t || chats.some((a) => !a)) return;
+  const was = new Map(ids.map((id, i) => [id, groupOf(chats[i])?.id || '']));
+  const to = groupOf(t);
+  const name = (a) => a.title || a.name;
+  if (to) {
+    const moving = ids.filter((id) => was.get(id) !== to.id);
+    if (!moving.length || !await send({ action: 'add', group: to.id, ids: moving })) return;
+    const said = moving.length === 1 ? `${name(lookupAny(moving[0]))} joined ${to.name}` : `${moving.length} chats joined ${to.name}`;
+    return toast(said, false, { undo: () => putBack(moving, was) });
+  }
+  const r = await send({ action: 'create', ids: [...ids, target] });
+  if (!r) return;
+  ui.editing = r.group; // (named straight away, as Group them does: its name box opens on its header)
+  render();
+  const said = ids.length === 1 ? 'A new group of the two' : `A new group of the ${ids.length + 1}`;
+  toast(said, false, { undo: async () => { if (await send({ action: 'break', group: r.group })) putBack(ids, was); } });
+}
+
+/** A drop undone: each chat back in the group it was in (was: id → group id, '' for none). */
+async function putBack(ids, was) {
+  const into = new Map();
+  for (const id of ids) into.set(was.get(id), [...(into.get(was.get(id)) || []), id]);
+  for (const [group, list] of into) await send(group ? { action: 'add', group, ids: list } : { action: 'take', ids: list });
+}
+
 /** A group's header clicked (either list): the map round to its chats' buildings, as a control group pressed twice. */
 function frameGroup(group) {
   const g = groups().find((x) => x.id === group);
@@ -275,4 +308,4 @@ function bindGroups() {
 }
 
 export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups,
-  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups };
+  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups, dropOnto };

@@ -1,4 +1,5 @@
-// Input: the pointer and the wheel; hovering, clicking, the right-click menu; the lot picked out by its hall.
+// Input: the pointer and the wheel; hovering, clicking, the right-click menu, a building held and lifted (lift.js);
+// the lot picked out by its hall.
 // (World's methods, moved out of world.js as they were: world.js puts them on World.prototype.)
 import { clamp } from '../draw.js';
 import { theme } from '../world.js';
@@ -17,16 +18,29 @@ const input = {
       const leftBoxes = (this.dragMode !== 'pan') !== e.shiftKey && !this.placing;
       // (but something of a theme's that's laid, a park's walkway: a left drag lays a run of it, a square at a time)
       const lay = e.button === 0 && e.pointerType !== 'touch' && !!this.placing?.item && !!theme.laysItem?.(this.placing.item);
-      down = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false, box: e.button === 0 && e.pointerType !== 'touch' && leftBoxes && !lay, lay };
+      down = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false, box: e.button === 0 && e.pointerType !== 'touch' && leftBoxes && !lay, lay, lifts: this.lifts };
       cv.setPointerCapture(e.pointerId);
       if (lay) this.layFrom(e.clientX, e.clientY, e.ctrlKey || e.metaKey); // (Ctrl: taking it up instead)
+      // a left press on a chat's building, no modifier: held still, it lifts (lift.js); a press that moves sooner is a
+      // box or a pan, as ever, and one let go sooner a click. A finger never lifts one (touch is the spec's fog).
+      const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.button === 0 && e.pointerType !== 'touch' && plain && !this.placing) {
+        const h = this.hitAt(e.clientX, e.clientY);
+        if (h?.id) this.holdStart(h.id, e.clientX, e.clientY);
+      }
     });
     cv.addEventListener('pointermove', (e) => {
       if (down?.lay) { this.layTo(e.clientX, e.clientY); return; }
+      if (this.lift) { // lifted: it rides under the pointer; the right button pressed too drops it back (§7.5)
+        if (e.buttons & 2) { this.cancelLift(); return; }
+        this.liftTo(e.clientX, e.clientY);
+        return;
+      }
+      if (down && down.lifts !== this.lifts) return; // (it lifted, and was dropped back by Esc or a right-click: done)
       if (down) {
         const dx = e.clientX - down.x;
         const dy = e.clientY - down.y;
-        if (!down.moved && Math.hypot(dx, dy) > 4) down.moved = true;
+        if (!down.moved && Math.hypot(dx, dy) > 4) { down.moved = true; this.holdEnd(); }
         if (down.moved && down.box) {
           this.box = { x0: down.x, y0: down.y, x1: e.clientX, y1: e.clientY };
           this.hooks.onHover?.(null);
@@ -43,8 +57,24 @@ const input = {
       this.updateHover(e.clientX, e.clientY);
       if (this.placing) this.aim(e.clientX, e.clientY);
     });
-    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      this.cancelLift(); // (a right-click while lifted: back where it was, §7.5)
+    });
+    cv.addEventListener('pointercancel', () => { this.holdEnd(); this.cancelLift(); down = null; });
     cv.addEventListener('pointerup', (e) => {
+      this.holdEnd(); // (let go before it lifted: the click it always was)
+      if (this.lift) { // let go while lifted: dropped there (§8, §9), and the selection left alone
+        if (e.button === 0) this.dropLift(e.clientX, e.clientY);
+        else this.cancelLift();
+        down = null;
+        return;
+      }
+      // (it lifted, and was dropped back by Esc or a right-click: nothing more till the buttons are up)
+      if (down && down.lifts !== this.lifts) {
+        if (!e.buttons) down = null;
+        return;
+      }
       if (down?.lay) {
         if (e.button === 0) this.layDone(e.clientX, e.clientY);
       } else if (down && !down.moved && this.placing) {
@@ -73,6 +103,7 @@ const input = {
       this.cam = { x: wx - (e.clientX - this.W / 2) / z, y: wy - (e.clientY - this.H / 2) / z, z };
       this.goal = null;
       this.userMoved = true;
+      if (this.lift) this.liftTo(e.clientX, e.clientY); // (the wheel still zooms; the lifted set stays under the pointer)
     }, { passive: false });
   },
 

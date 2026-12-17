@@ -797,6 +797,8 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 }
 #toast.bad { border-color: color-mix(in srgb, var(--blocked) 60%, transparent); }
 #toast[hidden] { display: none; }
+#toast .toast-undo { margin-left: 8px; font: inherit; font-weight: 600; color: var(--accent); background: none; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 1px 9px; cursor: pointer; }
+#toast .toast-undo:hover { border-color: var(--accent); }
 
 /* the news ticker (a town's: app/ticker.js): a headline at a time over the bottom of the map, clear of the roster, the
    panels and a theme's console; a new one slides in */

@@ -132,6 +132,13 @@ export function keepSite(key, site) {
   SITES.keep();
   SITES.send({ [key]: s });
 }
+/** Forgets key's site, and sends that: its building goes back to its station (a move undone), or isn't kept. */
+export function forgetSite(key) {
+  if (!key || !SITES.map.has(key)) return;
+  SITES.map.delete(key);
+  SITES.keep();
+  SITES.send({ [key]: null });
+}
 /** Every site, as [key, site]. */
 export const allSites = () => [...SITES.map];
 /** Forgets them all (the tests' fresh start). */

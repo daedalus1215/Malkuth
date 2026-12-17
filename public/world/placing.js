@@ -185,7 +185,7 @@ const placing = {
     if (pl.agent) {
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
-      pl.res = theme.agentSiteAt(e, at, this.plots);
+      pl.res = theme.agentSiteAt(e, at, this.plots, this.siteCtx(false));
       return this.wake();
     }
     const e = this.ents.get(pl.id);
@@ -266,7 +266,7 @@ const placing = {
     if (pl.agent) { // an agent's own building, moved on its block (Town flow's)
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
-      const r = theme.agentSiteAt(e, at, this.plots);
+      const r = theme.agentSiteAt(e, at, this.plots, this.siteCtx(false));
       if (!r?.ok) return this.hooks.onPlaceFail?.(r?.why || "Can't put it there");
       if (!theme.moveAgent(e, r.spot, this.plots)) return this.hooks.onPlaceFail?.("Can't put it there");
       this.layout({ refit: false });
