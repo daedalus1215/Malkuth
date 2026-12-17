@@ -26,6 +26,7 @@ import { stopAgent } from './lib/stop.js';
 import { errMsg, HOME } from './lib/util.js';
 import { Watch, conflicts } from './lib/watch.js';
 import { Orders } from './lib/orders.js';
+import { Prompts } from './lib/prompts.js';
 import * as git from './lib/git.js';
 import { autoLot, ownLot, split as splitLots, resolve as resolveLot, join as joinLots, joinedOnto, rejoin } from './lib/lots.js';
 import crypto from 'node:crypto';
@@ -115,6 +116,7 @@ const joinedLot = (key) => resolveLot(key, memory.joins);
 const lotOf = (cwd) => joinedLot(homeLot(cwd));
 day.setLotOf(lotOf);
 const orders = new Orders();
+const prompts = new Prompts(); // the Library: this box's own, never an outpost's (a hub's pages save through it)
 const watches = new Map(); // agent id -> Watch (edited files, stuck)
 let keyById = new Map(); // agent id -> its session key at the last scan, so a name and queue follow it into a new session
 let gitJson = '{}'; // { cwd: { root, changed } }: uncommitted files per lot, for the signs
@@ -921,6 +923,29 @@ const server = http.createServer(async (req, res) => {
         memory.save(Date.now(), true);
         scan();
         sendJson(res, 200, { ok: true, name });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
+    if (p === '/api/prompts' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, prompts: prompts.list() });
+      return;
+    }
+    if (p === '/api/prompts' && req.method === 'POST') {
+      // the Library (lib/prompts.js): save, edit, use, delete and put back a saved prompt
+      try {
+        const body = await readJson(req, 128 * 1024);
+        const id = String(body.id || '');
+        let prompt = null;
+        let removed = null;
+        if (body.action === 'add') prompt = prompts.add(body);
+        else if (body.action === 'edit') prompt = prompts.edit(id, { name: body.name, text: body.text, project: body.project });
+        else if (body.action === 'use') prompt = prompts.use(id);
+        else if (body.action === 'remove') removed = prompts.remove(id);
+        else if (body.action === 'restore') prompt = prompts.restore(body.prompt);
+        else throw new Error('Unknown action');
+        sendJson(res, 200, { ok: true, prompt, removed, prompts: prompts.list() });
       } catch (e) {
         sendJson(res, 400, { ok: false, error: errMsg(e) });
       }

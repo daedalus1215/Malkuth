@@ -15,7 +15,7 @@ export function chatsOf(range, groups = []) {
   const sessions = new Map(); // key -> { key, name, project, cwd, last, prompts }
   for (const d of range?.days || []) {
     for (const s of d.sessions || []) {
-      const e = sessions.get(s.key) || { key: s.key, name: null, project: s.project, cwd: s.cwd, last: 0, prompts: [] };
+      const e = sessions.get(s.key) || { key: s.key, name: null, project: s.project, cwd: s.cwd, lot: s.lot || s.cwd, last: 0, prompts: [] };
       e.name = s.name || s.title || e.name || s.key;
       for (const t of s.turns || []) {
         if (!t.prompt || isShell(t.prompt)) continue;
@@ -51,7 +51,7 @@ export function chatsOf(range, groups = []) {
     const newest = [...c.sessions].sort((a, b) => b.last - a.last)[0];
     const current = g ? newest : sessions.get(c.id) || newest; // a chain's current session is its end
     out.push({
-      id: c.id, keys: c.keys, name: current.name, project: current.project, cwd: current.cwd, hue: g?.hue ?? null,
+      id: c.id, keys: c.keys, name: current.name, project: current.project, cwd: current.cwd, lot: current.lot, hue: g?.hue ?? null,
       groupName: g?.name ?? null, joined: g ? 'group' : c.keys.length > 1 ? 'clear' : null, prompts,
     });
   }

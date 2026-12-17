@@ -32,7 +32,7 @@ test('the menu follows the chat, never the list', () => {
 
 test('a live row: Write to it first, the parts in order, the group it is in', () => {
   const items = chatItems(subjectOf('a1', src), ctx);
-  assert.deepEqual(ids(items), ['write', 'terminal', 'focus', 'pin', 'unread', 'rename', 'group', 'ungroup', 'copyPrompt', 'copyId',
+  assert.deepEqual(ids(items), ['write', 'terminal', 'focus', 'pin', 'unread', 'rename', 'group', 'ungroup', 'copyPrompt', 'savePrompt', 'copyId',
     'termHere', 'files', 'newHere', 'move', 'look', 'stop']);
   assert.equal(item(items, 'group').label, 'Move it to a group');
   assert.equal(item(items, 'ungroup').label, 'Take it out of Review pass');
@@ -49,6 +49,8 @@ test('a past session: Resume first, nothing that never applies, greyed what can\
   assert.equal(item(chatItems(subjectOf('sleep:claude:s1', src), { ...ctx, terminal: 'tmux' }), 'resumeHere').grey, null);
   assert.deepEqual(ids(asleep).slice(-3), ['move', 'look', 'rest'], 'a sleeper: its building, then put it to rest');
   assert.equal(item(asleep, 'copyPrompt').grey, 'It hasn\'t been asked anything yet');
+  assert.equal(item(asleep, 'savePrompt').label, 'Save its last prompt');
+  assert.equal(item(asleep, 'savePrompt').grey, 'It hasn\'t been asked anything yet', 'greyed as Copy its last prompt is');
   assert.ok(ids(chatItems(subjectOf('sleep:claude:r1', src), ctx)).includes('demolish'), 'once rested: demolish');
   assert.equal(item(chatItems(subjectOf('sleep:claude:r1', src), { ...ctx, park: true }), 'demolish').label, 'Take the ride down');
   const log = ids(chatItems(subjectOf('sleep:claude:l1', src), ctx));

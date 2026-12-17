@@ -20,6 +20,22 @@ _Avoid_: City's art style, City style, inked style
 Chats you've put together and named, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
 
+**Prompt history**:
+What you've said to a chat, newest first, followed across its sessions: a `/clear` or its group joins them. Browsed and searched from the chat's message box, for this chat or all chats, and picked back into the box. Typed in its terminal, in the panel or sent as an order, it all counts; a `!` shell line doesn't.
+_Avoid_: input history, transcript (that's the feed)
+
+**Orders**:
+Prompts queued for a chat, each sent once it has finished the last; they follow the chat across `/clear`.
+_Avoid_: queue items, scheduled prompts
+
+**Saved prompt**:
+A prompt you keep to send again: its name, its text, optionally the project it shows first in, and where it came from (typed, your Prompt history, a file, a source). Picked from the message box as a prompt from your Prompt history is.
+_Avoid_: stored prompt, template (until it has blanks to fill), snippet, macro
+
+**Library**:
+Your saved prompts: one for the whole of Malkuth, every harness and every box's chats, kept by the hub, never in a project's repo and never synced between installs.
+_Avoid_: prompt store, collection
+
 **Figure**:
 A person drawn on the map: a Park guest, staff or rider, a City café regular, a race's worker. Every theme's figures share one body and pose; what tells them apart is their kit.
 _Avoid_: sprite, person, unit, minion
