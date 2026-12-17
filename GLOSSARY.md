@@ -36,6 +36,10 @@ _Avoid_: stored prompt, template (until it has blanks to fill), snippet, macro
 Your saved prompts: one for the whole of Malkuth, every harness and every box's chats, kept by the hub, never in a project's repo and never synced between installs.
 _Avoid_: prompt store, collection
 
+**Source**:
+Somewhere outside Malkuth a saved prompt's text is pulled from when you ask, never watched: an issue of the chat's GitHub repo, a Granola meeting. What it gives arrives raw, as written there, for you to trim before it's saved.
+_Avoid_: integration, connector, import, feed (the Feed is a chat's transcript)
+
 **Figure**:
 A person drawn on the map: a Park guest, staff or rider, a City café regular, a race's worker. Every theme's figures share one body and pose; what tells them apart is their kit.
 _Avoid_: sprite, person, unit, minion

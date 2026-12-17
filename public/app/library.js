@@ -82,8 +82,11 @@ export function askSave(anchor, text, { project = null, origin = 'typed', done =
 
 let dlg = null;
 
-/** Writes a new saved prompt (p null) or edits one. `chatProject`: the project of the chat it was opened from. */
-export function openEditor(p, chatProject = null) {
+/**
+ * Writes a new saved prompt (p null) or edits one. `chatProject`: the project of the chat it was opened from. `draft`:
+ * a new one's name, text and origin, filled in for you to trim (a source's raw text: From an issue…).
+ */
+export function openEditor(p, chatProject = null, draft = null) {
   if (!dlg) {
     dlg = document.createElement('dialog');
     dlg.id = 'pp-edit';
@@ -104,14 +107,16 @@ export function openEditor(p, chatProject = null) {
   f.project.innerHTML = '<option value="">every chat alike</option>'
     + projects.map((x) => `<option value="${esc(x)}">${esc(base(x))}</option>`).join('');
   f.project.value = p ? p.project || '' : chatProject || '';
-  f.elements.title.value = p?.name || '';
-  f.text.value = p?.text || '';
+  f.elements.title.value = p?.name || draft?.name || '';
+  f.text.value = p?.text || draft?.text || '';
+  f.text.scrollTop = 0;
+  f.text.setSelectionRange(0, 0);
   const err = dlg.querySelector('.pe-err');
   err.hidden = true;
   f.onsubmit = async (e) => {
     e.preventDefault();
     const body = { name: f.elements.title.value || firstWords(f.text.value), text: f.text.value, project: f.project.value || null };
-    const r = p ? await post({ action: 'edit', id: p.id, ...body }) : await post({ action: 'add', origin: 'typed', ...body });
+    const r = p ? await post({ action: 'edit', id: p.id, ...body }) : await post({ action: 'add', origin: draft?.origin || 'typed', ...body });
     if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
     dlg.close();
     toast(p ? `Saved ${r.prompt.name}` : `Saved as ${r.prompt.name}`);
@@ -221,3 +226,22 @@ export function renameInPlace(p, nameEl, after) {
   input.addEventListener('blur', () => finish(true));
   input.addEventListener('click', (e) => e.stopPropagation());
 }
+
+// ---------- the issue source (#72): gh in the chat's folder, through the hub (or the outpost the folder's on) ----------
+
+const CHECK_MS = 5 * 60e3;
+const checks = new Map(); // folder → { at, got: Promise }
+
+/** Whether gh works in this folder ({ ok, repo } | { ok: false, reason }), asked once per folder in 5 minutes. */
+export function issueCheck(dir) {
+  const had = checks.get(dir);
+  if (had && Date.now() - had.at < CHECK_MS) return had.got;
+  const got = postJson('/api/issues', { action: 'check', cwd: dir })
+    .then((r) => (r.ok || r.reason ? r : { ok: false, reason: r.error || 'gh failed' }), () => ({ ok: false, reason: 'Server unreachable' }));
+  checks.set(dir, { at: Date.now(), got });
+  return got;
+}
+/** The folder's issues matching q (or the one a #n or URL names): { ok, repo, issues } | { ok: false, reason }. */
+export const issueSearch = (dir, q) => postJson('/api/issues', { action: 'search', cwd: dir, q });
+/** One issue as { ok, name, text, url } | { ok: false, reason }. */
+export const issueFetch = (dir, { n, repo }) => postJson('/api/issues', { action: 'fetch', cwd: dir, n, repo });
