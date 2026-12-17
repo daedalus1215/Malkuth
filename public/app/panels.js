@@ -15,6 +15,7 @@ import { terminalHere, filesHere } from './lots.js';
 import { flipLook } from './options.js';
 import { columns, flatten, remove, zoneAt, zoneRect, place } from './dock.js';
 import { trackDrag } from '../drag.js';
+import { openPrompts, chainOf } from './promptpop.js';
 
 // ---------- panels: one per open chat. The one you're looking at sits rightmost; the pinned chats stay on screen
 // beside it, live and usable, until you let them go. ----------
@@ -429,6 +430,8 @@ const panelHooks = {
     toast(why || 'Click a free place on its block or the lawns round it · Esc or right-click to leave it', !!why);
   },
   onSent: () => chime('ack', store.selected),
+  openPrompts: (self) => openPrompts(self),
+  chainOf: (key) => chainOf(key),
   onSelect: (id) => { if (lookup(id)) select(id); },
   group: () => (store.group || []).map(lookup).filter(Boolean),
 };

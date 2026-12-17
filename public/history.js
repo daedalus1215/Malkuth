@@ -24,6 +24,27 @@ export class PromptHistory {
     this.done();
   }
 
+  /**
+   * A prompt picked from the popover (chat-list spec §10.3): in the box as the newest thing said, so ↑ steps back from
+   * it, and what it replaced is the draft ↓ past it brings back.
+   */
+  picked(text, replaced) {
+    this.add(text);
+    const i = this.list.lastIndexOf(String(text ?? '').trim());
+    if (i < 0) return;
+    this.at = i;
+    this.draft = String(replaced ?? '');
+  }
+
+  /** The chat's earlier prompts (its chain, oldest first), put behind what's been said here already. */
+  seed(texts) {
+    const now = this.list;
+    this.list = [];
+    for (const s of texts || []) this.add(s);
+    for (const s of now) this.add(s);
+    this.done();
+  }
+
   /** A prompt said: the newest now. Said again, it moves up to newest rather than coming back twice. */
   add(text) {
     const s = String(text ?? '').trim();
