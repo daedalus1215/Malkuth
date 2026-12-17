@@ -47,6 +47,7 @@ export async function launch({ dpr = 1, gpu = true, width = 1600, height = 1000,
     `--force-device-scale-factor=${dpr}`, '--no-first-run', '--no-default-browser-check', '--mute-audio',
     ...(gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', `--use-angle=${angle}`, ...(angle === 'vulkan' ? ['--enable-features=Vulkan'] : [])] : []),
     ...(webgl === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : []),
+    ...(!gpu && !webgl ? ['--disable-gpu'] : []), // (headless Chrome rasterizes canvas on the GPU by default since 159: software, as asked)
     'about:blank',
   ];
   const proc = spawn(findChrome(), flags, { stdio: 'ignore' });
