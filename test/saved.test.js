@@ -41,3 +41,20 @@ test('a dropped .md or .txt is a prompt named for the file; anything else is ref
   assert.equal(fromFile('pic.png', 'x'), null);
   assert.equal(fromFile('empty.md', '  \n'), null);
 });
+
+// ---------- the issue source (#72) ----------
+
+test('From an issue…: greyed with the reason until the folder is known to work', async () => {
+  const { issueButton } = await import('../public/saved.js');
+  assert.deepEqual(issueButton(null, null), { disabled: true, title: 'This chat has no folder' });
+  assert.deepEqual(issueButton('/p/web', undefined), { disabled: true, title: 'Asking gh about this folder…' });
+  assert.deepEqual(issueButton('/p/web', { ok: false, reason: 'This folder has no GitHub remote' }), { disabled: true, title: 'This folder has no GitHub remote' });
+  assert.deepEqual(issueButton('/p/web', { ok: true, repo: 'acme/web' }), { disabled: false, title: "Save one of acme/web's issues as a prompt" });
+});
+
+test('an issue row: #n, its title, open or closed, and the day it was last updated', async () => {
+  const { issueRow } = await import('../public/saved.js');
+  assert.deepEqual(issueRow({ n: 72, title: 'The issue source', state: 'open', updated: '2026-12-17T13:02:15Z' }),
+    { ref: '#72', title: 'The issue source', state: 'open', when: '2026-12-17' });
+  assert.equal(issueRow({ n: 3, title: 't', state: 'closed', updated: 'x', repo: 'other/thing' }).ref, 'other/thing#3');
+});

@@ -41,3 +41,24 @@ export function fromFile(fileName, text) {
   if (!m || !String(text || '').trim()) return null;
   return { name: m[1], text: String(text), origin: 'file' };
 }
+
+// ---------- the issue source (#72): From an issue… in the Saved tab ----------
+
+/**
+ * The From an issue… button, by the chat's folder and what the server said of it ({ ok, repo } | { ok: false, reason };
+ * undefined while asking): { disabled, title }.
+ */
+export function issueButton(project, check) {
+  if (!project) return { disabled: true, title: 'This chat has no folder' };
+  if (check === undefined) return { disabled: true, title: 'Asking gh about this folder…' };
+  if (!check?.ok) return { disabled: true, title: check?.reason || 'gh failed' };
+  return { disabled: false, title: `Save one of ${check.repo}'s issues as a prompt` };
+}
+
+/** An issue as its search row shows it: #n (with its repo when another's), the title, open/closed, its last day. */
+export const issueRow = (x) => ({
+  ref: `${x.repo ? x.repo : ''}#${x.n}`,
+  title: String(x.title ?? ''),
+  state: x.state === 'open' ? 'open' : 'closed',
+  when: /^\d{4}-\d\d-\d\d/.test(String(x.updated)) ? String(x.updated).slice(0, 10) : '',
+});

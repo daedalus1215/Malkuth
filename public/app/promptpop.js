@@ -3,12 +3,13 @@
 // two views, This chat and All chats; a pick replaces the box's text and leaves what it replaced as the draft ↓
 // brings back. What it lists comes from prompthistory.js over the days' range route, read once a minute at most.
 // A third tab, Saved, is the Library (#70, app/library.js): your saved prompts, picked the same way, each with a menu.
+// From an issue… (#72) turns Saved into a search of the chat's repo's issues; Enter reads one into a new prompt.
 import { store } from '../app.js';
 import { esc, setLastThree } from '../panel.js';
 import { chatsOf, chatFor, promptRows, daySections, chainPrompts, lastPrompts } from '../prompthistory.js';
 import { load, save } from './util.js';
-import { savedParts, fromFile } from '../saved.js';
-import { library, readLibrary, onLibraryChange, projectOf, usePrompt, askSave, openEditor, openRowMenu, closeRowMenu, renameInPlace, savePrompt } from './library.js';
+import { savedParts, fromFile, issueButton, issueRow } from '../saved.js';
+import { library, readLibrary, onLibraryChange, projectOf, usePrompt, askSave, openEditor, openRowMenu, closeRowMenu, renameInPlace, savePrompt, issueCheck, issueSearch, issueFetch } from './library.js';
 import { toast } from './panels.js';
 
 const DAYS = 60; // the most /api/days gives at once
@@ -47,6 +48,9 @@ let scope = 'chat'; // 'chat' | 'all' | 'saved'
 let chats = [];
 let rows = [];
 let cur = 0;
+let issues = null; // From an issue…: { dir, repo, seq, busy, error } while Saved is searching issues
+const checked = new Map(); // folder → what gh said of it, once known (the button's state)
+let searchTimer = 0;
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -77,7 +81,11 @@ function dom() {
     if (b) { setScope(b.dataset.scope); els.q.focus(); }
   });
   el.querySelector('.pp-x').addEventListener('click', () => closePrompts(true));
-  els.q.addEventListener('input', () => { cur = 0; draw(); });
+  els.q.addEventListener('input', () => {
+    cur = 0;
+    if (issues) { clearTimeout(searchTimer); searchTimer = setTimeout(findIssues, 300); return; }
+    draw();
+  });
   els.q.addEventListener('keydown', keydown);
   els.list.addEventListener('pointerdown', (e) => e.preventDefault()); // (the search keeps the focus)
   els.list.addEventListener('click', (e) => {
@@ -98,6 +106,8 @@ function dom() {
   });
   els.sub.addEventListener('click', (e) => {
     if (e.target.closest('.pp-new')) { const p = panel; closePrompts(false); openEditor(null, projectOf(p?.agent)); }
+    if (e.target.closest('.pp-issue:not(:disabled)')) openIssues();
+    if (e.target.closest('.pp-back')) leaveIssues();
   });
   // a .md or .txt dropped on it: a saved prompt each (no other files)
   el.addEventListener('dragover', (e) => {
@@ -121,7 +131,7 @@ function dom() {
 }
 
 function keydown(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePrompts(true); return; }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (issues) leaveIssues(); else closePrompts(true); return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     if (!rows.length) return;
@@ -145,6 +155,7 @@ function keydown(e) {
 
 function setScope(s) {
   scope = s;
+  issues = null;
   cur = 0;
   save('malkuth.promptTab', s === 'saved' ? 'saved' : 'chat'); // it opens on Saved again if that's where you were
   draw();
@@ -159,9 +170,16 @@ function place() {
 }
 
 function heading() {
+  if (scope === 'saved' && issues) {
+    return `<span>Issues of ${esc(issues.repo)} · open first · Enter reads one into a new prompt</span><button type="button" class="pp-back" title="Back to your saved prompts (Esc)">← Saved</button>`;
+  }
   if (scope === 'saved') {
     const n = library().length;
-    return `<span>Your Library · ${n} saved · drop a .md or .txt here to save it</span><button type="button" class="pp-new">New prompt…</button>`;
+    const dir = projectOf(panel?.agent);
+    const b = issueButton(dir, dir ? checked.get(dir) : null);
+    return `<span>Your Library · ${n} saved · drop a .md or .txt here to save it</span>`
+      + `<button type="button" class="pp-issue" title="${esc(b.title)}"${b.disabled ? ' disabled' : ''}>From an issue…</button>`
+      + `<button type="button" class="pp-new">New prompt…</button>`;
   }
   if (scope === 'all') return `Every chat's prompts, interleaved by time · the last ${DAYS} days`;
   const c = chatFor(chats, panel?.agent?.key);
@@ -196,9 +214,10 @@ function drawSaved() {
 
 function draw() {
   for (const b of els.el.querySelectorAll('[data-scope]')) b.setAttribute('aria-selected', String(b.dataset.scope === scope));
-  els.q.placeholder = scope === 'saved' ? 'Search your saved prompts…' : 'Search what you\'ve said…';
+  els.q.placeholder = issues ? 'Search issues, or paste #n or a URL' : scope === 'saved' ? 'Search your saved prompts…' : 'Search what you\'ve said…';
   els.sub.innerHTML = heading();
-  if (scope === 'saved') { drawSaved(); return; }
+  if (scope === 'saved' && issues) { drawIssues(); return; }
+  if (scope === 'saved') { askGh(); drawSaved(); return; }
   els.hint.textContent = '↑↓ move · Enter puts it in the box · Esc close';
   const got = promptRows(chats, { scope, key: panel?.agent?.key, q: els.q.value });
   rows = got.rows;
@@ -232,6 +251,7 @@ function mark() {
 function pick(i) {
   const r = rows[i];
   if (!r || !panel) return;
+  if (r.issue) { readIssue(r.issue); return; }
   const p = panel;
   if (r.saved) usePrompt(r.saved.id);
   p.history.picked(r.text, p.text.value);
@@ -268,6 +288,85 @@ function rowMenu(i, btn, x = 0, y = 0, keys = false) {
   });
 }
 
+// ---------- From an issue… (#72) ----------
+
+/** Asks (once in 5 minutes per folder) whether gh works in the chat's folder; the Saved tab redraws when it knows. */
+function askGh() {
+  const dir = projectOf(panel?.agent);
+  if (!dir || checked.has(dir)) return;
+  issueCheck(dir).then((r) => {
+    checked.set(dir, r);
+    setTimeout(() => checked.delete(dir), 5 * 60e3);
+    if (promptsOpen() && scope === 'saved' && !issues && projectOf(panel?.agent) === dir) els.sub.innerHTML = heading();
+  });
+}
+
+function openIssues() {
+  const dir = projectOf(panel?.agent);
+  const c = dir && checked.get(dir);
+  if (!c?.ok) return;
+  issues = { dir, repo: c.repo, seq: 0, busy: true, error: null };
+  rows = [];
+  cur = 0;
+  els.q.value = '';
+  draw();
+  els.q.focus();
+  findIssues();
+}
+
+function leaveIssues() {
+  issues = null;
+  cur = 0;
+  els.q.value = '';
+  draw();
+  els.q.focus();
+}
+
+/** Searches the repo's issues for what's typed; a later search's answer wins. */
+async function findIssues() {
+  if (!issues) return;
+  const at = issues;
+  const seq = ++at.seq;
+  at.busy = true;
+  drawIssues();
+  const r = await issueSearch(at.dir, els.q.value).catch(() => ({ ok: false, reason: 'Server unreachable' }));
+  if (issues !== at || seq !== at.seq) return;
+  at.busy = false;
+  at.error = r.ok ? null : r.reason || r.error || 'gh failed';
+  rows = r.ok ? r.issues.map((x) => ({ issue: x })) : [];
+  cur = 0;
+  drawIssues();
+}
+
+function drawIssues() {
+  els.hint.textContent = '↑↓ move · Enter reads it into a new prompt · Esc back to Saved';
+  const n = rows.length;
+  els.count.textContent = issues.busy ? 'searching…' : `${n} issue${n === 1 ? '' : 's'}`;
+  if (issues.error) { els.list.innerHTML = `<div class="pp-empty">${esc(issues.error)}</div>`; return; }
+  if (!n) {
+    els.list.innerHTML = `<div class="pp-empty">${issues.busy ? 'Asking GitHub…' : els.q.value.trim() ? 'No issue matches that.' : 'No open issues.'}</div>`;
+    return;
+  }
+  els.list.innerHTML = rows.map((r, i) => {
+    const x = issueRow(r.issue);
+    return `<div class="pp-row pp-issue-row" role="option" data-i="${i}"><span class="pp-ref">${esc(x.ref)}</span><span class="pp-line">${esc(x.title)}</span>`
+      + `<span class="pp-state ${x.state}">${x.state}</span><span class="pp-when">${esc(x.when)}</span></div>`;
+  }).join('');
+  mark();
+}
+
+/** Reads the issue and opens the editor with it (raw), to trim and save. */
+async function readIssue(x) {
+  const at = issues;
+  if (!at) return;
+  els.count.textContent = `reading #${x.n}…`;
+  const r = await issueFetch(at.dir, { n: x.n, repo: x.repo }).catch(() => ({ ok: false, reason: 'Server unreachable' }));
+  if (issues !== at) return;
+  if (!r.ok) { toast(r.reason || r.error || 'Could not read that issue', true); els.count.textContent = ''; return; }
+  closePrompts(false);
+  openEditor(null, at.dir, { name: r.name, text: r.text, origin: 'issue' });
+}
+
 /** Files dropped on the popover: each .md or .txt a saved prompt, named for the file; others refused. */
 async function dropFiles(files) {
   if (!files.length) return;
@@ -291,6 +390,7 @@ export function openPrompts(p) {
   if (promptsOpen() && panel === p) { closePrompts(true); return; }
   panel = p;
   scope = load('malkuth.promptTab', 'chat') === 'saved' ? 'saved' : 'chat';
+  issues = null;
   cur = 0;
   els.q.value = '';
   els.el.hidden = false;
