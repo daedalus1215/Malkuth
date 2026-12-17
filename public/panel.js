@@ -54,6 +54,21 @@ export function rosterOrder(agents) {
 let rowHook = () => null;
 export function setRowHook(fn) { rowHook = fn; }
 
+// A row's last-prompt line, expanded to the chat's last three (§10.5): session key -> [{ t, text }] while expanded.
+const lastThree = new Map();
+export function setLastThree(key, list) {
+  if (list?.length) lastThree.set(key, list);
+  else lastThree.delete(key);
+}
+const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function lastPromptLine(a) {
+  if (!a.lastPrompt || !a.key) return '';
+  const three = lastThree.get(a.key);
+  const one = esc(String(a.lastPrompt).replace(/\s+/g, ' ').trim());
+  if (!three) return `<div class="r-lp" data-lp="${esc(a.key)}" title="Its last prompts"><span class="lp-one">${one}</span></div>`;
+  return `<div class="r-lp open" data-lp="${esc(a.key)}">${three.map((p) => `<div class="lp-row"><span class="lp-when">${hm(p.t)}</span><span class="lp-txt">${esc(String(p.text).replace(/\s+/g, ' ').trim())}</span></div>`).join('')}</div>`;
+}
+
 export function rowHtml(a, { selected, now, kbd = null, extra = '', noHost = false, chips = false, drag = true }) {
   const hk = rowHook(a, { chips, drag }) || {};
   const H = HARNESS[a.harness] || HARNESS.claude;
@@ -72,6 +87,7 @@ export function rowHtml(a, { selected, now, kbd = null, extra = '', noHost = fal
       <div class="meta">
         <div class="r1"><span class="nm">${esc(a.title || a.name)}</span>${minions}<span class="since">${kbd ? `<kbd>${kbd}</kbd>` : ''}${ago(now - (a.stateSince || now))}</span></div>
         <div class="r2"><span class="dot"></span><span class="act">${esc(act)}</span></div>
+        ${lastPromptLine(a)}
         <div class="r3">${hk.chip || ''}${sub}</div>
       </div>
     </li>`;
@@ -330,6 +346,9 @@ export class Panel {
     this.picsEl = root.querySelector('#c-pics');
     const fileIn = root.querySelector('#c-file');
     root.querySelector('#c-attach').addEventListener('click', () => fileIn.click());
+    this.chain = []; // its chat's earlier prompts (§10.2), behind what its feed says, for ↑
+    root.querySelector('#c-hist').addEventListener('click', () => this.hooks.openPrompts?.(this));
+    root.querySelector('#c-save').addEventListener('click', () => this.hooks.savePrompt?.(this));
     fileIn.addEventListener('change', () => { this.addPics(fileIn.files); fileIn.value = ''; });
     this.text.addEventListener('paste', (e) => {
       const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -465,6 +484,8 @@ export class Panel {
       if (e.key === 'Enter' && e.altKey && !e.isComposing) { e.preventDefault(); this.send({ queue: true }); }
       else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); }
       else if (e.key === 'Escape') { e.preventDefault(); this.text.blur(); }
+      else if (e.key.toLowerCase() === 's' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.hooks.savePrompt?.(this); }
+      else if (e.key === 'ArrowUp' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !e.isComposing) { e.preventDefault(); this.hooks.openPrompts?.(this); }
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) this.recall(e);
     });
     this.text.addEventListener('input', () => {
@@ -554,7 +575,10 @@ export class Panel {
       this.termStick = true;
       this.slash.hide();
       this.text.value = this.drafts.get(a.id) || '';
-      this.history.clear(); // its feed fills it again
+      this.history.clear(); // its feed fills it again, behind its chain's earlier prompts
+      this.chain = [];
+      const id = a.id;
+      if (a.key) this.hooks.chainOf?.(a.key).then((list) => { if (this.id === id) { this.chain = list; this.history.seed(list); } });
       this.pics = this.picDrafts.get(a.id) || [];
       this.renderPics();
       this.growText();
@@ -1435,6 +1459,7 @@ export class Panel {
           this.toolEls.clear();
           this.stick = true;
           this.history.clear();
+          this.history.seed(this.chain);
         }
         this.epoch = j.epoch;
         this.seq = j.seq;

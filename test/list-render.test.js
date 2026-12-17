@@ -84,3 +84,19 @@ test('the filter narrows on what a row shows', () => {
   const s = historySections(filterRows(list, 'login'), 'project');
   assert.deepEqual(s.map((x) => `${x.name}:${x.rows.length}`), ['web:1']);
 });
+
+test("a row's last-prompt line: one line, cut, under the activity; expanded, the last three with their times (§10.5)", async () => {
+  const { setLastThree } = await import('../public/panel.js');
+  const now = Date.now();
+  const a = agent('a', { lastPrompt: 'fix the\nbuild <now>' });
+  const html = rowHtml(a, { now });
+  assert.match(html, /<div class="r-lp" data-lp="claude:a"[^>]*><span class="lp-one">fix the build &lt;now&gt;<\/span><\/div>/);
+  assert.ok(html.indexOf('class="r2"') < html.indexOf('class="r-lp"'), 'under the activity line');
+  assert.doesNotMatch(rowHtml(agent('b'), { now }), /r-lp/, 'nothing said: no line');
+  setLastThree('claude:a', [{ t: now, text: 'three' }, { t: now - 1, text: 'two' }, { t: now - 2, text: 'one' }]);
+  const open = rowHtml(a, { now });
+  assert.match(open, /class="r-lp open"/);
+  assert.deepEqual([...open.matchAll(/<span class="lp-txt">([^<]*)<\/span>/g)].map((m) => m[1]), ['three', 'two', 'one']);
+  setLastThree('claude:a', null);
+  assert.doesNotMatch(rowHtml(a, { now }), /open/);
+});

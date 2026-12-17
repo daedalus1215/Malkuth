@@ -25,6 +25,7 @@ import { hover } from './app/tooltip.js';
 import { unlockAudio, chime, answer } from './app/notify.js';
 import { bindMusic } from './app/music.js';
 import { bindOptions } from './app/options.js';
+import { loadPromptDays, loadSavedOrder, bindLastPrompts } from './app/promptpop.js';
 import { bindTicker } from './app/ticker.js';
 import { bindLaunch } from './app/launch.js';
 import { bindFolders } from './app/folders.js';
@@ -63,6 +64,8 @@ const store = {
   ctrlGroups: load('malkuth.ctrlGroups', {}), // '1'..'9' -> agent ids, as the game's control groups (Ctrl+number)
   alerts: [], // the agents pinged lately, newest last: Space goes back through them
   drag: load('malkuth.drag', 'select'), // a left drag on the map: a box to pick agents out, or moving the map
+  promptDays: loadPromptDays(),
+  savedOrder: loadSavedOrder(), // the Saved tab's order: used | name | newest // the prompt history popover's day headers: on | off
   groupsOnMap: load('malkuth.groupsOnMap', 'always') === 'selected' ? 'selected' : 'always', // groups' flags on the map: always, or only the selected chat's group's
   season: load('malkuth.season', 'calendar'), // by the calendar (winter from December through February: snow on the ground, trees and rocks; the park has spring and autumn too), or one season always
   snow: load('malkuth.snow', 'falling'), // in winter: snow falling over the map, or only lying
@@ -183,7 +186,7 @@ const world = new World($('#world'), {
   onMovedSet: (ids, was) => {
     const a = lookup(ids[0]);
     const said = ids.length > 1 ? `Moved ${ids.length} together` : `Moved ${a?.title || a?.name || 'its'}${a ? "'s" : ''} ${buildingWord(ids[0])}`;
-    toast(said, false, { undo: () => world.putBack(was) });
+    toast(said, false, () => world.putBack(was));
   },
   onRallyChange: (key, at) => postTowns({ rally: { [key]: at } }),
   onSlotChange: (key, slot) => postTowns({ slots: { [key]: slot } }), // (a lot moved: every page's map, the same)
@@ -257,6 +260,7 @@ bindOptions();
 bindTicker();
 
 bindChrome();
+bindLastPrompts([$('#roster-list'), $('#history-list')], render);
 
 // ---------- launching new agents ----------
 

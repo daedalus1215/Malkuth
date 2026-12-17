@@ -98,14 +98,14 @@ async function dropOnto(ids, target) {
     const moving = ids.filter((id) => was.get(id) !== to.id);
     if (!moving.length || !await send({ action: 'add', group: to.id, ids: moving })) return;
     const said = moving.length === 1 ? `${name(lookupAny(moving[0]))} joined ${to.name}` : `${moving.length} chats joined ${to.name}`;
-    return toast(said, false, { undo: () => putBack(moving, was) });
+    return toast(said, false, () => putBack(moving, was));
   }
   const r = await send({ action: 'create', ids: [...ids, target] });
   if (!r) return;
   ui.editing = r.group; // (named straight away, as Group them does: its name box opens on its header)
   render();
   const said = ids.length === 1 ? 'A new group of the two' : `A new group of the ${ids.length + 1}`;
-  toast(said, false, { undo: async () => { if (await send({ action: 'break', group: r.group })) putBack(ids, was); } });
+  toast(said, false, async () => { if (await send({ action: 'break', group: r.group })) putBack(ids, was); });
 }
 
 /** A drop undone: each chat back in the group it was in (was: id → group id, '' for none). */

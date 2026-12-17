@@ -13,6 +13,7 @@ import { unlockAudio, chime } from './notify.js';
 import { hasMusic, playMusic } from './music.js';
 import { showNews } from './ticker.js';
 import { esc } from '../panel.js';
+import { setPromptDays, setSavedOrder } from './promptpop.js';
 
 const ERA_ARIA = "Era: which of the theme's times the town is drawn in";
 const AMBIENCE_HINT = 'now and then a sound of the town: a bell, a peddler, the night watch'; // (Japan's, the first)
@@ -95,6 +96,8 @@ function openOptions() {
   f.boxMap.value = store.boxMap;
   f.sections.value = store.sections;
   f.historySections.value = store.historySections;
+  f.promptDays.value = store.promptDays;
+  f.savedOrder.value = store.savedOrder;
   $('#options').showModal();
 }
 /** The panels' colours, kept and worn: from the menu, or flipped (Shift+L, a chat's ☀ / ☾). */
@@ -162,6 +165,8 @@ function bindOptions() {
     // the lists' own controls say the same as these
     if (f.sections.value !== store.sections) setAgentAxis(f.sections.value);
     if (f.historySections.value !== store.historySections) setHistoryAxis(f.historySections.value);
+    setPromptDays(f.promptDays.value);
+    setSavedOrder(f.savedOrder.value);
     getTheme().setSeason?.(seasonPrefs());
     world.wake?.();
     if (e.target === f.notify && store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();

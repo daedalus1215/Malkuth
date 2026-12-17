@@ -15,6 +15,7 @@ import { terminalHere, filesHere } from './lots.js';
 import { flipLook } from './options.js';
 import { columns, flatten, remove, zoneAt, zoneRect, place } from './dock.js';
 import { trackDrag } from '../drag.js';
+import { openPrompts, chainOf, saveFromBox } from './promptpop.js';
 
 // ---------- panels: one per open chat. The one you're looking at sits rightmost; the pinned chats stay on screen
 // beside it, live and usable, until you let them go. ----------
@@ -432,6 +433,9 @@ const panelHooks = {
     toast(why || getTheme().placeHint || 'Click a free place on its block or the lawns round it · Esc or right-click to leave it', !!why);
   },
   onSent: () => chime('ack', store.selected),
+  openPrompts: (self) => openPrompts(self),
+  savePrompt: (self) => saveFromBox(self),
+  chainOf: (key) => chainOf(key),
   onSelect: (id) => { if (lookup(id)) select(id); },
   group: () => (store.group || []).map(lookup).filter(Boolean),
 };
@@ -440,8 +444,8 @@ const panelHooks = {
 const canMoveBuilding = (a) => !!getTheme().moveAgent && world.ents.get(a.id)?.station != null;
 
 let toastTimer = null;
-/** A word at the foot of the map (bad: in the blocked colour). undo: an Undo button on it that runs that, once. */
-function toast(text, bad = false, { undo = null } = {}) {
+/** A word at the foot of the screen; `undo`, a function: an Undo button beside it that runs it. */
+function toast(text, bad = false, undo = null) {
   const t = $('#toast');
   t.textContent = text;
   if (undo) {

@@ -16,6 +16,7 @@ import { picked } from './chrome.js';
 import { resumeOne, resumeHere, dismiss, demolish } from './sleepers.js';
 import { terminalHere, filesHere } from './lots.js';
 import { openLaunch } from './launch.js';
+import { saveLastPrompt } from './promptpop.js';
 import { makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups, frameGroup } from './groups.js';
 
 const menu = () => $('#chat-menu');
@@ -158,6 +159,7 @@ function doChat(s, id) {
     case 'rename': show(s.id); panel.askRename(); break;
     case 'ungroup': moveTo(s.id, ''); break;
     case 'copyPrompt': copy(a.lastPrompt, 'its last prompt'); break;
+    case 'savePrompt': saveLastPrompt(a, s.kind === 'live' && store.selected === s.id ? panel : null); break;
     case 'copyId': copy(a.sessionId || s.key, 'its session id'); break;
     case 'termHere': terminalHere(a.cwd); break;
     case 'files': filesHere(a.cwd); break;

@@ -26,12 +26,14 @@ import { stopAgent } from './lib/stop.js';
 import { errMsg, HOME } from './lib/util.js';
 import { Watch, conflicts } from './lib/watch.js';
 import { Orders } from './lib/orders.js';
+import { Prompts } from './lib/prompts.js';
 import * as git from './lib/git.js';
 import { autoLot, ownLot, split as splitLots, resolve as resolveLot, join as joinLots, joinedOnto, rejoin } from './lib/lots.js';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { Outposts, parseOutposts, splitId, splitDir } from './lib/outposts.js';
 import { commandsFor } from './lib/commands.js';
+import { makeIssues } from './lib/issues.js';
 
 const argv = process.argv.slice(2);
 if (argv.includes('-h') || argv.includes('--help')) {
@@ -115,6 +117,8 @@ const joinedLot = (key) => resolveLot(key, memory.joins);
 const lotOf = (cwd) => joinedLot(homeLot(cwd));
 day.setLotOf(lotOf);
 const orders = new Orders();
+const issues = makeIssues(); // the issue source (#72): gh, run in a chat's folder
+const prompts = new Prompts(); // the Library: this box's own, never an outpost's (a hub's pages save through it)
 const watches = new Map(); // agent id -> Watch (edited files, stuck)
 let keyById = new Map(); // agent id -> its session key at the last scan, so a name and queue follow it into a new session
 let gitJson = '{}'; // { cwd: { root, changed } }: uncommitted files per lot, for the signs
@@ -926,6 +930,46 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+    if (p === '/api/prompts' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, prompts: prompts.list() });
+      return;
+    }
+    if (p === '/api/prompts' && req.method === 'POST') {
+      // the Library (lib/prompts.js): save, edit, use, delete and put back a saved prompt
+      try {
+        const body = await readJson(req, 128 * 1024);
+        const id = String(body.id || '');
+        let prompt = null;
+        let removed = null;
+        if (body.action === 'add') prompt = prompts.add(body);
+        else if (body.action === 'edit') prompt = prompts.edit(id, { name: body.name, text: body.text, project: body.project });
+        else if (body.action === 'use') prompt = prompts.use(id);
+        else if (body.action === 'remove') removed = prompts.remove(id);
+        else if (body.action === 'restore') prompt = prompts.restore(body.prompt);
+        else throw new Error('Unknown action');
+        sendJson(res, 200, { ok: true, prompt, removed, prompts: prompts.list() });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
+    if (p === '/api/issues' && req.method === 'POST') {
+      // the issue source (lib/issues.js): is gh usable in this folder, its issues matching a search, one as raw text.
+      // A folder on an outpost was sent there (BY_DIR), so gh runs where the folder is.
+      try {
+        const body = await readJson(req);
+        const cwd = resolveDir(body.cwd);
+        let r;
+        if (body.action === 'check') r = await issues.check(cwd);
+        else if (body.action === 'search') r = await issues.search(cwd, String(body.q ?? '').slice(0, 300));
+        else if (body.action === 'fetch') r = await issues.fetch(cwd, { n: Number(body.n), repo: body.repo ?? undefined });
+        else throw new Error('Unknown action');
+        sendJson(res, 200, r);
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
     if (p === '/api/groups' && req.method === 'POST') {
       // make, change or break up a group of chats; the chats by id, as the page knows them (an outpost's too), or a
       // past session's, whose id is `sleep:<key>` and whose folder comes from its History row
@@ -1404,7 +1448,7 @@ async function outpostRoute(req, res, url) {
     return true;
   }
   const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/dismiss', '/api/sessions/demolish'];
-  const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files'];
+  const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files', '/api/issues'];
   if ((BY_ID.includes(p) || BY_DIR.includes(p)) && req.method === 'POST') {
     const raw = await readBody(req, 64 * 1024);
     let body;
