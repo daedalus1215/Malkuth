@@ -1,7 +1,7 @@
 // Rendering the chrome: the top bar, the roster, the counts, the console.
 // (Moved out of app.js as it was: see its head for the whole app.)
 import { STATE, HARNESS, BUSY } from '../world.js';
-import { renderSections, headHtml, rowHtml, historyRow, filterRows, boxHue, rosterOrder, summarize, esc } from '../panel.js';
+import { renderSections, headHtml, rowHtml, historyRow, filterRows, boxHue, renderDay, renderWeek, rosterOrder, summarize, esc } from '../panel.js';
 import { store, world, gameConsole, panel } from '../app.js';
 import { $, save } from './util.js';
 import { shortLabel } from './words.js';
