@@ -15,7 +15,7 @@ import { terminalHere, filesHere } from './lots.js';
 import { flipLook } from './options.js';
 import { columns, flatten, remove, zoneAt, zoneRect, place } from './dock.js';
 import { trackDrag } from '../drag.js';
-import { openPrompts, chainOf } from './promptpop.js';
+import { openPrompts, chainOf, saveFromBox } from './promptpop.js';
 
 // ---------- panels: one per open chat. The one you're looking at sits rightmost; the pinned chats stay on screen
 // beside it, live and usable, until you let them go. ----------
@@ -431,19 +431,29 @@ const panelHooks = {
   },
   onSent: () => chime('ack', store.selected),
   openPrompts: (self) => openPrompts(self),
+  savePrompt: (self) => saveFromBox(self),
   chainOf: (key) => chainOf(key),
   onSelect: (id) => { if (lookup(id)) select(id); },
   group: () => (store.group || []).map(lookup).filter(Boolean),
 };
 
 let toastTimer = null;
-function toast(text, bad = false) {
+/** A word at the foot of the screen; `undo`, a function: an Undo button beside it that runs it. */
+function toast(text, bad = false, undo = null) {
   const t = $('#toast');
   t.textContent = text;
+  if (undo) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-undo';
+    b.textContent = 'Undo';
+    b.addEventListener('click', () => { t.hidden = true; undo(); }, { once: true });
+    t.append(' ', b);
+  }
   t.classList.toggle('bad', bad);
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 9000 : 4500);
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad || undo ? 9000 : 4500);
 }
 
 /** An agent that exited while its chat was open: the chat reads on from disk, with a Resume button. */

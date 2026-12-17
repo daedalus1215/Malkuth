@@ -47,6 +47,7 @@ export function chatItems(s, ctx) {
   ];
   const copy = [
     { id: 'copyPrompt', label: 'Copy its last prompt', part: 'copy', grey: a.lastPrompt ? null : 'It hasn\'t been asked anything yet' },
+    { id: 'savePrompt', label: 'Save its last prompt', part: 'copy', grey: a.lastPrompt ? null : 'It hasn\'t been asked anything yet' },
     { id: 'copyId', label: 'Copy its session id', part: 'copy', grey: a.sessionId || s.key ? null : 'It has no session yet' },
   ];
   const folder = [

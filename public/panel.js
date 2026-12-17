@@ -348,6 +348,7 @@ export class Panel {
     root.querySelector('#c-attach').addEventListener('click', () => fileIn.click());
     this.chain = []; // its chat's earlier prompts (§10.2), behind what its feed says, for ↑
     root.querySelector('#c-hist').addEventListener('click', () => this.hooks.openPrompts?.(this));
+    root.querySelector('#c-save').addEventListener('click', () => this.hooks.savePrompt?.(this));
     fileIn.addEventListener('change', () => { this.addPics(fileIn.files); fileIn.value = ''; });
     this.text.addEventListener('paste', (e) => {
       const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -483,6 +484,7 @@ export class Panel {
       if (e.key === 'Enter' && e.altKey && !e.isComposing) { e.preventDefault(); this.send({ queue: true }); }
       else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); }
       else if (e.key === 'Escape') { e.preventDefault(); this.text.blur(); }
+      else if (e.key.toLowerCase() === 's' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); this.hooks.savePrompt?.(this); }
       else if (e.key === 'ArrowUp' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !e.isComposing) { e.preventDefault(); this.hooks.openPrompts?.(this); }
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) this.recall(e);
     });
