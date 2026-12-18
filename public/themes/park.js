@@ -17,7 +17,7 @@
 // theme object the world sees, put together from them. (The tests import the modules they test.)
 import { GROUND, GROUND_GEN, setBounds, setGround, setGroundGen } from './park/js/map.js';
 import { adoptRides, syncRides, changeRide, AREA_CELL, stationAt, siteAt, placeSite,
-  drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace } from './park/js/placement.js';
+  drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, moveAgentToArea } from './park/js/placement.js';
 import { SCENERY, wall, adoptItems, syncItems, setTickets, tickets, catalog, cantBuild, TURNS, turnItem, placeItem,
   removeItem, itemInfo, runItem, parkItems, HIDE_ITEMS, showItems } from './park/js/items.js';
 import { railway } from './park/js/railway.js';
@@ -40,6 +40,7 @@ import { setArt, fieldGuide } from './park/js/art.js';
 import { frameNight } from './park/js/night.js';
 import { inkZoom } from '../fieldguide/ink.js';
 import { score } from './organ.js';
+import { drawParkArea } from './park/js/area.js';
 
 export default {
   id: 'park',
@@ -52,6 +53,7 @@ export default {
     emptyBody: 'Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal, and a ride will go up here.',
     canvasLabel: 'Isometric theme park of running agents',
     lot: 'area',
+    area: 'garden',
     agent: 'agent',
     standing: 'its ride stays standing', // (put to rest: what's left of it)
   },
@@ -74,7 +76,7 @@ export default {
   drawGhost,
   // the building drag and Move its ride (docs/specs/chat-list.md §9.3): its ride moved, kept as a ride put down is
   agentSiteAt,
-  moveAgent: (e, spot) => placeSite(e, spot),
+  moveAgent: (e, spot, plots, block = null) => (block?.area ? moveAgentToArea(e, spot, block) : placeSite(e, spot)),
   agentFootprint,
   agentPlaceOf,
   restoreAgentPlace,
@@ -140,6 +142,7 @@ export default {
   drawBuilding,
   drawPlotShadow: () => {},
   drawSign,
+  drawArea: drawParkArea,
   drawStation,
   drawAgent,
   // its subagents: under Field guide, guests in their chat's band colour (agents.js); else the world's, by drawAgent

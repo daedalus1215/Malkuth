@@ -29,6 +29,7 @@ import { Orders } from './lib/orders.js';
 import { Prompts } from './lib/prompts.js';
 import * as git from './lib/git.js';
 import { autoLot, ownLot, split as splitLots, resolve as resolveLot, join as joinLots, joinedOnto, rejoin } from './lib/lots.js';
+import { SLOTS } from './public/slots.js';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { Outposts, parseOutposts, splitId, splitDir } from './lib/outposts.js';
@@ -1009,6 +1010,7 @@ const server = http.createServer(async (req, res) => {
         };
         const chats = (Array.isArray(body.ids) ? body.ids : []).map(chatOf).filter((a) => a?.key);
         const group = String(body.group || '');
+        const lotSlots = () => Object.values(memory.towns?.slots || {}).filter(Number.isInteger);
         let made = null;
         if (body.action === 'create') {
           if (!chats.length) throw new Error('Pick out the chats to group first');
@@ -1016,12 +1018,34 @@ const server = http.createServer(async (req, res) => {
         } else if (body.action === 'add') {
           if (!g.byId(group)) throw new Error('That group is gone');
           for (const a of chats) g.add(group, a);
+          if (body.sites && typeof body.sites === 'object') g.setAreaSites(group, body.sites);
         } else if (body.action === 'take') {
           for (const a of chats) g.take(a.key);
         } else if (body.action === 'rename') {
           if (g.rename(group, body.name) == null) throw new Error('That group is gone');
         } else if (body.action === 'break') {
           if (!g.remove(group)) throw new Error('That group is gone');
+        } else if (body.action === 'giveArea') {
+          if (!g.byId(group)) throw new Error('That group is gone');
+          if (g.byId(group).area) throw new Error('It has an area already');
+          const explicit = body.slot != null ? Number(body.slot) : null;
+          const used = lotSlots();
+          if (explicit != null && (!Number.isInteger(explicit) || explicit < 0 || explicit >= SLOTS.length || used.includes(explicit) || g.areaSlotTaken(explicit))) throw new Error('That cell is taken');
+          if (!g.giveArea(group, used, explicit, body.sites && typeof body.sites === 'object' ? body.sites : null)) throw new Error('No free cell for an area');
+        } else if (body.action === 'moveArea') {
+          const slot = body.slot === null || body.slot === '' || body.slot === undefined ? NaN : Number(body.slot);
+          if (!g.byId(group)) throw new Error('That group is gone');
+          if (!g.byId(group).area) throw new Error('That group has no area');
+          if (!Number.isInteger(slot) || slot < 0 || slot >= SLOTS.length) throw new Error('Too far out for an area');
+          if (lotSlots().includes(slot) || g.areaSlotTaken(slot, group)) throw new Error('That cell is taken');
+          if (!g.moveArea(group, slot, lotSlots())) throw new Error('That cell is taken');
+        } else if (body.action === 'giveUpArea') {
+          if (!g.byId(group)) throw new Error('That group is gone');
+          if (!g.giveUpArea(group)) throw new Error('It has no area');
+        } else if (body.action === 'areaSites') {
+          if (!g.byId(group)) throw new Error('That group is gone');
+          if (!g.byId(group).area) throw new Error('That group has no area');
+          g.setAreaSites(group, body.sites);
         } else throw new Error('Unknown action');
         groupsChanged();
         sendJson(res, 200, { ok: true, group: made, groups: g.view() });

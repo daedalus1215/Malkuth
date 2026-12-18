@@ -19,6 +19,8 @@ import { drawing } from './world/drawing.js';
 import { pieces } from './world/pieces.js';
 import { groups } from './world/groups.js';
 import { lift } from './world/lift.js';
+import { areas } from './world/areas.js';
+import { SLOTS } from './slots.js';
 
 export { TW, TH, iso, hash, shade };
 
@@ -128,17 +130,6 @@ function figure(ctx, x, y, o) {
   ctx.filter = 'none';
 }
 
-// Ring 1 in a hand-picked order that keeps the first few plots balanced on screen.
-const SLOTS = (() => {
-  const out = [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1], [1, -1], [-1, 1], [-1, -1]];
-  for (let r = 2; r <= 8; r++) {
-    const ring = [];
-    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) ring.push([i, j]);
-    ring.sort((a, b) => Math.hypot(a[0] - 0.7, a[1] - 0.7) - Math.hypot(b[0] - 0.7, b[1] - 0.7));
-    out.push(...ring);
-  }
-  return out;
-})();
 const PING_SECS = 4; // how long a ping spreads
 const MINION_OFF = [[0.8, -0.55], [0.8, 0.55], [1.2, 0]];
 
@@ -164,6 +155,7 @@ export class World {
     this.goal = null;
     this.ents = new Map();
     this.plots = new Map();
+    this.areas = new Map(); // (each group with an Area: its block, its members' places and buildings)
     this.tileList = [];
     this.edgeRight = [];
     this.edgeLeft = [];
@@ -224,7 +216,7 @@ export class World {
 }
 
 // World's methods, by part, from world/ (each as the class had it): on its prototype, not enumerable, as a class's are
-for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups, lift]) {
+for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups, areas, lift]) {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(part))) Object.defineProperty(World.prototype, k, { ...d, enumerable: false });
 }
 

@@ -117,6 +117,34 @@ test('server: a /clear keeps the chat\'s last prompt, records the succession, an
   assert.equal(member.cwd, CWD, 'its folder comes from its History row');
   assert.ok(Math.abs(member.at - Date.now()) < 60000, 'the 60-day keep runs from when it was grouped');
   assert.equal((await request(port, '/api/groups', { action: 'add', group: made.body.group, ids: [`sleep:claude:${OLD}`] })).body.ok, true);
+
+  // areas: kept on the group, allocated a free SLOTS cell, moved, places recorded, given up/restored (Undo through the route)
+  const gid = made.body.group;
+  const oldKey = `claude:${OLD}`;
+  assert.deepEqual((await request(port, '/api/towns', { sites: { [oldKey]: { lot: CWD, at: [3, 4], kind: 'tower' } } })).body, { ok: true });
+  const gave = await request(port, '/api/groups', { action: 'giveArea', group: gid });
+  assert.equal(gave.body.ok, true, gave.body.error);
+  assert.deepEqual(gave.body.groups[0].area, { slot: 0, sites: {} });
+  const placed = await request(port, '/api/groups', { action: 'areaSites', group: gid, sites: { [oldKey]: [5.3, 0.7] } });
+  assert.deepEqual(placed.body.groups[0].area, { slot: 0, sites: { [oldKey]: [5.3, 0.7] } });
+  assert.deepEqual(memory().groups[0].area, { slot: 0, sites: { [oldKey]: [5.3, 0.7] } }, 'kept in memory.json');
+  const movedArea = await request(port, '/api/groups', { action: 'moveArea', group: gid, slot: 2 });
+  assert.equal(movedArea.body.ok, true, movedArea.body.error);
+  assert.deepEqual(movedArea.body.groups[0].area, { slot: 2, sites: { [oldKey]: [5.3, 0.7] } });
+  assert.equal((await request(port, '/api/groups', { action: 'moveArea', group: gid, slot: null })).body.ok, false);
+  const took = await request(port, '/api/groups', { action: 'take', ids: [`sleep:claude:${OLD}`] });
+  assert.deepEqual(took.body.groups[0].area.sites, {}, 'taking it out removes its area place');
+  assert.deepEqual(memory().towns.sites[oldKey], { lot: CWD, at: [3, 4], kind: 'tower' }, 'its lot Site is left untouched');
+  const added = await request(port, '/api/groups', { action: 'add', group: gid, ids: [`sleep:claude:${OLD}`], sites: { [oldKey]: [5.3, 0.7] } });
+  assert.deepEqual(added.body.groups[0].area.sites, { [oldKey]: [5.3, 0.7] }, 'Undo restores membership and its place');
+  const givenUp = await request(port, '/api/groups', { action: 'giveUpArea', group: gid });
+  assert.equal('area' in givenUp.body.groups[0], false, 'giving up removes the area; the group stays');
+  const restored = await request(port, '/api/groups', { action: 'giveArea', group: gid, slot: 2, sites: { [oldKey]: [5.3, 0.7] } });
+  assert.deepEqual(restored.body.groups[0].area, { slot: 2, sites: { [oldKey]: [5.3, 0.7] } }, 'Undo puts back the old slot and places');
+  assert.equal((await request(port, '/api/groups', { action: 'giveArea', group: gid })).body.ok, false, 'one area at most');
+  const broke = await request(port, '/api/groups', { action: 'break', group: gid });
+  assert.equal(broke.body.ok, true);
+  assert.equal(memory().groups.length, 0, 'breaking it up removes the group and its area');
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

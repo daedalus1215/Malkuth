@@ -30,12 +30,13 @@ function serveStatic(pathname, res) {
 export function start(port = 0) {
   const streams = new Set();
   let zones = null;
+  let withArea = false;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     if (p === '/api/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      res.write(`retry: 60000\n\n${events(zones).map(([k, v]) => `event: ${k}\ndata: ${JSON.stringify(v)}\n\n`).join('')}event: golden-ready\ndata: {}\n\n`); // (the last: the page's stream is loaded once it's heard, freeze.mjs)
+      res.write(`retry: 60000\n\n${events(zones, { area: withArea }).map(([k, v]) => `event: ${k}\ndata: ${JSON.stringify(v)}\n\n`).join('')}event: golden-ready\ndata: {}\n\n`); // (the last: the page's stream is loaded once it's heard, freeze.mjs)
       streams.add(res);
       req.on('close', () => streams.delete(res));
       return;
@@ -51,6 +52,7 @@ export function start(port = 0) {
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve({
     port: server.address().port,
     zone: (z) => { zones = z || null; },
+    area: (on) => { withArea = !!on; },
     close: () => new Promise((r) => { for (const s of streams) s.destroy(); server.close(r); }),
   })));
 }

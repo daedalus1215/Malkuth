@@ -20,6 +20,10 @@ _Avoid_: City's art style, City style, inked style
 Chats you've put together and named, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
 
+**Area**:
+The place on the map a Group is given; its members' buildings stand there whatever their folder. Park calls an area a *garden* (Park already uses "area" for a lot).
+_Avoid_: district, quarter, ward, zone, spot
+
 **Prompt history**:
 What you've said to a chat, newest first, followed across its sessions: a `/clear` or its group joins them. Browsed and searched from the chat's message box, for this chat or all chats, and picked back into the box. Typed in its terminal, in the panel or sent as an order, it all counts; a `!` shell line doesn't.
 _Avoid_: input history, transcript (that's the feed)

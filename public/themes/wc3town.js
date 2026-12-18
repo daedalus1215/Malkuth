@@ -24,7 +24,7 @@ import { groundOf, isStreet } from './city/js/streets.js';
 import { fieldAt } from './city/js/country.js';
 import { drawRim, ring } from '../fieldguide/rim.js';
 import { dim } from '../fieldguide/dim.js';
-import { inkPoly } from '../fieldguide/ink.js';
+import { box, inkPoly, stroke } from '../fieldguide/ink.js';
 import { useBridges } from './city/js/bridges.js';
 import { HALF, WET, DIP, centreAt, riverIn, waterAt } from './city/js/river.js';
 import { advanceBoats, BOATS, placeOf, SHORT } from '../townflow/boats.js';
@@ -36,7 +36,7 @@ import { useItemArt, reshow, underItem, addKinds, cheering, ITEMS, footOf } from
 import { regulars } from './city/js/cafe.js';
 import { gasLevel, YARD_CALLS } from './city/js/industry.js';
 import { workAt } from './city/js/infra.js';
-import { iso, hash, clamp, tag, trunc } from '../draw.js';
+import { iso, hash, clamp, tag, trunc, hslHex, faceCols } from '../draw.js';
 import { RACE, setting, keep, load, save, raceKeys } from './wc3town/keys.js';
 import { LOOKS as FOR_LOOKS } from '../townflow/does.js';
 import { stopSays, yardSays, working } from './city/js/does.js';
@@ -54,6 +54,35 @@ import { earnedOf, landmarksIn, crossings } from '../townflow/ladder.js';
 import { onWear } from '../townflow/wear.js';
 import { SHOWS as CITY_SHOWS } from './city/js/landmarks.js';
 import { HUMAN as HUMAN_SHEET } from './wc3town/human.js';
+
+// Warcraft Town's area centrepiece: a pavilion tent with a banner standard and gilt finial on the hall's squares, in
+// the group's hue; its edge and sign are City's (the lot's kerb, the green board).
+function drawAreaCentre(ctx, a, o) {
+  const cx = a.ox + 2.5, cy = a.oy + 2.5;
+  const hue = dim(hslHex(a.hue, 62, 46));
+  const [x0, y0, x1, y1] = [cx - 1.05, cy - 1.05, cx + 1.05, cy + 1.05];
+  inkPoly(ctx, [iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)], dim('#d8c9a8'), dim('#b7a782'));
+  box(ctx, cx - 0.85, cy - 0.85, 1.7, 1.7, 15, faceCols(dim('#efe4c8')), 0);
+  inkPoly(ctx, [iso(cx - 0.28, cy + 0.86, 0), iso(cx + 0.28, cy + 0.86, 0), iso(cx + 0.28, cy + 0.86, 11), iso(cx - 0.28, cy + 0.86, 11)], dim('#3b2f25'));
+  const [T, R, B, L, A] = [iso(cx - 0.98, cy - 0.98, 15), iso(cx + 0.98, cy - 0.98, 15), iso(cx + 0.98, cy + 0.98, 15), iso(cx - 0.98, cy + 0.98, 15), iso(cx, cy, 34)];
+  inkPoly(ctx, [T, R, A], faceCols(hue).top, hue);
+  inkPoly(ctx, [L, T, A], faceCols(hue).top, hue);
+  inkPoly(ctx, [R, B, A], faceCols(hue).right, hue);
+  inkPoly(ctx, [B, L, A], faceCols(hue).left, hue);
+  const [fx, fy] = iso(cx, cy, 34);
+  ctx.fillStyle = dim('#e6b53e');
+  ctx.beginPath(); ctx.arc(fx, fy - 4, 3, 0, Math.PI * 2); ctx.fill();
+  const [sx, sy] = iso(cx - 1.2, cy + 0.3, 0);
+  ctx.strokeStyle = dim('#4a3a2c');
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - 51); ctx.stroke();
+  const wave = Math.sin((o.t || 0) * 2.2 + cx) * 2;
+  inkPoly(ctx, [[sx, sy - 50], [sx + 22, sy - 46 + wave], [sx + 15, sy - 42 + wave * 0.6], [sx + 22, sy - 39 + wave], [sx, sy - 36]], hue, hue);
+  inkPoly(ctx, [[sx, sy - 48], [sx + 5, sy - 47], [sx + 5, sy - 38], [sx, sy - 38]], dim('#efe6d2'), hue);
+  stroke(ctx, dim('#3b2f25'), 0.4);
+  return { x0: fx - 45, y0: Math.min(fy - 62, sy - 62), x1: fx + 45, y1: iso(cx + 1, cy + 1)[1] + 22 };
+}
+const drawWarcraftArea = (ctx, a, o) => (o.part === 'centre' ? drawAreaCentre(ctx, a, o) : CITY.features.area.drawArea(ctx, a, o));
 
 // A race's 3D modules (its sheet's art), each loaded the first time it's drawn, so nothing loads three.js until Warcraft
 // Town is worn (test/wc3town-solid.test.js); till then, and with no WebGL, their flat massing stands in
@@ -846,6 +875,7 @@ function raceTown(R) {
           building: { ...sheet.features.building, ...building, buildingWord: (e) => (e?.works ? 'works' : 'tower') }, // (its word in the chat menu: a works on an industrial lot, §13)
           shows: { ...sheet.features.shows, drawOverlay },
           flag: { drawFlag }, // (a group's mark: a swallow-tailed pennant off each of its chats' towers)
+          area: { ...sheet.features.area, drawArea: drawWarcraftArea }, // (the pavilion tent and its banner standard; City's kerb and sign)
           headquarters: (() => { const hq = { ...sheet.features.headquarters, ...castleHooks({ hall, colour: setting('castleColour'), palette, carpark }, towers) }; return { ...hq, ...groundLandmarks(hq, { colour: setting('castleColour'), palette }) }; })(), // (its landmarks over the castle's block scenery: an industrial block's yard and all)
           zoning: { ...sheet.features.zoning, zones: ZONES }, // (its zones in its words: §10, §16.7)
           pulse: { ...painted.pulse, backdropKey: (w) => { const k = painted.pulse.backdropKey(w); watchLandmarks(w, { celebration: setting('celebration'), hall, colour: setting('castleColour') }); const bs = watchBasins(w); return bs ? `${k}|${bs}` : k; } }, // (the ground laid again when a harbour block's basin changes)

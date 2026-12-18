@@ -10,6 +10,7 @@ const WORDS = {
   emptyBody: 'Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal, and it will break ground here.',
   canvasLabel: 'Isometric city of running agents',
   lot: 'block',
+  area: 'area',
   hall: 'headquarters',
   agent: 'tower',
   buildWhat: 'buildings', // (the Build menu's: what you put up, and where)

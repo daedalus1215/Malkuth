@@ -60,18 +60,40 @@ export function placement(s) {
       }
     }
   }
-  /** Whether a site has it standing for good on block p. */
-  const sitedOn = (e, p) => { const t = siteOf(e?.a?.key); return !!t && t.lot === p?.key; };
+  /** Whether block p has a place kept for building e: a lot's town Site, or an area's place on its group. */
+  const sitedOn = (e, p) => {
+    const key = e?.a?.key;
+    if (!key || !p) return false;
+    if (p.area) return !!p.sites && Array.isArray(p.sites[key]);
+    const t = siteOf(key);
+    return !!t && t.lot === p.key;
+  };
+  /** The kept place for e on p ({ at } in block squares), or null. */
+  const siteAtOf = (e, p) => {
+    const key = e?.a?.key;
+    if (!key || !p) return null;
+    if (p.area) return p.sites && Array.isArray(p.sites[key]) ? { at: p.sites[key] } : null;
+    const t = siteOf(key);
+    return t && t.lot === p.key ? t : null;
+  };
   /**
    * Where block p's n-th place for a building not standing for good is (its top corner on the map): the n-th of its
    * places clear of every building that is, of what you've built, and of other blocks' buildings out on the lawns.
    */
   function freeSpot(n, p, plots) {
     const own = [];
-    for (const o of p.ents || []) if (sitedOn(o, p)) { const t = siteOf(o.a.key); own.push([p.ox + t.at[0], p.oy + t.at[1]]); }
+    if (p.area) { // (an area's own places are kept on its group, not the town's sites)
+      for (const site of Object.values(p.sites || {})) own.push([p.ox + site[0], p.oy + site[1]]);
+    } else {
+      for (const o of p.ents || []) if (sitedOn(o, p)) { const t = siteAtOf(o, p); own.push([p.ox + t.at[0], p.oy + t.at[1]]); }
+    }
     const stood = [...siteBoxes(plots, p.key), ...own.map(([x, y]) => [x, y, x + foot, y + foot]), ...itemBoxes()];
     for (const q of plots?.values?.() || []) { // (another block's buildings out on the lawns, where they stood last)
       if (q.key === p.key) continue;
+      if (q.area) { // (another area's buildings, kept on it)
+        for (const site of Object.values(q.sites || {})) stood.push([q.ox + site[0], q.oy + site[1], q.ox + site[0] + foot, q.oy + site[1] + foot]);
+        continue;
+      }
       for (const o of q.ents || []) {
         if (o.gx == null || o.station == null || sitedOn(o, q)) continue;
         const [x, y] = cornerOf(o);
@@ -91,11 +113,23 @@ export function placement(s) {
    * Agent e's building, station i on block p (the world's stationAt): its point, and the plaza under it, from the
    * block's corner. Where a site has it, there; one done with stands where it stood, and is kept there from now on, as
    * it is (its look too); the rest by station, in the places that are clear (freeSpot). With only i: its slot.
+   * An area's buildings go where the area keeps them (its group's sites), the n-th free place in start order first.
    */
   function stationAt(i, e, p, plots) {
     if (!e || !p) return towerAt(slotOf(i));
     const key = e.a?.key;
-    if (sitedOn(e, p)) return towerAt(siteOf(key).at);
+    if (p.area) {
+      if (key && p.sites?.[key]) return towerAt(p.sites[key]);
+      const [x, y] = freeSpot(0, p, plots);
+      const corner = [x - p.ox, y - p.oy];
+      if (key) {
+        p.sites ||= {};
+        p.sites[key] = corner;
+        (p.newSites ||= {})[key] = corner;
+      }
+      return towerAt(corner);
+    }
+    if (sitedOn(e, p)) return towerAt(siteAtOf(e, p).at);
     let corner;
     // (where it stood, as it was left: not one kept on another block, its lot since joined or split off: it goes again)
     if (e.a?.rested && !siteOf(key) && e.gx != null) corner = [e.gx - at[0] - p.ox, e.gy - at[1] - p.oy];
@@ -165,7 +199,8 @@ export function placement(s) {
     const [ci, cj] = [Math.round((p.ox + 4) / cell), Math.round((p.oy + 4) / cell)];
     const held = new Set();
     for (const o of p.ents || []) if (o.gx != null && o.station != null) { const [x, y] = cornerOf(o); held.add(cellAt(x, y)); }
-    for (const [, t] of allSites()) if (t.lot === p.key) held.add(cellAt(p.ox + t.at[0], p.oy + t.at[1]));
+    if (p.area) for (const site of Object.values(p.sites || {})) held.add(cellAt(p.ox + site[0], p.oy + site[1]));
+    else for (const [, t] of allSites()) if (t.lot === p.key) held.add(cellAt(p.ox + t.at[0], p.oy + t.at[1]));
     const holds = (x, y) => {
       const [i, j] = cellAt(x, y).split(',').map(Number);
       return Math.max(Math.abs(i - ci), Math.abs(j - cj)) <= 1 || held.has(`${i},${j}`);
@@ -195,6 +230,13 @@ export function placement(s) {
   function moveTo(e, corner, p) {
     const key = e?.a?.key;
     if (!key || !p || !corner) return false;
+    if (p.area) {
+      const local = [corner[0] - p.ox, corner[1] - p.oy];
+      p.sites ||= {};
+      p.sites[key] = local;
+      (p.newSites ||= {})[key] = local;
+      return true;
+    }
     const L = s.lookOf(e.id, e.station, p.key, key);
     keepSite(key, { lot: p.key, at: [corner[0] - p.ox, corner[1] - p.oy], kind: L.kind, crown: L.crown, seed: L.seed });
     return true;

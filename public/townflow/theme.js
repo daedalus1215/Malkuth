@@ -21,7 +21,7 @@ import { trafficSays } from './traffic.js';
 
 // the core features (spec §2.2: every sheet redraws them, and none is ever dropped), each a group of the sheet's hooks
 // flag: a group's mark on each member's building (drawFlag(ctx, e, { vs, t, color }), after its building: chat-list §2.1)
-const FEATURES = ['building', 'shows', 'flag', 'headquarters', 'responders', 'build', 'pulse', 'landmarks', 'time', 'cues', 'ways', 'traffic',
+const FEATURES = ['building', 'shows', 'flag', 'area', 'headquarters', 'responders', 'build', 'pulse', 'landmarks', 'time', 'cues', 'ways', 'traffic',
   'river', 'zoning', 'country', 'rim'];
 
 /**
@@ -49,7 +49,7 @@ function viewFrame(w) {
   const v = viewNow();
   if (!v) { setView(0); return ''; }
   const now = Date.now();
-  for (const p of w?.plots?.values?.() || []) { const t = tintFor(v, townValue(v, p.ents, now)); if (t) TINTED.set(p.key, t); }
+  for (const p of w?.plots?.values?.() || []) { const t = tintFor(v, townValue(v, p.allEnts || p.ents, now)); if (t) TINTED.set(p.key, t); }
   setView(FADE);
   return `|view:${v}`; // (the ground's faded: laid again)
 }
