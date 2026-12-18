@@ -1,10 +1,12 @@
 // The Library on the page (#70): your saved prompts as the hub keeps them (/api/prompts), the name field a save asks
 // (the box's Save control and Ctrl+S, a history row's Save, the chat menu's Save its last prompt), the dialog that
-// writes or edits one (New prompt…, Edit…), and a Saved row's menu. app/promptpop.js draws the Saved tab.
+// writes or edits one (New prompt…, Edit…) with its Condense (#82), and a Saved row's menu. app/promptpop.js draws
+// the Saved tab.
 import { esc, postJson } from '../panel.js';
+import { load, save } from './util.js';
 import { toast } from './panels.js';
 import { openLaunch } from './launch.js';
-import { firstWords } from '../saved.js';
+import { firstWords, condenseSettings, condenseBody } from '../saved.js';
 
 let list = [];
 let loaded = null;
@@ -95,11 +97,31 @@ export function openEditor(p, chatProject = null, draft = null) {
       <label>Name <input name="title" maxlength="80" autocomplete="off" spellcheck="false"></label>
       <label>Shown first in <select name="project"></select></label>
       <label class="pe-text">Prompt <textarea name="text" rows="9" spellcheck="true" placeholder="What to say (paste a file's text here)"></textarea></label>
+      <div class="pe-condense">
+        <button type="button" class="pe-cbtn" disabled>Condense</button>
+        <button type="button" class="pe-ccancel" hidden>Cancel</button>
+        <button type="button" class="pe-back" hidden>Back to raw text</button>
+        <span class="pe-cnote"></span>
+      </div>
+      <details class="pe-instr"><summary>Condense instructions <small>(for this press only)</small></summary><textarea name="instr" rows="7" spellcheck="false"></textarea></details>
       <p class="pe-err" hidden></p>
       <div class="pe-actions"><button type="button" value="cancel" class="pe-cancel">Cancel</button><button type="submit" class="primary">Save</button></div>
     </form>`;
     document.body.appendChild(dlg);
     dlg.querySelector('.pe-cancel').addEventListener('click', () => dlg.close());
+    dlg.querySelector('.pe-cbtn').addEventListener('click', runCondense);
+    dlg.querySelector('.pe-ccancel').addEventListener('click', () => cond.run?.abort());
+    dlg.querySelector('.pe-back').addEventListener('click', () => {
+      const f = dlg.querySelector('form');
+      if (cond.raw != null) f.text.value = cond.raw;
+      cond.raw = null;
+      dlg.querySelector('.pe-back').hidden = true;
+      f.text.focus();
+    });
+    // Esc while condensing stops the run only; the editor stays, on the raw text
+    dlg.addEventListener('cancel', (e) => { if (cond.run) { e.preventDefault(); cond.run.abort(); } });
+    // closing it (Save, Cancel, a second Esc) stops a run too: no process outlives the dialog
+    dlg.addEventListener('close', () => { cond.run?.abort(); cond.raw = null; });
   }
   const f = dlg.querySelector('form');
   dlg.querySelector('h3').textContent = p ? 'Edit the saved prompt' : 'New prompt';
@@ -113,8 +135,10 @@ export function openEditor(p, chatProject = null, draft = null) {
   f.text.setSelectionRange(0, 0);
   const err = dlg.querySelector('.pe-err');
   err.hidden = true;
+  openCondense(chatProject || p?.project || null);
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (cond.run) return; // (the brief isn't in yet)
     const body = { name: f.elements.title.value || firstWords(f.text.value), text: f.text.value, project: f.project.value || null };
     const r = p ? await post({ action: 'edit', id: p.id, ...body }) : await post({ action: 'add', origin: draft?.origin || 'typed', ...body });
     if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
@@ -123,6 +147,89 @@ export function openEditor(p, chatProject = null, draft = null) {
   };
   dlg.showModal();
   (p ? f.text : f.elements.title).focus();
+}
+
+// ---------- Condense (#82): a source's raw text into a brief, by a harness run once in print mode ----------
+
+const cond = { folder: null, check: null, run: null, raw: null, seq: 0 };
+
+/** The Condense with / Condense runs on settings (Options, Prompt history), per browser. */
+export const loadCondense = () => condenseSettings({ harness: load('malkuth.condenseHarness', 'claude'), model: load('malkuth.condenseModel', ''), runsOn: load('malkuth.condenseRunsOn', 'folder') });
+export function setCondense(v) {
+  const s = condenseSettings(v);
+  save('malkuth.condenseHarness', s.harness);
+  save('malkuth.condenseModel', s.model);
+  save('malkuth.condenseRunsOn', s.runsOn);
+  return s;
+}
+
+/** The editor opens: asks whether the harness is on the box it would run on; greyed with the reason until it is. */
+function openCondense(folder) {
+  const seq = ++cond.seq;
+  Object.assign(cond, { folder, check: null, raw: null });
+  const s = loadCondense();
+  const btn = dlg.querySelector('.pe-cbtn');
+  const note = dlg.querySelector('.pe-cnote');
+  Object.assign(btn, { disabled: true, textContent: 'Condense', title: 'Asking whether the harness is here…' });
+  dlg.querySelector('.pe-ccancel').hidden = true;
+  dlg.querySelector('.pe-back').hidden = true;
+  dlg.querySelector('form').text.readOnly = false;
+  note.textContent = '';
+  dlg.querySelector('form').instr.value = '';
+  postJson('/api/condense', condenseBody('check', s, folder)).catch(() => ({ ok: false, reason: 'Server unreachable' })).then((r) => {
+    if (seq !== cond.seq) return;
+    cond.check = r.ok ? r : null;
+    if (!r.ok) { btn.title = r.reason || r.error || 'Condense is not available'; note.textContent = btn.title; return; }
+    btn.disabled = false;
+    btn.title = `Turn the text into a brief with ${r.label}${s.model ? ` (${s.model})` : ''}; you can go back to the raw text`;
+    note.textContent = `with ${r.label}${s.model ? ` · ${s.model}` : ''}`;
+    const f = dlg.querySelector('form');
+    if (!f.instr.value) f.instr.value = r.instructions;
+  });
+}
+
+async function runCondense() {
+  const f = dlg.querySelector('form');
+  const err = dlg.querySelector('.pe-err');
+  const btn = dlg.querySelector('.pe-cbtn');
+  const stop = dlg.querySelector('.pe-ccancel');
+  if (!cond.check || cond.run) return;
+  err.hidden = true;
+  if (!f.text.value.trim()) { err.textContent = 'Nothing to condense'; err.hidden = false; return; }
+  const s = loadCondense();
+  const raw = f.text.value;
+  const ac = new AbortController();
+  cond.run = ac;
+  f.text.readOnly = true;
+  Object.assign(btn, { disabled: true, textContent: `Condensing with ${cond.check.label}…` });
+  stop.hidden = false;
+  let r;
+  try {
+    const res = await fetch('/api/condense', {
+      method: 'POST', signal: ac.signal, headers: { 'x-malkuth': '1', 'content-type': 'application/json' },
+      body: JSON.stringify(condenseBody('run', s, cond.folder, { text: raw, instructions: f.instr.value })),
+    });
+    r = await res.json().catch(() => ({ ok: false, reason: `The server answered ${res.status}` }));
+  } catch (e) {
+    r = e.name === 'AbortError' ? { ok: false, cancelled: true } : { ok: false, reason: 'Server unreachable' };
+  }
+  cond.run = null;
+  f.text.readOnly = false;
+  Object.assign(btn, { disabled: false, textContent: 'Condense' });
+  stop.hidden = true;
+  if (!dlg.open) return;
+  if (r.ok) {
+    cond.raw = raw;
+    f.text.value = r.text;
+    dlg.querySelector('.pe-back').hidden = false;
+    f.text.focus();
+    f.text.setSelectionRange(0, 0);
+    f.text.scrollTop = 0;
+    return;
+  }
+  if (r.cancelled) { f.text.focus(); return; } // the raw text, untouched
+  err.textContent = r.reason || r.error || 'Condense failed';
+  err.hidden = false;
 }
 
 // ---------- a Saved row's menu ----------

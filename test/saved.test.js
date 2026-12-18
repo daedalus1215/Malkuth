@@ -58,3 +58,22 @@ test('an issue row: #n, its title, open or closed, and the day it was last updat
     { ref: '#72', title: 'The issue source', state: 'open', when: '2026-12-17' });
   assert.equal(issueRow({ n: 3, title: 't', state: 'closed', updated: 'x', repo: 'other/thing' }).ref, 'other/thing#3');
 });
+
+// ---------- Condense (#82): its settings and what the editor sends ----------
+
+test('the Condense settings: Claude, its own model, on the folder\'s box, unless set otherwise', async () => {
+  const { condenseSettings } = await import('../public/saved.js');
+  assert.deepEqual(condenseSettings({}), { harness: 'claude', model: '', runsOn: 'folder' });
+  assert.deepEqual(condenseSettings({ harness: 'omp', model: ' opus ', runsOn: 'hub' }), { harness: 'omp', model: 'opus', runsOn: 'hub' });
+  assert.deepEqual(condenseSettings({ harness: 'vim', runsOn: 'moon' }), { harness: 'claude', model: '', runsOn: 'folder' });
+});
+
+test("what Condense sends: the folder only when it runs on the folder's box (an outpost's goes there)", async () => {
+  const { condenseBody } = await import('../public/saved.js');
+  const s = { harness: 'claude', model: 'haiku', runsOn: 'folder' };
+  assert.deepEqual(condenseBody('check', s, '/p/web'), { action: 'check', harness: 'claude', cwd: '/p/web' });
+  assert.deepEqual(condenseBody('run', s, 'box2:/p/web', { text: 'raw', instructions: 'Be brief' }),
+    { action: 'run', harness: 'claude', model: 'haiku', text: 'raw', instructions: 'Be brief', cwd: 'box2:/p/web' });
+  assert.deepEqual(condenseBody('check', { ...s, runsOn: 'hub' }, 'box2:/p/web'), { action: 'check', harness: 'claude' });
+  assert.deepEqual(condenseBody('check', s, null), { action: 'check', harness: 'claude' }, 'no folder: the hub');
+});

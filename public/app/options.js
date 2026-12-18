@@ -10,6 +10,7 @@ import { seasonPrefs, applyTheme } from './themes.js';
 import { dressLook, flipped } from './look.js';
 import { updateInsets, render, setAgentAxis, setHistoryAxis } from './chrome.js';
 import { unlockAudio, chime } from './notify.js';
+import { loadCondense, setCondense } from './library.js';
 import { hasMusic, playMusic } from './music.js';
 import { showNews } from './ticker.js';
 import { esc } from '../panel.js';
@@ -98,6 +99,10 @@ function openOptions() {
   f.historySections.value = store.historySections;
   f.promptDays.value = store.promptDays;
   f.savedOrder.value = store.savedOrder;
+  const c = loadCondense();
+  f.condenseHarness.value = c.harness;
+  f.condenseModel.value = c.model;
+  f.condenseRunsOn.value = c.runsOn;
   $('#options').showModal();
 }
 /** The panels' colours, kept and worn: from the menu, or flipped (Shift+L, a chat's ☀ / ☾). */
@@ -167,6 +172,7 @@ function bindOptions() {
     if (f.historySections.value !== store.historySections) setHistoryAxis(f.historySections.value);
     setPromptDays(f.promptDays.value);
     setSavedOrder(f.savedOrder.value);
+    setCondense({ harness: f.condenseHarness.value, model: f.condenseModel.value, runsOn: f.condenseRunsOn.value });
     getTheme().setSeason?.(seasonPrefs());
     world.wake?.();
     if (e.target === f.notify && store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();

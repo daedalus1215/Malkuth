@@ -34,6 +34,7 @@ import os from 'node:os';
 import { Outposts, parseOutposts, splitId, splitDir } from './lib/outposts.js';
 import { commandsFor } from './lib/commands.js';
 import { makeIssues } from './lib/issues.js';
+import { makeCondense } from './lib/condense.js';
 
 const argv = process.argv.slice(2);
 if (argv.includes('-h') || argv.includes('--help')) {
@@ -118,6 +119,7 @@ const lotOf = (cwd) => joinedLot(homeLot(cwd));
 day.setLotOf(lotOf);
 const orders = new Orders();
 const issues = makeIssues(); // the issue source (#72): gh, run in a chat's folder
+const condenser = makeCondense(); // Condense (#82): a harness once in print mode, a source's raw text into a brief
 const prompts = new Prompts(); // the Library: this box's own, never an outpost's (a hub's pages save through it)
 const watches = new Map(); // agent id -> Watch (edited files, stuck)
 let keyById = new Map(); // agent id -> its session key at the last scan, so a name and queue follow it into a new session
@@ -953,6 +955,27 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+    if (p === '/api/condense' && req.method === 'POST') {
+      // Condense (lib/condense.js): is the harness here, and a run of it. The page sends the chat's folder when the
+      // setting says Folder's box, so a folder on an outpost was sent there (BY_DIR); the run itself needs no folder.
+      // The page giving up (Cancel, Esc, the editor closed) closes the request, and that kills the run.
+      try {
+        const body = await readJson(req, 256 * 1024);
+        const harness = String(body.harness || '');
+        if (body.action === 'check') { sendJson(res, 200, condenser.check(harness)); return; }
+        if (body.action !== 'run') throw new Error('Unknown action');
+        const ac = new AbortController();
+        res.on('close', () => { if (!res.writableEnded) ac.abort(); });
+        const r = await condenser.condense({
+          harness, model: String(body.model || '').trim(), instructions: String(body.instructions || '').slice(0, 8000),
+          text: String(body.text || '').slice(0, 40000), signal: ac.signal,
+        });
+        if (!res.destroyed) sendJson(res, 200, r);
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
     if (p === '/api/issues' && req.method === 'POST') {
       // the issue source (lib/issues.js): is gh usable in this folder, its issues matching a search, one as raw text.
       // A folder on an outpost was sent there (BY_DIR), so gh runs where the folder is.
@@ -1448,9 +1471,9 @@ async function outpostRoute(req, res, url) {
     return true;
   }
   const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/dismiss', '/api/sessions/demolish'];
-  const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files', '/api/issues'];
+  const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files', '/api/issues', '/api/condense'];
   if ((BY_ID.includes(p) || BY_DIR.includes(p)) && req.method === 'POST') {
-    const raw = await readBody(req, 64 * 1024);
+    const raw = await readBody(req, p === '/api/condense' ? 256 * 1024 : 64 * 1024);
     let body;
     try { body = JSON.parse(raw.toString('utf8') || '{}'); } catch { sendJson(res, 400, { ok: false, error: 'Bad JSON' }); return true; }
     const at = BY_ID.includes(p) ? splitId(body.id, outposts.names) : splitDir(body.cwd, outposts.names);
@@ -1481,7 +1504,8 @@ async function outpostRoute(req, res, url) {
       return true;
     }
     const fwd = Buffer.from(JSON.stringify(BY_ID.includes(p) ? { ...body, id: at.id } : { ...body, cwd: at.dir }));
-    o.forward({ method: 'POST', headers: { 'content-type': 'application/json' } }, res, p, fwd);
+    // a Condense run may take its two minutes there
+    o.forward({ method: 'POST', headers: { 'content-type': 'application/json' } }, res, p, fwd, p === '/api/condense' ? { timeout: 130e3 } : {});
     return true;
   }
   return false;
