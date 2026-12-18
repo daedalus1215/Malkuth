@@ -15,6 +15,7 @@ const MAP_KEY = {
   bubbles: { sign: 'Bubble over a building', says: 'What its agent is doing now: a thought cloud while it thinks, the tool it\'s using, 💬 while it replies, "needs you", ! or ? when it\'s finished, ✕ on an error, zzz while it\'s idle.' },
   rings: { sign: 'Rings round a building\'s foot', says: 'Its agent has finished or needs you: click the building to open its chat.' },
   flag: { sign: 'Pennant off a tower\'s roof', says: 'Its chat is in a group: every chat in the group flies its colour. Point at the tower, or select it, for the group\'s name on its tag.' },
+  area: { sign: 'Area', says: 'An area: a group\'s place; its chats stand here, whatever their folder.' },
   growing: { sign: 'Crane on a roof', unit: 'storey', card: 'a crane on its roof', says: 'Its agent is at work and its tower has storeys still to go: a tower grows with its agent\'s tokens, up to 24 storeys.' },
   subagents: { sign: 'White vans at a tower\'s door', says: 'Its agent\'s subagents, three at most, then +N. Click one for its agent.' },
   works: { sign: 'Smoke from a works\' stacks', says: 'An agent\'s building on a block zoned industrial is a works: thick smoke while its agent works, thin while it\'s idle, none while it sleeps.' },

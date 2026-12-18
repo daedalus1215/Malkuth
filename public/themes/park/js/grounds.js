@@ -174,5 +174,5 @@ function drawOnGround(ctx, bounds, visible = () => true) {
   }
 }
 
-export { HALLS, hallFrame, drawBuilding, drawSign, drawCenter, drawLamp, decorAt, drawDecor, drawSky, drawEdges,
+export { HALLS, hallFrame, drawBuilding, drawSign, boardSign, drawCenter, drawLamp, decorAt, drawDecor, drawSky, drawEdges,
   drawGround, drawOnGround };

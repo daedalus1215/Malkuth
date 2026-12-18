@@ -67,16 +67,31 @@ const placing = {
     return null;
   },
 
-  /** The spot for a lot nearest map point at: { slot, ox, oy, ok, why }, ok when it's free (or lot key's own). */
+  /** The spot for a lot or area nearest map point at: { slot, ox, oy, ok, why }, ok when it's free (or key's own). */
   slotAt(at, key) {
     const ci = Math.round((at[0] + 4 - PLOT / 2) / cellOf());
     const cj = Math.round((at[1] + 4 - PLOT / 2) / cellOf());
     const slot = SLOTS.findIndex(([i, j]) => i === ci && j === cj);
     if (slot < 0) return { ok: false, why: 'Too far out for a lot' };
-    const other = [...this.plots.values()].find((p) => p.slot === slot && p.key !== key);
+    const blocks = this.allBlocks ? this.allBlocks() : this.plots;
+    const other = [...blocks.values()].find((p) => p.slot === slot && p.key !== key);
     const [ox, oy] = [ci * cellOf() - 4, cj * cellOf() - 4];
-    const clear = theme.lotClear ? theme.lotClear(ox, oy, key, this.plots) : true; // (true, or why not: a theme's own word)
+    const clear = theme.lotClear ? theme.lotClear(ox, oy, key, blocks) : true; // (true, or why not: a theme's own word)
     if (!other && clear !== true) return { slot, ox, oy, ok: false, why: typeof clear === 'string' ? clear : "You've built there" };
+    const area = [...(this.areas?.values?.() || [])].find((a) => a.key === key);
+    if (!other && area) { // (its buildings out on the lawns go with it, not onto another block or the square)
+      const extra = [...blocks.values()].filter((q) => q.key !== key).map((q) => [q.ox, q.oy, q.ox + PLOT, q.oy + PLOT]);
+      extra.push([-4, -4, 6, 6]);
+      for (const e of area.ents || []) {
+        if (e.gone != null || e.station == null) continue;
+        const site = area.sites?.[e.a?.key];
+        if (!site) continue;
+        const f = theme.agentFootprint?.(e)?.foot || 1;
+        const x = ox + site[0], y = oy + site[1];
+        if (extra.some((o) => x < o[2] && o[0] < x + f && y < o[3] && o[1] < y + f)) return { slot, ox, oy, ok: false, why: "Its buildings out on the lawns wouldn't fit there" };
+        void e;
+      }
+    }
     return { slot, ox, oy, ok: !other, why: other ? `${other.name} is there` : null };
   },
 
@@ -178,6 +193,10 @@ const placing = {
       pl.res = this.slotAt(at, pl.lot);
       return this.wake();
     }
+    if (pl.area) {
+      pl.res = this.slotAt(at, pl.key);
+      return this.wake();
+    }
     if (pl.item) {
       pl.res = theme.siteAt(null, at, { ...this.siteCtx(false), item: pl.item });
       return this.wake();
@@ -185,7 +204,7 @@ const placing = {
     if (pl.agent) {
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
-      pl.res = theme.agentSiteAt(e, at, this.plots, this.siteCtx(false));
+      pl.res = theme.agentSiteAt(e, at, this.allBlocks ? this.allBlocks() : this.plots, this.siteCtx(false));
       return this.wake();
     }
     const e = this.ents.get(pl.id);
@@ -254,6 +273,15 @@ const placing = {
       this.hooks.onLotMoved?.(pl.lot);
       return this.cancelPlacing();
     }
+    if (pl.area) { // an area, its buildings and their places with it
+      const r = this.slotAt(at, pl.key);
+      const id = pl.area;
+      if (!r.ok) return this.hooks.onPlaceFail?.(r.why);
+      const area = this.areas?.get?.(id);
+      this.cancelPlacing();
+      if (area && area.slot !== r.slot) this.moveAreaTo(id, r.slot);
+      return;
+    }
     if (pl.item) { // something you built (or are moving): there, if it can go; shift-click: another of a new one
       const r = theme.siteAt(null, at, { ...this.siteCtx(false), item: pl.item });
       if (!r?.ok) return this.hooks.onPlaceFail?.(r?.why || "Can't put it there");
@@ -266,11 +294,16 @@ const placing = {
     if (pl.agent) { // an agent's own building, moved on its block (Town flow's)
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
-      const r = theme.agentSiteAt(e, at, this.plots, this.siteCtx(false));
+      const blocks = this.allBlocks ? this.allBlocks() : this.plots;
+      const r = theme.agentSiteAt(e, at, blocks, this.siteCtx(false));
       if (!r?.ok) return this.hooks.onPlaceFail?.(r?.why || "Can't put it there");
-      if (!theme.moveAgent(e, r.spot, this.plots)) return this.hooks.onPlaceFail?.("Can't put it there");
+      const block = e.areaKey && blocks.get?.(e.areaKey);
+      const oldAreaSite = block?.area && e.a?.key && block.sites?.[e.a.key] ? block.sites[e.a.key].slice() : null;
+      if (!theme.moveAgent(e, r.spot, blocks, block || null)) return this.hooks.onPlaceFail?.("Can't put it there");
+      if (block?.area) delete block.newSites;
       this.layout({ refit: false });
-      this.hooks.onMoved?.(pl.key, pl.agent);
+      if (block?.area) this.hooks.onAreaRearranged?.([e.id], block.id, [[e.id, oldAreaSite]]);
+      else this.hooks.onMoved?.(pl.key, pl.agent, r.spot);
       return this.cancelPlacing();
     }
     const e = this.ents.get(pl.id);

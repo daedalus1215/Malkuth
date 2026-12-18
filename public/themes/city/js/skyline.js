@@ -58,9 +58,10 @@ const MOVE_WORDS = { nokey: 'It can be moved once it has a session (after its fi
  * Where agent e's building would go, moved, with the pointer at map point at (the world's agentSiteAt): a free place on
  * its own block or the lawns round it. { spot, ok, why, foot, box }. o.skip: the rest of a set lifted with it.
  */
-const agentSiteAt = (e, at, plots, o = {}) => PLACE.moveSite(e, at, plots?.get?.(e?.plotKey), plots, MOVE_WORDS, o.skip);
+const blockFor = (e, plots, block = null) => block || (e?.areaKey && plots?.get?.(e.areaKey)) || plots?.get?.(e?.plotKey);
+const agentSiteAt = (e, at, plots, o = {}) => PLACE.moveSite(e, at, blockFor(e, plots, o.block), plots, MOVE_WORDS, o.skip);
 /** Agent e's building moved to spot (from agentSiteAt), kept there for good: whether it was. */
-const moveAgent = (e, spot, plots) => PLACE.moveTo(e, spot, plots?.get?.(e?.plotKey));
+const moveAgent = (e, spot, plots, block = null) => PLACE.moveTo(e, spot, blockFor(e, plots, block));
 /** Where agent e's building stands now ({ spot, foot }: the dashed footprint a lifted one leaves). */
 const agentFootprint = (e) => PLACE.footprintOf(e);
 /** What keeps agent e's building where it is (its site, or null: its station), to put back with restoreAgentPlace. */

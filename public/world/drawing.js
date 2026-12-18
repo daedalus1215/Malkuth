@@ -1,7 +1,7 @@
 // Drawing: the backdrop (kept while still), each frame, and rally points.
 // (World's methods, moved out of world.js as they were: world.js puts them on World.prototype.)
 import { iso, poly } from '../draw.js';
-import { PLOT, BUSY, theme } from '../world.js';
+import { PLOT, BUSY, theme, hoursMinutes } from '../world.js';
 
 const drawing = {
   /** The sprite's feet on screen. */
@@ -88,6 +88,7 @@ const drawing = {
     theme.drawLow?.(ctx, this.t);
     // what the buildings throw on the ground, under everything that stands there
     if (theme.drawPlotShadow) for (const p of this.plots.values()) theme.drawPlotShadow(ctx, p, { todayMs: this.today?.[p.key] || 0, lot: this.lotInfo(p.key) });
+    for (const a of this.areas?.values?.() || []) theme.drawAreaShadow?.(ctx, a, { todayMs: this.areaInfo?.(a)?.todayMs || 0, t: this.t });
 
     this.drawRallies(ctx);
 
@@ -106,6 +107,22 @@ const drawing = {
           if (hit) this.hits.push({ plot: p, ...hit });
         });
       }
+    }
+    // the areas: each sheet draws its own edge, centrepiece and sign; the sign and centrepiece open the group menu
+    for (const a of this.areas?.values?.() || []) {
+      const info = this.areaInfo?.(a) || { todayMs: 0, name: a.name };
+      const label = info.name.length > 26 ? info.name.slice(0, 25) + '…' : info.name;
+      const time = info.todayMs >= 60e3 ? ` · ${hoursMinutes(info.todayMs)}` : '';
+      const o = { t: this.t, part: 'edge', label, time, hue: a.hue, color: a.color, name: a.name, todayMs: info.todayMs };
+      add(a.ox + a.oy + 0.1, () => { theme.drawArea?.(ctx, a, o); });
+      add(a.ox + a.oy + 5, () => {
+        const hit = theme.drawArea?.(ctx, a, { ...o, part: 'centre' });
+        if (hit) this.hits.push({ area: true, areaId: a.id, groupId: a.id, part: 'centre', ...hit });
+      });
+      add(a.ox + a.oy + 7.35, () => {
+        const hit = theme.drawArea?.(ctx, a, { ...o, part: 'sign' });
+        if (hit) this.hits.push({ area: true, areaId: a.id, groupId: a.id, part: 'sign', sign: true, ...hit });
+      });
     }
     for (const l of this.lamps) add(l.gx + l.gy, () => theme.drawLamp(ctx, l, this.t));
     // what you've built that no chat stands for (the park's items), each at its depth; a click on one is its own
@@ -160,9 +177,10 @@ const drawing = {
       ctx.restore();
     }
     if (pl?.rally && pl.res) this.drawRally(ctx, this.plots.get(pl.rally), pl.res.at, pl.res.ok ? 0.9 : 0.4);
-    if (pl?.lot && pl.res?.ox != null) {
-      // where the lot would go: its ground, outlined, green where it can, red where it can't
-      const { ox, oy, ok } = pl.res;
+    const cellGhost = (pl?.lot || pl?.area) ? pl.res : (this.lift?.areaWhole && !this.lift.home ? this.lift.areaGhost : null);
+    if (cellGhost?.ox != null && (pl?.lot || pl?.area || this.lift?.areaWhole)) {
+      // where the lot or area would go: its cell, outlined, green where it can, red where it can't
+      const { ox, oy, ok } = cellGhost;
       ctx.save();
       ctx.lineWidth = 2.5;
       ctx.setLineDash([10, 6]);

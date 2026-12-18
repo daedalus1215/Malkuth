@@ -6,7 +6,7 @@
 // clicking it takes the map round to them, its caret folding it.
 // The groups themselves are the server's (lib/groups.js), so every page and box sees the same ones; only which are
 // folded is this browser's (app/sections.js, malkuth.folds).
-import { STATE } from '../world.js';
+import { STATE, getTheme } from '../world.js';
 import { rosterOrder, summarize, esc, postJson } from '../panel.js';
 import { store, panel, world } from '../app.js';
 import { $, save } from './util.js';
@@ -22,11 +22,118 @@ const ui = {
   dragging: null, // the chat being dragged
 };
 
-/** The groups, from the server: [{ id, name, hue, members: [session key] }]. */
+/** The groups, from the server: [{ id, name, hue, members: [session key], area? }]. */
 const groups = () => store.groups || [];
 /** The group a chat (a live agent, a sleeper or a History row, by its session key) is in, or null. */
 const groupOf = (a) => (a?.key ? groups().find((g) => g.members.includes(a.key)) || null : null);
 const any = () => groups().length > 0;
+/** What the showing sheet calls an area: City, Japan and Warcraft Town say area, Park says garden. */
+const areaWord = () => getTheme()?.copy?.area || 'area';
+const areaArticle = (word) => (word === 'garden' ? 'a' : 'an');
+const cloneSite = (at) => (Array.isArray(at) ? [at[0], at[1]] : null);
+
+/** What each chat has before a change: its group (or '') and its place in that group's area, if any. */
+function snapshotChats(ids) {
+  return ids.map((id) => {
+    const a = lookupAny(id);
+    const g = groupOf(a);
+    const key = a?.key || null;
+    const at = g?.area && key ? cloneSite(g.area.sites?.[key]) : null;
+    return { id, key, group: g?.id || '', areaSite: at };
+  });
+}
+
+/** Puts chats back as snapshots had them, their groups' area places included (Undo through the route). */
+async function restoreSnapshots(snaps) {
+  const into = new Map();
+  for (const s of snaps) {
+    const g = s.group || '';
+    if (!into.has(g)) into.set(g, { ids: [], sites: {} });
+    into.get(g).ids.push(s.id);
+    if (g && s.areaSite && s.key) into.get(g).sites[s.key] = cloneSite(s.areaSite);
+  }
+  for (const [group, { ids: list, sites }] of into) {
+    await send(group ? { action: 'add', group, ids: list, ...(Object.keys(sites).length ? { sites } : {}) } : { action: 'take', ids: list });
+  }
+}
+
+/** Records the places buildings took inside a group's area (as the world materialises them or a move keeps them). */
+function recordAreaSites(group, sites) {
+  if (!group || !sites || !Object.keys(sites).length) return;
+  postJson('/api/groups', { action: 'areaSites', group, sites }).then((r) => { if (r?.ok && Array.isArray(r.groups)) onGroups(r.groups); }).catch(() => {});
+}
+
+/** A group's area moved to slot (menu click-to-place or whole-area drag): kept, with the toast and Undo. */
+function onAreaMoved(group, slot, oldSlot) {
+  const g = groups().find((x) => x.id === group);
+  send({ action: 'moveArea', group, slot });
+  if (!g) return;
+  toast(`${g.name} moved`, false, () => {
+    world.moveAreaTo(group, oldSlot, { quiet: true });
+    send({ action: 'moveArea', group, slot: oldSlot });
+  });
+}
+
+/** A set rearranged inside its own area: kept, with the toast and Undo. */
+function onAreaRearranged(ids, area, was) {
+  const g = groups().find((x) => x.id === area);
+  const sites = {};
+  for (const [id] of was) {
+    const a = lookupAny(id), key = a?.key;
+    if (key) sites[key] = cloneSite(world.areaOfGroup(area)?.sites?.[key]) || null;
+  }
+  send({ action: 'areaSites', group: area, sites });
+  if (!g) return;
+  toast(`Moved in ${g.name}`, false, () => {
+    const back = {};
+    for (const [id, at] of was) {
+      const a = lookupAny(id), key = a?.key;
+      if (key) back[key] = cloneSite(at);
+    }
+    send({ action: 'areaSites', group: area, sites: back });
+  });
+}
+
+/** Group id given an area (menu item): the server picks the next free SLOTS cell; Undo gives it up again. */
+async function giveArea(group) {
+  const g = groups().find((x) => x.id === group);
+  if (!g) return;
+  const r = await send({ action: 'giveArea', group });
+  if (!r) return;
+  const w = areaWord();
+  toast(`${g.name} has ${areaArticle(w)} ${w}`, false, () => { send({ action: 'giveUpArea', group }); });
+}
+
+/** Group id gives up its area: its chats go home, the group stays; Undo puts it back in its cell and places. */
+async function giveUpArea(group) {
+  const g = groups().find((x) => x.id === group);
+  if (!g?.area) return;
+  const snap = { slot: g.area.slot, sites: Object.fromEntries(Object.entries(g.area.sites || {}).map(([k, at]) => [k, cloneSite(at)])) };
+  const r = await send({ action: 'giveUpArea', group });
+  if (!r) return;
+  const w = areaWord();
+  toast(`${g.name} gave up its ${w}: its chats went home`, false, () => {
+    send({ action: 'giveArea', group, slot: snap.slot, sites: snap.sites });
+  });
+}
+
+/** Starts moving group id's area whole: a click puts it on a free cell (world/placing.js). */
+function moveAreaByClick(group) {
+  const why = world.startMovingArea(group);
+  toast(why || `Click a free cell for the ${areaWord()}: its chats and their places go with it · Esc or right-click to cancel`, !!why);
+}
+
+/** Chats dropped on an area's ground: they join its group there, at the places (sites: key → local [x, y]) they land. */
+async function dropOntoArea(ids, area, sites) {
+  const g = groups().find((x) => x.id === area);
+  const chats = ids.map(lookupAny);
+  if (!g || chats.some((a) => !a)) return;
+  const snaps = snapshotChats(ids);
+  if (!await send({ action: 'add', group: area, ids, ...(sites && Object.keys(sites).length ? { sites } : {}) })) return;
+  const name = (a) => a.title || a.name;
+  const said = ids.length === 1 ? `${name(chats[0])} joined ${g.name}` : `${ids.length} chats joined ${g.name}`;
+  toast(said, false, () => restoreSnapshots(snaps));
+}
 
 function onGroups(list) {
   store.groups = Array.isArray(list) ? list : [];
@@ -61,10 +168,16 @@ async function moveTo(id, group) {
   const a = lookupAny(id);
   const from = groupOf(a);
   if (!a || (from?.id || '') === group) return;
+  const to = groups().find((g) => g.id === group);
+  const touchesArea = !!(from?.area || to?.area);
+  const snaps = touchesArea ? snapshotChats([id]) : null;
   const r = await send(group ? { action: 'add', group, ids: [id] } : { action: 'take', ids: [id] });
   if (!r) return;
-  const to = groups().find((g) => g.id === group);
-  toast(to ? `${a.title || a.name} → ${to.name}` : `${a.title || a.name} taken out of ${from.name}`);
+  const name = a.title || a.name;
+  if (to?.area) toast(`${name} joined ${to.name}`, false, () => restoreSnapshots(snaps));
+  else if (from?.area && !to) toast(`${name} went home`, false, () => restoreSnapshots(snaps));
+  else if (from?.area) toast(`${name} joined ${to.name}`, false, () => restoreSnapshots(snaps));
+  else toast(to ? `${name} → ${to.name}` : `${name} taken out of ${from.name}`);
 }
 
 const rename = (group, name) => { ui.editing = null; send({ action: 'rename', group, name }); };
@@ -76,43 +189,49 @@ async function breakUp(group) {
 
 /** Several chats into a group (or, group '', out of theirs), as the chat menu's picked-out items do. */
 async function moveAll(ids, group) {
+  const to = groups().find((g) => g.id === group);
+  const fromAreas = new Set(ids.map((id) => groupOf(lookupAny(id))?.area ? groupOf(lookupAny(id)).id : '').filter(Boolean));
+  const touchesArea = !!to?.area || fromAreas.size > 0;
+  const snaps = touchesArea ? snapshotChats(ids) : null;
   const r = await send(group ? { action: 'add', group, ids } : { action: 'take', ids });
   if (!r) return;
-  const to = groups().find((g) => g.id === group);
-  toast(to ? `${ids.length} chats → ${to.name}` : `${ids.length} chats taken out of their group`);
+  if (to?.area) toast(`${ids.length} chats joined ${to.name}`, false, () => restoreSnapshots(snaps));
+  else if (!to && fromAreas.size === ids.length) toast(`${ids.length} chats went home`, false, () => restoreSnapshots(snaps));
+  else if (!to && fromAreas.size) toast(`${ids.length} chats went home`, false, () => restoreSnapshots(snaps));
+  else toast(to ? `${ids.length} chats → ${to.name}` : `${ids.length} chats taken out of their group`);
 }
 
 /**
  * Chats dropped on another chat's building on the map (docs/specs/chat-list.md §8): they end up wherever it is, in its
  * group (leaving theirs), or a new group of them and it, auto-named, its header straight into rename. Never a merge;
- * their buildings stay where they stand. A toast says what happened, with an Undo that puts each back as it was.
+ * their buildings stay where they stand (or join a group's area, when it has one). A toast says what happened, with an
+ * Undo that puts each back as it was.
  */
 async function dropOnto(ids, target) {
   const t = lookupAny(target);
   const chats = ids.map(lookupAny);
   if (!t || chats.some((a) => !a)) return;
-  const was = new Map(ids.map((id, i) => [id, groupOf(chats[i])?.id || '']));
+  const snaps = snapshotChats(ids);
+  const was = new Map(ids.map((id) => [id, groupOf(lookupAny(id))?.id || '']));
   const to = groupOf(t);
   const name = (a) => a.title || a.name;
   if (to) {
     const moving = ids.filter((id) => was.get(id) !== to.id);
     if (!moving.length || !await send({ action: 'add', group: to.id, ids: moving })) return;
     const said = moving.length === 1 ? `${name(lookupAny(moving[0]))} joined ${to.name}` : `${moving.length} chats joined ${to.name}`;
-    return toast(said, false, () => putBack(moving, was));
+    return toast(said, false, () => restoreSnapshots(snaps.filter((s) => moving.includes(s.id))));
   }
   const r = await send({ action: 'create', ids: [...ids, target] });
   if (!r) return;
   ui.editing = r.group; // (named straight away, as Group them does: its name box opens on its header)
   render();
   const said = ids.length === 1 ? 'A new group of the two' : `A new group of the ${ids.length + 1}`;
-  toast(said, false, async () => { if (await send({ action: 'break', group: r.group })) putBack(ids, was); });
+  toast(said, false, async () => { if (await send({ action: 'break', group: r.group })) restoreSnapshots(snaps); });
 }
 
 /** A drop undone: each chat back in the group it was in (was: id → group id, '' for none). */
 async function putBack(ids, was) {
-  const into = new Map();
-  for (const id of ids) into.set(was.get(id), [...(into.get(was.get(id)) || []), id]);
-  for (const [group, list] of into) await send(group ? { action: 'add', group, ids: list } : { action: 'take', ids: list });
+  await restoreSnapshots(snapshotChats(ids).map((s) => ({ ...s, group: was.get(s.id) ?? s.group, areaSite: null })));
 }
 
 /** A group's header clicked (either list): the map round to its chats' buildings, as a control group pressed twice. */
@@ -308,4 +427,5 @@ function bindGroups() {
 }
 
 export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups,
-  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups, dropOnto };
+  makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups, dropOnto,
+  giveArea, giveUpArea, moveAreaByClick, onAreaMoved, onAreaRearranged, dropOntoArea, recordAreaSites };

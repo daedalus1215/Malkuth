@@ -124,9 +124,11 @@ const input = {
     this.hooks.onHover?.(id, sx, sy, h?.plot || null, h?.item || null);
   },
 
-  /** Right-click: a chat's building, its chat menu (if the page has one); else the options for the lot under the pointer. */
+  /** Right-click: a chat's building, its chat menu (if the page has one); an area's sign or centrepiece, its group menu;
+   * else the options for the lot under the pointer. */
   menuAt(sx, sy) {
     const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
+    if (h?.area || h?.areaId) { this.hooks.onAreaMenu?.(h.groupId ?? h.areaId, sx, sy); return; }
     if (h?.id && this.hooks.onChatMenu?.(h.id, sx, sy)) return;
     const plot = h?.plot || (h?.id && this.ents.get(h.id)?.plot) || null;
     if (h?.item) this.hooks.onItem?.(h.item, sx, sy);
@@ -143,6 +145,7 @@ const input = {
   click(sx, sy, shift = false) {
     const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
     if (!h) return;
+    if (h.area || h.areaId) { if (!this.placing) this.hooks.onAreaMenu?.(h.groupId ?? h.areaId, sx, sy); return; } // (the sign or centrepiece opens its group's menu)
     if (h.id && shift) this.hooks.onToggle?.([h.id]);
     else if (h.id) this.hooks.onSelect?.(h.id);
     else if (h.plot && shift) this.hooks.onToggle?.(h.plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => e.id)); // (its agents: not those done with)

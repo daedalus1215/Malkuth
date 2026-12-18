@@ -53,6 +53,7 @@ import { seeBridges, drawLow, bridgeItems, useBridges } from './city/js/bridges.
 import { VOICES, AMBIENCE } from './city/js/sound.js';
 import { DOES } from './city/js/does.js';
 import { MAP_KEY } from './city/js/key.js';
+import { drawCityArea } from './city/js/area.js';
 import { useLook } from '../townflow/light.js';
 import { setMaterials } from '../fieldguide/japan.js';
 
@@ -131,6 +132,8 @@ const SHEET = {
     shows: { particle, drawOverlay, drawRings },
     // a group's mark on each of its chats' towers: a pennant off the roof, in the group's colour
     flag: { drawFlag },
+    // an area: the lot's kerb, a paved square and tall flagpole flying the group's pennant, and the lot's sign
+    area: { drawArea: drawCityArea },
     // a project's headquarters: on an industrial block, a works office; lit up by the grid, if it reaches it
     headquarters: {
       drawBuilding: (ctx, p, o) => (zoneOf(p.key) === 'industry' ? drawWorksOffice : drawHQ)(ctx, p, { ...o, power: powered(p.key) }),

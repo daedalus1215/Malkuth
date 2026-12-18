@@ -17,7 +17,8 @@ import { resumeOne, resumeHere, dismiss, demolish } from './sleepers.js';
 import { terminalHere, filesHere } from './lots.js';
 import { openLaunch } from './launch.js';
 import { saveLastPrompt } from './promptpop.js';
-import { makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups, frameGroup } from './groups.js';
+import { makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, groups, frameGroup,
+  giveArea, giveUpArea, moveAreaByClick } from './groups.js';
 
 const menu = () => $('#chat-menu');
 const HEAD = Object.fromEntries(PARTS);
@@ -216,13 +217,17 @@ function openForGroup(gid, x, y, keys = false) {
   const g = groups().find((x) => x.id === gid);
   if (!g) return false;
   const live = rosterOrder(store.agents.filter((a) => g.members.includes(a.key)));
-  open(groupItems(g, live.length), { name: g.name, color: `hsl(${g.hue} 65% 58%)`, sub: `${g.members.length} chat${g.members.length === 1 ? '' : 's'} · ${live.length} running` }, x, y, (id) => {
+  const areaWord = getTheme()?.copy?.area || 'area';
+  open(groupItems(g, live.length, { areaWord }), { name: g.name, color: `hsl(${g.hue} 65% 58%)`, sub: `${g.members.length} chat${g.members.length === 1 ? '' : 's'} · ${live.length} running` }, x, y, (id) => {
     switch (id) {
       case 'gOpen': openGroup(g.id, false); break;
       case 'gStacked': openGroup(g.id, true); break;
       case 'gFrame': frameGroup(g.id); break; // (as a click on its header)
       case 'gPin': pinAll(live); break;
       case 'gRename': startRename(g.id); break;
+      case 'gGiveArea': giveArea(g.id); break;
+      case 'gMoveArea': moveAreaByClick(g.id); break;
+      case 'gGiveUpArea': giveUpArea(g.id); break;
       case 'gStop': stopAll(live); break;
       case 'gBreak': breakUp(g.id); break;
     }
@@ -286,4 +291,4 @@ function bindChatMenu() {
   });
 }
 
-export { bindChatMenu, openOnSelected, onMapMenu, close as closeChatMenu, buildingWord };
+export { bindChatMenu, openOnSelected, onMapMenu, openForGroup, close as closeChatMenu, buildingWord };

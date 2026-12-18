@@ -148,6 +148,32 @@ function overflowSlot(n, p, plots = new Map()) {
 }
 
 function stationAt(i, e, p, plots) {
+  if (p?.area) { // (an area's rides stand where its group keeps them, or take its free slots in start order)
+    const key = e?.a?.key;
+    p.sites ||= {};
+    let local = key ? p.sites[key] : null;
+    if (!local) {
+      const used = Object.values(p.sites).map((v) => `${v[0]},${v[1]}`);
+      const free = SLOTS.filter(([x, y]) => {
+        const b = takes([p.ox + x, p.oy + y]);
+        if (built(b) || used.includes(`${x},${y}`)) return false;
+        for (const q of plots?.values?.() || []) {
+          if (q.key === p.key) continue;
+          if (!q.area && overlaps(b, [q.ox + 1, q.oy + 1, q.ox + 4, q.oy + 5])) return false;
+          for (const o of q.ents || []) {
+            if (o.gx == null || o.gone != null || o.station == null) continue;
+            const [cx, cy] = rideAt(o);
+            if (overlaps(b, takes([cx - 1.5, cy - 1.5]))) return false;
+          }
+        }
+        return true;
+      });
+      const spot = free[0] || overflowSlot(0, p, plots);
+      local = [spot[0], spot[1]];
+      if (key) { p.sites[key] = local; (p.newSites ||= {})[key] = local; }
+    }
+    return { at: [local[0] + 1, local[1] + 2.6], deck: [local[0] - 1, local[1] - 1, local[0] + 4, local[1] + 3] };
+  }
   let put = placedOf(e);
   if (!put && p && e?.a?.rested && e.a.key && e.gone == null) { // (done with: its ride stays standing where it stood, put down there for good; not one on its way out)
     const [x, y] = e.gx != null ? [e.gx - 1, e.gy - 2.6] : (([fx, fy]) => [p.ox + fx, p.oy + fy])(freeSlot(slotIndex(i, e, p), p, plots, e));
@@ -225,21 +251,67 @@ const agentFootprint = (e) => { const [cx, cy] = rideAt(e); return { spot: [cx -
  * rest of a set lifted with it) }.
  */
 function agentSiteAt(e, at, plots, o = {}) {
+  if (o.block?.area || (e?.areaKey && plots?.get?.(e.areaKey))) { // (a ride dragged within its area's ground)
+    const p = o.block?.area ? o.block : plots.get(e.areaKey);
+    const spot = [Math.round(at[0] - 1.5), Math.round(at[1] - 1.5)];
+    if (!p) return { spot, ok: false, why: 'Too far from its area', foot: 3 };
+    const [x, y] = agentFootprint(e).spot;
+    const here = Math.hypot(spot[0] - x, spot[1] - y) < 1;
+    const hit = slotForArea(p, spot, plots, o.skip);
+    if (hit) return { spot, ok: false, why: hit, foot: 3, box: takes(spot) };
+    if (here) return { spot, ok: false, why: 'It stands there already', foot: 3, box: takes(spot), here: true };
+    const [cx, cy] = [spot[0] + 1.5, spot[1] + 1.5];
+    const groundAt = o.ground || (() => null);
+    if (!groundAt(Math.floor(cx), Math.floor(cy))) return { spot, ok: false, why: 'Off the edge of the park', foot: 3 };
+    return { spot, ok: true, why: null, foot: 3, box: takes(spot), at: [spot[0] - p.ox, spot[1] - p.oy] };
+  }
   const r = siteAt(e, at, { plots, ground: o.ground || (() => null), skip: o.skip });
   const [x, y] = agentFootprint(e).spot;
   const here = r.ok && Math.hypot(r.spot[0] - x, r.spot[1] - y) < 1; // (a ride on its slot stands between the tiles)
   return { ...r, ...(here ? { ok: false, why: 'It stands there already', here } : {}), foot: 3, box: takes(r.spot) };
 }
 /** What keeps e's ride where it is (where it was put, or null: its slot), to put back with restoreAgentPlace. */
-const agentPlaceOf = (e) => (e?.a?.key && PLACED.get(e.a.key)?.slice()) || null;
+const agentPlaceOf = (e) => (e?.a?.key && !e.areaKey && PLACED.get(e.a.key)?.slice()) || null;
 /** A move undone: e's ride back where it was put, or (none) on its slot again. */
 function restoreAgentPlace(e, place) {
   const key = e?.a?.key;
-  if (!key) return;
+  if (!key || e.areaKey) return;
   if (place) PLACED.set(key, place);
   else PLACED.delete(key);
   keepPlaced();
   RIDE_SINK?.({ rides: { [key]: place || null } });
+}
+/** Where a ride of area p moved to spot would sit, or why not: its area's slots/block and the fields round it. */
+function slotForArea(p, spot, plots, skip) {
+  const box = takes(spot);
+  for (const q of plots?.values?.() || []) {
+    if (q.key === p.key) continue;
+    if (overlaps(box, [q.ox, q.oy, q.ox + 10, q.oy + 10])) return `That's another project's ${p.area ? q.name : 'area'}`;
+  }
+  if (overlaps(box, [-4, -4, 5, 5])) return 'That\'s the square';
+  for (const o of p.ents || []) {
+    if (skip?.has(o) || o.gone != null || o.station == null) continue;
+    const [cx, cy] = rideAt(o);
+    if (overlaps(box, takes([cx - 1.5, cy - 1.5]))) return 'Too close to another ride';
+  }
+  const d = [spot[0] - p.ox, spot[1] - p.oy];
+  const near = SLOTS.some(([x, y]) => Math.abs(x - d[0]) < 1 && Math.abs(y - d[1]) < 1);
+  const [cx, cy] = [spot[0] + 1.5, spot[1] + 1.5];
+  const areaBox = [p.ox - 10, p.oy - 10, p.ox + 20, p.oy + 20];
+  if (!near && !(cx >= areaBox[0] && cx <= areaBox[2] && cy >= areaBox[1] && cy <= areaBox[3])) return 'Too far from its area';
+  const there = clash(box);
+  if (there) return `Your ${titleOf(there.kind).toLowerCase()} is there`;
+  return null;
+}
+/** Where an area's ride moved to spot (absolute top corner): kept on its area, not the town's rides. */
+function moveAgentToArea(e, corner, p) {
+  const key = e?.a?.key;
+  if (!key || !p?.area) return false;
+  p.sites ||= {};
+  const local = [corner[0] - p.ox, corner[1] - p.oy];
+  p.sites[key] = local;
+  (p.newSites ||= {})[key] = local;
+  return true;
 }
 
 /** While choosing where a ride goes: its ground outlined, and the ride itself, faint, green where it can go. */
@@ -266,4 +338,4 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
 }
 
 export { PLACED, keepPlaced, KINDS, RIDE_SINK, adoptRides, syncRides, changeRide, HELD, placedOf, AREA_CELL, freeSlot,
-  stationAt, takes, overlaps, siteAt, placeSite, drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace };
+  stationAt, takes, overlaps, siteAt, placeSite, drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, moveAgentToArea };

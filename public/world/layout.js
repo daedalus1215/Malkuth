@@ -4,9 +4,11 @@ import { hash2, clamp, basename, staircase } from '../draw.js';
 import { cellOf, PLOT, PER_ROW, theme, SLOTS, saveJSON } from '../world.js';
 
 const layout = {
-  /** Lays the plots out. refit: false keeps the camera where it is, even when the map's bounds change. */
+  /** Lays the plots and areas out. refit: false keeps the camera where it is, even when the map's bounds change. */
   layout({ refit = true } = {}) {
-    const groups = new Map();
+    const groups = new Map(); // lot key -> every chat on that lot (including those standing in an area, for their look/station)
+    const areaAt = this.areas || new Map();
+    for (const a of areaAt.values()) a.ents = [];
     for (const e of this.ents.values()) {
       // its lot: the server's (a repo's subfolders and worktrees together, and the lots you've joined), else its folder
       const k = e.a.lot || e.a.cwd || e.a.project || '?';
@@ -16,13 +18,17 @@ const layout = {
       }
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(e);
+      const area = e.a?.key ? this.areaOfEnt?.(e) : null;
+      if (area) { e.area = area; e.areaKey = area.key; area.ents.push(e); }
+      else { e.area = null; e.areaKey = null; }
     }
     for (const l of this.lots || []) if (!groups.has(l.cwd)) groups.set(l.cwd, []);
     const plots = new Map();
-    const used = new Set();
+    const areaSlots = new Set([...areaAt.values()].map((a) => a.slot));
+    const used = new Set(areaSlots);
     for (const k of groups.keys()) {
       const old = this.plots.get(k);
-      if (old) {
+      if (old && !used.has(old.slot)) {
         // (where its slot is under this theme's spacing: switching to or from one with its own, it moves)
         const [ci, cj] = SLOTS[old.slot] || [old.slot, old.slot];
         old.ox = ci * cellOf() - 4;
@@ -37,9 +43,9 @@ const layout = {
     for (const k of groups.keys()) {
       if (plots.has(k)) continue;
       let s = this.prefs[k];
-      if (s == null || used.has(s) || !clear(s, k)) {
+      if (s == null || used.has(s) || areaSlots.has(s) || !clear(s, k)) {
         s = 0;
-        while (used.has(s) || (!clear(s, k) && s < 10000)) s++;
+        while (used.has(s) || areaSlots.has(s) || (!clear(s, k) && s < 10000)) s++;
       }
       used.add(s);
       this.prefs[k] = s;
@@ -48,10 +54,18 @@ const layout = {
       plots.set(k, { key: k, slot: s, ox: ci * cellOf() - 4, oy: cj * cellOf() - 4, name: box ? `${basename(k)} @${box}` : basename(k), host: box || null, roof: this.roofFor(k) });
     }
     saveJSON('malkuth.plots', this.prefs);
+    for (const a of areaAt.values()) {
+      const [ci, cj] = SLOTS[a.slot] || [a.slot, a.slot];
+      a.ox = ci * cellOf() - 4;
+      a.oy = cj * cellOf() - 4;
+      a.key = `area:${a.id}`;
+      a.sites = a.sites || {};
+    }
+    const blocks = new Map([...plots, ...[...areaAt.values()].map((a) => [a.key, a])]);
     for (const [k, list] of groups) {
       const p = plots.get(k);
       if (!list.length) { // an empty lot: building and sign, one empty deck
-        Object.assign(p, { ents: [], rows: 1, cols: 1 });
+        Object.assign(p, { ents: [], allEnts: [], rows: 1, cols: 1 });
         continue;
       }
       list.sort((a, b) => (a.a.startedAt || 0) - (b.a.startedAt || 0));
@@ -63,11 +77,15 @@ const layout = {
         taken.add(s);
         e.station = s;
       }
-      const maxStation = Math.max(...list.map((e) => e.station));
-      p.ents = list;
+      for (const e of list) e.plot = p;
+      const visible = list.filter((e) => !e.area);
+      p.allEnts = list;
+      p.ents = visible;
+      if (!visible.length) { p.rows = 1; p.cols = 1; continue; }
+      const maxStation = Math.max(...visible.map((e) => e.station));
       p.rows = Math.floor(maxStation / PER_ROW) + 1;
       p.cols = Math.min(maxStation + 1, PER_ROW);
-      for (const e of list) {
+      for (const e of visible) {
         // a theme that lays its own stations out (theme.stationAt: the park's rides are 3 x 3), else rows of desks
         const own = theme.stationAt?.(e.station, e, p, plots); // (all the areas: one past its own room goes round it)
         if (own) [e.gx, e.gy] = [p.ox + own.at[0], p.oy + own.at[1]];
@@ -77,7 +95,20 @@ const layout = {
           e.gx = p.ox + 6 + 3 * r;
           e.gy = p.oy + 1 + 2 * c;
         }
-        e.plot = p;
+      }
+    }
+    // (the areas' buildings stand on their blocks: the n-th free spot in start order when unmoved, then their places)
+    for (const a of areaAt.values()) {
+      a.ents.sort((x, y) => (x.a.startedAt || 0) - (y.a.startedAt || 0));
+      for (const e of a.ents) {
+        const own = theme.stationAt?.(0, e, a, blocks);
+        if (own) [e.gx, e.gy] = [a.ox + own.at[0], a.oy + own.at[1]];
+        else { e.gx = a.ox + 5; e.gy = a.oy + 5; }
+      }
+      if (a.newSites && Object.keys(a.newSites).length) {
+        const added = a.newSites;
+        delete a.newSites;
+        this.hooks?.onAreaSites?.(a.id, added);
       }
     }
     const before = JSON.stringify(this.bounds);
@@ -86,7 +117,9 @@ const layout = {
     // The ground only depends on where the plots are and how many desks each has. Most layouts (an agent's state
     // changing, one arriving at a lot with a free desk) leave that be, and relaying the ground is costly.
     // (and, where the theme lays the stations out itself, where each one stands: it can be put anywhere)
-    const sig = [...plots.values()].map((p) => `${p.key}@${p.ox},${p.oy}:${p.rows || 1}x${p.cols || 1}${theme.stationAt ? `:${(p.ents || []).map((e) => `${e.gx},${e.gy}`).join(';')}` : ''}`).join('|') + `#${this.land?.sig ?? ''}`;
+    const areaSig = areaAt.size ? [...areaAt.values()].map((a) => `${a.key}@${a.ox},${a.oy}:${(a.ents || []).map((e) => `${e.gx},${e.gy}`).join(';')}`).join('|') : '';
+    const sig = [...plots.values()].map((p) => `${p.key}@${p.ox},${p.oy}:${p.rows || 1}x${p.cols || 1}${theme.stationAt ? `:${(p.ents || []).map((e) => `${e.gx},${e.gy}`).join(';')}` : ''}`).join('|')
+      + (areaSig ? `~${areaSig}` : '') + `#${this.land?.sig ?? ''}`;
     if (sig !== this.groundSig) {
       this.groundSig = sig;
       this.buildGround();
@@ -112,7 +145,8 @@ const layout = {
     let maxY = 4;
     for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) set(x, y, 'plaza');
     const lamps = [{ gx: -1.75, gy: -1.75 }, { gx: 2.75, gy: -1.75 }, { gx: -1.75, gy: 2.75 }, { gx: 2.75, gy: 2.75 }];
-    for (const p of this.plots.values()) {
+    const blocks = [...this.plots.values(), ...(this.areas?.values?.() || [])];
+    for (const p of blocks) {
       minX = Math.min(minX, p.ox - 2);
       minY = Math.min(minY, p.oy - 2);
       maxX = Math.max(maxX, p.ox + PLOT + 1);
@@ -120,7 +154,8 @@ const layout = {
       for (let x = p.ox; x < p.ox + PLOT; x++) for (let y = p.oy; y < p.oy + PLOT; y++) set(x, y, 'yard');
       if (theme.stationAt) { // the theme's own stations: a deck under each one's footprint
         for (const e of p.ents || []) {
-          const [x0, y0, x1, y1] = theme.stationAt(e.station, e, p, this.plots).deck;
+          const o = theme.stationAt(p.area ? 0 : e.station, e, p, p.area ? new Map([...this.plots, ...[...this.areas.values()].map((a) => [a.key, a])]) : this.plots);
+          const [x0, y0, x1, y1] = o.deck;
           for (let x = p.ox + x0; x < p.ox + x1; x++) for (let y = p.oy + y0; y < p.oy + y1; y++) set(x, y, 'deck');
           // (one put out beyond its lot: the map reaches to it)
           minX = Math.min(minX, p.ox + x0 - 2);
@@ -136,7 +171,7 @@ const layout = {
       lamps.push({ gx: p.ox + 0.4, gy: p.oy + PLOT - 0.4 }, { gx: p.ox + PLOT - 0.4, gy: p.oy + 0.4 }, { gx: p.ox + PLOT - 0.4, gy: p.oy + PLOT - 0.4 });
     }
     // Stepped paths from the plaza to the nearest corner of each plot.
-    for (const p of this.plots.values()) {
+    for (const p of blocks) {
       const gx = clamp(0, p.ox, p.ox + PLOT - 1);
       const gy = clamp(0, p.oy, p.oy + PLOT - 1);
       for (const [x, y] of staircase(gx, gy).slice(0, -1)) if (!tiles.has(`${x},${y}`)) set(x, y, 'path'); // (the corner's the plot's)

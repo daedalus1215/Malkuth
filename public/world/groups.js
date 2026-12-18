@@ -8,14 +8,32 @@ import { hslHex } from '../draw.js';
 const colourOf = (hue) => hslHex(hue, 65, 52);
 
 const groups = {
-  /** The groups ([{ id, name, hue, members: [session key] }]): each member's building knows its group by its key. */
+  /**
+   * The groups ([{ id, name, hue, members: [session key], area?: { slot, sites } }]): each member's building knows its
+   * group by its key, and a group with an area has its block and its members' places.
+   */
   setGroups(list) {
+    const prev = this.areas || new Map();
+    const hadAreas = [...prev.values()].some((a) => a?.area);
     this.groupOfKey = new Map();
+    this.areas = new Map();
     for (const g of list || []) {
       const shown = { id: g.id, name: g.name, hue: g.hue, color: colourOf(g.hue) };
+      if (g.area && Number.isInteger(g.area.slot) && g.area.slot >= 0) {
+        const old = prev.get(g.id);
+        const sites = {};
+        for (const [k, at] of Object.entries(g.area.sites || {})) if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) sites[k] = [at[0], at[1]];
+        const area = {
+          key: `area:${g.id}`, id: g.id, groupId: g.id, name: g.name, hue: g.hue, color: colourOf(g.hue), slot: g.area.slot,
+          members: [...(g.members || [])], sites, ox: old?.ox ?? 0, oy: old?.oy ?? 0, ents: [], area: true,
+        };
+        this.areas.set(g.id, area);
+        shown.area = area;
+      } else shown.area = null;
       for (const k of g.members || []) this.groupOfKey.set(k, shown);
     }
     this.wake();
+    if (this.layout && (hadAreas || this.areas.size)) this.layout({ refit: false });
   },
 
   /** Groups on the map (Options): 'always', or 'selected' (only the selected chat's group flies its flags). */

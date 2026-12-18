@@ -14,6 +14,7 @@ import { drawWorksOfficeShadow } from '../city/js/works.js';
 import { COIN } from './coin.js';
 import { DOES } from './does.js';
 import { MAP_KEY } from './key.js';
+import { drawAreaFor } from './area.js';
 
 const H = (n) => n * 1000;
 
@@ -88,6 +89,7 @@ SENGOKU.features = {
   ...CITY.features,
   building: { ...CITY.features.building, drawStation: B.drawStation, drawAgent: B.drawAgent, changeLook: B.changeLook, lookHas: B.lookHas, growthOf: B.growthOf },
   flag: { drawFlag: B.drawFlag }, // (a group's mark: a nobori by each of its chats' buildings)
+  area: { ...CITY.features.area, drawArea: drawAreaFor('sengoku') }, // (its board fence and banner, the jinmaku camp, its plank sign)
   headquarters: {
     ...CITY.features.headquarters,
     drawPlotShadow: (ctx, p, o) => { (zoneOf(p.key) === 'industry' ? drawWorksOfficeShadow : hqShadow)(ctx, p, o); B.shadows(ctx, p); }, // (the keep's, and each yagura's)

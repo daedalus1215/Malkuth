@@ -89,15 +89,24 @@ export function chatItems(s, ctx) {
   ];
 }
 
-/** A group's header's items (§5.5); those that need running chats grey out when it has none. */
-export function groupItems(g, running) {
+/** A group's header's items (§5.5); those that need running chats grey out when it has none. opts.areaWord: the
+ * showing sheet's word for an area (City, Japan, Warcraft Town: area; Park: garden). */
+export function groupItems(g, running, opts = {}) {
   const none = running ? null : 'None of its chats are running';
+  const word = opts.areaWord || 'area';
+  const area = g?.area
+    ? [
+        { id: 'gMoveArea', label: `Move the ${word}`, part: 'keep' },
+        { id: 'gGiveUpArea', label: `Give up its ${word}`, part: 'keep' },
+      ]
+    : [{ id: 'gGiveArea', label: `Give it ${word === 'garden' ? 'a' : 'an'} ${word}`, part: 'keep' }];
   return [
     { id: 'gOpen', label: 'Open the group: its chats side by side', key: '⧉', part: 'now', grey: none },
     { id: 'gStacked', label: 'Open it stacked, two high', key: 'Shift+⧉', part: 'now', grey: none },
     { id: 'gFrame', label: 'The map round to them', part: 'now', grey: none },
     { id: 'gPin', label: `Pin its chats (${running})`, part: 'keep', grey: none },
     { id: 'gRename', label: 'Rename it', part: 'keep' },
+    ...area,
     { id: 'gStop', label: 'Stop its chats', part: 'end', danger: true, grey: none },
     { id: 'gBreak', label: 'Break it up (its chats stay)', key: '×', part: 'end', danger: true },
   ];

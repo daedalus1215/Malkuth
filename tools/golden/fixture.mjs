@@ -68,6 +68,19 @@ const restedList = () => [
 const item = (kind, at, extra = {}) => ({ kind, at, built: NOW - 20 * H, rev: NOW - 20 * H, ...extra });
 
 /** The town as kept on the server (lib/towns.js emptyTowns' shape). */
+/**
+ * One group with an area in slot 4, holding two buildings from different lots (for the area shots only: existing
+ * shots get no groups event, so their pictures are untouched).
+ */
+export const AREA_GROUP = {
+  id: 'area1', name: 'Launch', hue: 270,
+  members: ['claude:alpha-1', 'claude:beta-1'],
+  area: { slot: 4, sites: { 'claude:alpha-1': [5.3, 0.7], 'claude:beta-1': [7.8, 0.7] } },
+};
+export function groups() {
+  return [AREA_GROUP];
+}
+
 /** The town as the server has it; zones over the fixture's own (a shot's: the zone building sets, golden.mjs). */
 function towns(zones = null) {
   const items = {
@@ -105,7 +118,7 @@ function today() {
 
 /** Every event the server's stream opens with, in its order: [[name, data]]. */
 /** What the stream opens with; zones (project → zone, by name) over the fixture's own, for a shot that asks. */
-export function events(zones = null) {
+export function events(zones = null, { area = false } = {}) {
   return [
     ['outposts', { here: '', boxes: [] }],
     ['agents', agents()],
@@ -115,6 +128,7 @@ export function events(zones = null) {
     ['today', today()],
     ['git', {}],
     ['towns', towns(zones && Object.fromEntries(Object.entries(zones).map(([k, z]) => [P[k].cwd, z])))],
+    ...(area ? [['groups', groups()]] : []),
     ['terminals', {}],
   ];
 }

@@ -78,7 +78,21 @@ const SHOTS = [
     { name: 'wc3town-human-seed2', t: at(12), seed: 2 },
     { name: 'wc3town-human-zones', t: at(12), zones: ZONED }, // (the four quarters)
     { name: 'wc3town-human-zones-close', t: at(12), zones: ZONED, look: { agent: 'claude:alpha-1', z: 2 } },
+    // its area on the fixture: day, close on its building, and one map view
+    { name: 'wc3town-human-area', t: at(12), area: true },
+    { name: 'wc3town-human-area-close', t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
+    { name: 'wc3town-human-area-view', t: at(12), area: true, view: 'tokens' },
   ].map((s) => ({ ...s, theme: 'wc3town', isolated: true, gl: true })),
+  // Areas: City and each of Japan's eras (day, close on its building in the area, and one map view)
+  ...['city', 'japan-edo', 'japan-sengoku'].flatMap((sheet) => {
+    const [theme, era] = sheet.split('-');
+    const query = era ? `${theme}&era=${era}` : theme;
+    return [
+      { name: `${sheet}-area`, theme: query, t: at(12), area: true },
+      { name: `${sheet}-area-close`, theme: query, t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
+      { name: `${sheet}-area-view`, theme: query, t: at(12), area: true, view: 'tokens' },
+    ];
+  }),
 ];
 
 const opt = args();
@@ -175,6 +189,14 @@ async function shoot(browser, port, s) {
   const step = s.gl ? '__wc3town3d.step' : '__golden.step';
   await tab.ev(`${step}(120)`); // (two seconds: the camera's fit, the first frames' caches)
   await aim(tab, s.look);
+  if (s.view) {
+    await tab.ev(`(async () => {
+      const { stepView, viewNow } = await import('/townflow/views.js');
+      let n = 0;
+      while (viewNow() !== ${JSON.stringify(s.view)} && n++ < 8) stepView(1);
+      malkuth.world.wake?.();
+    })()`);
+  }
   await tab.ev(`${step}(60)`);
   if (s.gl) await settleBakes(tab, s.name);
   const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
@@ -247,6 +269,7 @@ try {
   for (const s of SHOTS) {
     if (only && !only.has(s.name)) continue;
     stub.zone(s.zones);
+    stub.area(s.area);
     const png = await shoot(s.gl ? await glFor() : browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
@@ -264,6 +287,7 @@ try {
     ['wc3town-human-cues', '?theme=wc3town&race=human', 'wc3town-human-cues.log', true]]) { // (Warcraft Town's Human: its spec's §13 table, all synthesized and logged)
     if (only && !only.has(name)) continue;
     stub.zone(null);
+    stub.area(false);
     const log = await cueLog(browser, stub.port, query, isolated);
     const file = path.join(BASE, logName);
     fs.writeFileSync(path.join(OUT, logName), log);
