@@ -2,7 +2,7 @@
 
 Charted by the map *Wayfinder: Saved prompts, made on the fly and from your sources* ([#69](https://github.com/daedalus1215/Malkuth/issues/69)). Every section names the ticket that decided it, and the tickets are kept in the archive outside this repository; a ticket's resolution comment holds the reasoning. Words in **bold** that are capitalised (**Saved prompt**, **Library**, **Source**, **Prompt history**, **Orders**, **Group**) are defined in `GLOSSARY.md`.
 
-Status when this spec was written: the **Library**, the **Saved** tab and the issue **Source** are built ([#70](https://github.com/daedalus1215/Malkuth/issues/70), PR #77; [#72](https://github.com/daedalus1215/Malkuth/issues/72), PR #79). **Condense** is decided and not yet built ([#73](https://github.com/daedalus1215/Malkuth/issues/73)); §7 is its build. **Granola** as a **Source** was dropped on 2026-12-17 and is held back in §8 ([#71](https://github.com/daedalus1215/Malkuth/issues/71), closed not planned).
+Status when this spec was written: the **Library**, the **Saved** tab and the issue **Source** are built ([#70](https://github.com/daedalus1215/Malkuth/issues/70), PR #77; [#72](https://github.com/daedalus1215/Malkuth/issues/72), PR #79). **Condense** is built too ([#73](https://github.com/daedalus1215/Malkuth/issues/73), built in #82, PR #83); §7 describes it. **Granola** as a **Source** was dropped on 2026-12-17 and is held back in §8 ([#71](https://github.com/daedalus1215/Malkuth/issues/71), closed not planned).
 
 ## 1. What is being built
 
@@ -80,7 +80,7 @@ From *The issue source* ([#72](https://github.com/daedalus1215/Malkuth/issues/72
 
 ## 7. Condense
 
-From *Condense: which model and harness, how it runs* ([#73](https://github.com/daedalus1215/Malkuth/issues/73)). **Decided, not yet built** — this section is the build. It serves the issue **Source** today and any future **Source** unchanged; it knows nothing Granola-specific.
+From *Condense: which model and harness, how it runs* ([#73](https://github.com/daedalus1215/Malkuth/issues/73)). **Built** in #82 (PR #83), as this section describes. It serves the issue **Source** today and any future **Source** unchanged; it knows nothing Granola-specific.
 
 **What it is.** *Condense* turns a **Source**'s raw text into a brief you then edit and save. The button lives in the **New prompt / Edit editor**, acting on the textarea text whatever its origin — an issue draft, a cold paste, an *Edit…*. Name, project and origin are untouched. It is not on **Saved** rows and not in the message box: a saved prompt is already curated, and *Edit…* is one click away. **Condense never saves.**
 
@@ -127,10 +127,10 @@ Not Options settings, but kept per browser the same way: the popover remembers t
 1. **The popover** ([#75](https://github.com/daedalus1215/Malkuth/issues/75), found missing under #42 and built first): the **Prompt history** popover this tab extends. Built.
 2. **The Library** ([#70](https://github.com/daedalus1215/Malkuth/issues/70)): the store, `/api/prompts`, the **Saved** tab, saving from the box and from history, the row menu. Built (PR #77).
 3. **The issue Source** ([#72](https://github.com/daedalus1215/Malkuth/issues/72)): `gh` in the chat's folder, raw text into the editor. Built (PR #79).
-4. **Condense** ([#73](https://github.com/daedalus1215/Malkuth/issues/73)): §7 above — the editor button, its two settings, the direct print-mode run. Next.
+4. **Condense** ([#73](https://github.com/daedalus1215/Malkuth/issues/73)): §7 above — the editor button, its two settings, the direct print-mode run. Built (#82, PR #83).
 5. **Granola**: held back (§8). If revived, it gets its own decisions (route, where its key lives, picking a meeting, what a meeting becomes as raw text) before any build.
 
-Each step leaves the app working; steps 2–3 left theirs working as they landed. Tests are `npm test` (`node --test`): the store and the pure tab half (`test/prompts.test.js`, `test/saved.test.js`), the routes end to end on a scratch server (`test/prompts-server.test.js`, `test/issues-server.test.js`), and the sources against fake runners — a fake `gh` in `test/issues.test.js`, print-mode fakes for *Condense* — never a real key, a real `gh` account or a live 4747 server.
+Each step leaves the app working; steps 2–4 left theirs working as they landed. Tests are `npm test` (`node --test`): the store and the pure tab half (`test/prompts.test.js`, `test/saved.test.js`), the routes end to end on a scratch server (`test/prompts-server.test.js`, `test/issues-server.test.js`), and the sources against fake runners — a fake `gh` in `test/issues.test.js`, print-mode fakes for *Condense* — never a real key, a real `gh` account or a live 4747 server.
 
 ## 12. Held back and out of scope
 
