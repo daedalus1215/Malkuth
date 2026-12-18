@@ -62,3 +62,24 @@ export const issueRow = (x) => ({
   state: x.state === 'open' ? 'open' : 'closed',
   when: /^\d{4}-\d\d-\d\d/.test(String(x.updated)) ? String(x.updated).slice(0, 10) : '',
 });
+
+// ---------- Condense (#82): the editor's verb for trimming a source's raw text ----------
+
+const CONDENSE_HARNESSES = ['claude', 'omp', 'pi', 'hermes', 'opencode'];
+
+/** The Condense with / Condense runs on settings, as kept (anything unknown: the default). */
+export const condenseSettings = (raw = {}) => ({
+  harness: CONDENSE_HARNESSES.includes(raw.harness) ? raw.harness : 'claude',
+  model: String(raw.model ?? '').trim(),
+  runsOn: raw.runsOn === 'hub' ? 'hub' : 'folder',
+});
+
+/** The body of a /api/condense call: the folder only when it runs on the folder's box (with none, the hub runs it). */
+export function condenseBody(action, s, folder, { text, instructions } = {}) {
+  return {
+    action,
+    harness: s.harness,
+    ...(action === 'run' ? { model: s.model, text, instructions } : {}),
+    ...(s.runsOn === 'folder' && folder ? { cwd: folder } : {}),
+  };
+}

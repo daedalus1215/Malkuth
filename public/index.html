@@ -301,6 +301,18 @@
           <option value="name">by name</option>
           <option value="newest">newest saved first</option>
         </select></label>
+        <label class="o-range">Condense with <select name="condenseHarness" aria-label="The harness Condense runs">
+          <option value="claude">Claude Code</option>
+          <option value="omp">omp</option>
+          <option value="pi">pi</option>
+          <option value="hermes">Hermes</option>
+          <option value="opencode">opencode</option>
+        </select></label>
+        <label class="o-range">Condense model <input name="condenseModel" type="text" autocomplete="off" spellcheck="false" placeholder="the harness's own default" aria-label="The model Condense asks for (blank: the harness's own default)"></label>
+        <label class="o-range">Condense runs on <select name="condenseRunsOn" aria-label="Which box Condense runs on">
+          <option value="folder">the chat's folder's box</option>
+          <option value="hub">this hub</option>
+        </select></label>
       </fieldset>
       <fieldset id="o-boxes-wrap" hidden>
         <legend>Boxes</legend>
