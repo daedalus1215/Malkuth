@@ -379,5 +379,9 @@
   </div>
 
   <script type="module" src="app.js"></script>
+  <!-- PROTOTYPE (areas gestures, throwaway): only with ?prototype=areas. Goldens never set it. -->
+  <script type="module">
+    if (new URLSearchParams(location.search).get('prototype') === 'areas') await import('./prototype/areas.js');
+  </script>
 </body>
 </html>

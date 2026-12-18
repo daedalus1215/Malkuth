@@ -92,7 +92,7 @@ export function chatItems(s, ctx) {
 /** A group's header's items (§5.5); those that need running chats grey out when it has none. */
 export function groupItems(g, running) {
   const none = running ? null : 'None of its chats are running';
-  return [
+  const items = [
     { id: 'gOpen', label: 'Open the group: its chats side by side', key: '⧉', part: 'now', grey: none },
     { id: 'gStacked', label: 'Open it stacked, two high', key: 'Shift+⧉', part: 'now', grey: none },
     { id: 'gFrame', label: 'The map round to them', part: 'now', grey: none },
@@ -101,6 +101,11 @@ export function groupItems(g, running) {
     { id: 'gStop', label: 'Stop its chats', part: 'end', danger: true, grey: none },
     { id: 'gBreak', label: 'Break it up (its chats stay)', key: '×', part: 'end', danger: true },
   ];
+  // PROTOTYPE (areas gestures, throwaway): Give it an area / Move the area / Give up its area, beside Rename.
+  const extra = globalThis.__areaProto?.groupItems?.(g) || [];
+  const stop = items.findIndex((it) => it.id === 'gStop');
+  if (extra.length) items.splice(stop, 0, ...extra);
+  return items;
 }
 
 /** Several picked out (§5.6): subjects as subjectOf gives them; groups the server's. */

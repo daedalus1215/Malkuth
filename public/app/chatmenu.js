@@ -225,6 +225,7 @@ function openForGroup(gid, x, y, keys = false) {
       case 'gRename': startRename(g.id); break;
       case 'gStop': stopAll(live); break;
       case 'gBreak': breakUp(g.id); break;
+      default: globalThis.__areaProto?.onMenu?.(id, g); break; // PROTOTYPE (areas gestures, throwaway)
     }
   }, keys);
   return true;
@@ -286,4 +287,4 @@ function bindChatMenu() {
   });
 }
 
-export { bindChatMenu, openOnSelected, onMapMenu, close as closeChatMenu, buildingWord };
+export { bindChatMenu, openOnSelected, onMapMenu, close as closeChatMenu, buildingWord, openForGroup };
