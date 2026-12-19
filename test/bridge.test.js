@@ -161,7 +161,7 @@ test('bridge, browser: grigori.* copied to malkuth.* once, boxVillage as boxMap,
   const live = {
     'grigori.theme': '"city"', 'grigori.soundVol': '0.5', 'grigori.music': 'true', 'grigori.musicVol': '0.25', 'grigori.responses': 'false',
     'grigori.plots': '{"/p/a":[1,0]}', 'grigori.rally': '{"/p/a":[3,4]}', 'grigori.boxVillage': '"all"', 'grigori.bannerHidden': 'sig-1',
-    'grigori.japan.edo.palette': '"B"', 'grigori.wc3town.race': '"human"', 'grigori.wc3town.human.hall': '"rings"',
+    'grigori.japan.edo.palette': '"B"',
     'grigori.city.sites': '{}', 'grigori.park.rides': '{}',
   };
   const dead = Object.fromEntries(DEAD_KEYS.map((k) => [`grigori.${k}`, '1']));

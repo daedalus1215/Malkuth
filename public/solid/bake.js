@@ -1,4 +1,4 @@
-// The shared bake cache (public/solid/; built for Warcraft Town, spec §18, and used by Japan's modelled people):
+// The shared bake cache (public/solid/; used by Japan's modelled people):
 // 3D looks turned into images within Park's limits. A look (its key: subject, band, zoom step, stage, phase, facing,
 // season) is baked once at the zoom step at or over the view (0.5, 1, 2, 3), cropped to its solids' bounds, and kept in
 // a least-recently-used cache of 64 MB. Baking is spread over frames, a fixed number of solids a frame: a small look
@@ -336,7 +336,7 @@ export function bakery(S, { dpr = 1, maxBytes = CACHE_BYTES, frameSolids = FRAME
     look, run, prepare, keys,
     /** Keeps only this season's images (§17.4: the cache doesn't grow with the seasons). */
     season(s) { const k = bakedSeason(s); cache.retain((e) => e.season === k); },
-    /** Forgets every image and every look asked for (a theme worn as another of its sheets: wc3town/js/worn.js). */
+    /** Forgets every image and every look asked for (a theme worn as another of its sheets). */
     forget() { cache.clear(); queue.clear(); },
     /** The cache's numbers now: bytes, peak, images, evictions; the queue's; and this frame's baking. */
     stats: () => ({ ...stats, bytes: cache.bytes, peak: cache.peak, images: cache.size, evictions: cache.evictions, queued: queue.size, dropped: queue.dropped, targetPx: target?.width || 0 }),

@@ -1,7 +1,7 @@
 // Groups of chats on the map (docs/specs/chat-list.md §6, world/groups.js): each member's building flies its group's
 // flag, always or only the selected chat's group's (Groups on the map); selecting one member, or pointing at its
 // group's header, puts the lesser ring in the group's colour on the rest; a group's header frames its buildings. Every
-// sheet draws its own flag (City's pennant, Japan's nobori, Human's swallow-tailed pennant, Park's on its ride) in the
+// sheet draws its own flag (City's pennant, Japan's nobori, Park's on its ride) in the
 // group's colour, and each town sheet's map key says what one means.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -104,8 +104,7 @@ function canvas() {
 }
 const SHEETS = [['city', () => setTheme('city'), 'Pennant off a tower\'s roof'],
   ['japan.edo', () => { THEMES.japan.setEra('edo'); setTheme('japan'); }, 'Nobori banner by a townhouse'],
-  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }, 'Nobori banner by a yagura'],
-  ['wc3town.human', () => setTheme('wc3town'), 'Pennant off a tower\'s top']];
+  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }, 'Nobori banner by a yagura']];
 
 test('every town sheet draws its own flag in the group\'s colour, and its map key says what one means', () => {
   const red = '#d23c3c';

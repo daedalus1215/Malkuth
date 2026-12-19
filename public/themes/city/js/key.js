@@ -1,5 +1,5 @@
 // City's map key (Town flow's key.js): each signal on the map and what it means, in City's words. A sheet on
-// City's hooks spreads this table and says over it what it draws otherwise (Japan's eras, Human's lands).
+// City's hooks spreads this table and says over it what it draws otherwise (Japan's eras).
 import { MOST_BUSES, MOST_LORRIES } from './traffic.js';
 import { SEATS } from './cafe.js';
 

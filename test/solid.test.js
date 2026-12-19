@@ -1,7 +1,6 @@
-// Warcraft Town's 3D renderer (spec §4): its sums (the map's projection as a camera, the light and its three
-// bands, the fill and ink colours, the drawing's square, the solids' matrices), and its boundary: three.js and the
-// renderer are Warcraft Town's alone. (What it draws is checked against the prototype's scout tower in the browser:
-// public/themes/wc3town/test-solid.html.)
+// The shared 3D renderer (public/solid/, used by Japan's modelled people): its sums (the map's projection as a camera,
+// the light and its three bands, the fill and ink colours, the drawing's square, the solids' matrices), and its
+// boundary: three.js and the renderer are the flow's own 3D layer, reached only through people3d.js when asked for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +13,7 @@ const close = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${ms
 /** A column-major 4×4 matrix (three.js's order) times a point (w = 1). */
 const apply = (M, [x, y, z]) => [0, 1, 2, 3].map((r) => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]);
 
-test('wc3town solid: the camera lands every local point where the map draws it', () => {
+test('solid: the camera lands every local point where the map draws it', () => {
   for (const f of [
     { wx: 0, wy: 0, z0: 0, psi: 0, K: 1, B: 100, cy: -70 },
     { wx: 3.5, wy: -2, z0: 9, psi: 0.7, K: 0.72, B: 36, cy: -20 },
@@ -31,7 +30,7 @@ test('wc3town solid: the camera lands every local point where the map draws it',
   }
 });
 
-test('wc3town solid: a unit across is a 45th of a grid square, a unit up K map pixels', () => {
+test('solid: a unit across is a 45th of a grid square, a unit up K map pixels', () => {
   const f = { wx: 2, wy: 1, z0: 0, psi: 0, K: 2 };
   const o = mapPoint(f, [0, 0, 0]);
   assert.deepEqual(o, iso(2, 1, 0));
@@ -42,7 +41,7 @@ test('wc3town solid: a unit across is a 45th of a grid square, a unit up K map p
   close(turned[0], iso(2, 1 + 2, 0)[0], 1e-9); close(turned[1], iso(2, 1 + 2, 0)[1], 1e-9, 'turned a quarter: along y');
 });
 
-test('wc3town solid: nearer the viewer (toward +x+y, and up) is nearer in the depth buffer, inside its box', () => {
+test('solid: nearer the viewer (toward +x+y, and up) is nearer in the depth buffer, inside its box', () => {
   const P = projection({ B: 100, cy: -70 });
   const depth = (p) => apply(P, p)[2];
   assert.ok(depth([10, 10, 0]) < depth([0, 0, 0]), 'toward the viewer: nearer');
@@ -51,7 +50,7 @@ test('wc3town solid: nearer the viewer (toward +x+y, and up) is nearer in the de
   for (const p of [[200, 200, 300], [-200, -200, 0]]) assert.ok(Math.abs(depth(p)) < 1, `${p} inside the box`);
 });
 
-test('wc3town solid: the light is the map\'s, from the left and above; turned with the solids it stays put on the map', () => {
+test('solid: the light is the map\'s, from the left and above; turned with the solids it stays put on the map', () => {
   const L = lightAt(0), n = Math.hypot(...LIGHT);
   LIGHT.forEach((v, i) => close(L[i], v / n));
   close(Math.hypot(...lightAt(1.1)), 1, 1e-12, 'unit length');
@@ -61,7 +60,7 @@ test('wc3town solid: the light is the map\'s, from the left and above; turned wi
   }
 });
 
-test('wc3town solid: Field guide\'s three bands, brightest facing the light', () => {
+test('solid: Field guide\'s three bands, brightest facing the light', () => {
   assert.deepEqual(BANDS.map(([, k]) => k), [1, 0.9, 0.76]);
   assert.equal(band(1), 1);
   assert.equal(band(0.56), 1);
@@ -75,7 +74,7 @@ test('wc3town solid: Field guide\'s three bands, brightest facing the light', ()
   assert.ok(band(L[1]) > band(L[0]), 'left over right');
 });
 
-test('wc3town solid: each solid filled in its own colour and inked in Field guide\'s darker shade of it, never black', () => {
+test('solid: each solid filled in its own colour and inked in Field guide\'s darker shade of it, never black', () => {
   assert.deepEqual(channels('#ff8000'), [1, 128 / 255, 0]);
   assert.deepEqual(channels('rgb(51, 102, 204)'), [0.2, 0.4, 0.8]);
   assert.throws(() => channels('nope'));
@@ -87,7 +86,7 @@ test('wc3town solid: each solid filled in its own colour and inked in Field guid
   }
 });
 
-test('wc3town solid: the drawing\'s square, at the zoom and the screen\'s density, within its cap', () => {
+test('solid: the drawing\'s square, at the zoom and the screen\'s density, within its cap', () => {
   assert.equal(squarePx(100, 1, 1), 200);
   assert.equal(squarePx(100, 2, 1), 400);
   assert.equal(squarePx(100, 2, 2), 800);
@@ -97,7 +96,7 @@ test('wc3town solid: the drawing\'s square, at the zoom and the screen\'s densit
   assert.deepEqual(placeOf({ wx: 1, wy: 0, B: 100, cy: -70 }), { x: 32 - 100, y: 16 - 70 - 100, w: 200, h: 200 });
 });
 
-test('wc3town solid: a solid\'s matrix runs from A to B, its sides scaled, square to it', () => {
+test('solid: a solid\'s matrix runs from A to B, its sides scaled, square to it', () => {
   const A = [3, -2, 5], B = [3, 4, 13], M = seg(A, B, [1, 0, 0], 2, 3);
   assert.deepEqual(apply(M, [0, 0, 0]).slice(0, 3), A);
   apply(M, [0, 1, 0]).slice(0, 3).forEach((v, i) => close(v, B[i], 1e-12));
@@ -112,9 +111,8 @@ test('wc3town solid: a solid\'s matrix runs from A to B, its sides scaled, squar
   assert.deepEqual(apply(T, [1, 1, 1]).slice(0, 3), [1 - 5, 2 + 4, 3 + 6]);
 });
 
-// ---- the boundary: three.js and the shared renderer are Warcraft Town's and Japan's modelled people's alone ----
+// ---- the boundary: three.js and the shared renderer are Japan's modelled people's alone ----
 const root = path.join(import.meta.dirname, '..');
-const town = path.join(root, 'public/themes/wc3town');
 /** The shared 3D tooling: three.js (vendored), the renderer, the bake cache and their sums. */
 const solid = path.join(root, 'public/solid');
 const files = (dir, out = []) => {
@@ -142,26 +140,22 @@ const inside = (p, dir) => !path.relative(dir, p).startsWith('..');
 const PURE = ['solid-math.js', 'bake-math.js', 'figures-math.js'].map((f) => path.join(solid, f));
 /** The shared renderer: anything in public/solid/ but its pure sums (three.js, solid.js, bake.js). */
 const isRenderer = ({ at }) => !!at && inside(at, solid) && !PURE.includes(at);
-// Japan's modelled people are baked through the shared renderer: the one module outside Warcraft Town that may
-// import it, and only ever loaded when asked for (people.js's import()), so drawn Japan, City and Park never load three.js.
+// Japan's modelled people are baked through the shared renderer: the one module that may import it, and only ever
+// loaded when asked for (people.js's import()), so drawn Japan, City and Park never load three.js.
 const PEOPLE3D = path.join(root, 'public/themes/japan/people3d.js');
 const app = () => [...files(path.join(root, 'public')), ...files(path.join(root, 'lib')), ...files(path.join(root, 'test')), path.join(root, 'server.js')];
 
-test('wc3town solid: the shared 3D tooling is in public/solid/, none of it left in Warcraft Town', () => {
+test('solid: the shared 3D tooling lives in public/solid/', () => {
   for (const f of ['vendor/three.module.js', 'solid.js', 'bake.js', ...PURE.map((p) => path.basename(p))]) {
     assert.ok(fs.existsSync(path.join(solid, f)), `public/solid/${f}`);
   }
-  assert.ok(!fs.existsSync(path.join(town, 'vendor')), 'no three.js of its own in Warcraft Town');
-  for (const f of ['solid.js', 'bake.js', ...PURE.map((p) => path.basename(p))]) {
-    assert.ok(!fs.existsSync(path.join(town, 'js', f)), `wc3town/js/${f} moved to public/solid/`);
-  }
 });
 
-test('wc3town solid: nothing but Warcraft Town and Japan\'s modelled people imports three.js or the shared renderer', () => {
+test('solid: nothing but Japan\'s modelled people imports three.js or the shared renderer', () => {
   for (const f of app()) {
-    if (inside(f, town) || inside(f, solid) || f === PEOPLE3D) continue;
+    if (inside(f, solid) || f === PEOPLE3D) continue;
     for (const im of importsOf(f)) {
-      assert.ok(!isThree(im), `${path.relative(root, f)} imports three.js (${im.spec}): only Warcraft Town and people3d.js may`);
+      assert.ok(!isThree(im), `${path.relative(root, f)} imports three.js (${im.spec}): only people3d.js may`);
       assert.ok(!isRenderer(im), `${path.relative(root, f)} imports the shared renderer (${im.spec})`); // (but its sums, PURE)
     }
   }
@@ -172,8 +166,7 @@ test('wc3town solid: nothing but Warcraft Town and Japan\'s modelled people impo
     assert.equal(path.relative(root, f), 'public/themes/japan/people.js', `${path.relative(root, f)} imports people3d.js`);
     assert.match(fs.readFileSync(f, 'utf8'), /\bimport\(\s*['"]\.\/people3d\.js['"]\s*\)/, 'loaded when asked for, never statically');
   }
-  // nor does anything else reach three.js through what it imports statically (City, Park, drawn Japan, the app: all
-  // but the two)
+  // nor does anything else reach three.js through what it imports statically (City, Park, drawn Japan, the app)
   const statics = (f) => {
     const src = fs.readFileSync(f, 'utf8'), out = [];
     for (const m of src.matchAll(/(?:^|[;\n])\s*(?:import|export)\s+(?:[\w$*{}\s,]*?\bfrom\s*)?['"](\.{1,2}\/[^'"\n]+)['"]/g)) out.push(path.resolve(path.dirname(f), m[1]));
@@ -186,16 +179,16 @@ test('wc3town solid: nothing but Warcraft Town and Japan\'s modelled people impo
     return seen;
   };
   for (const f of files(path.join(root, 'public'))) {
-    if (inside(f, town) || inside(f, solid) || f === PEOPLE3D || !/\.m?js$/.test(f)) continue;
+    if (inside(f, solid) || f === PEOPLE3D || !/\.m?js$/.test(f)) continue;
     for (const g of closure(f)) assert.ok(!(isThree({ spec: g, at: g }) || isRenderer({ at: g })), `${path.relative(root, f)} loads ${path.relative(root, g)}`);
   }
-  // the repo's tools may carry their own three.js (from npm), never the shared copy, renderer or Warcraft Town's
+  // the repo's tools may carry their own three.js (from npm), never the shared copy or renderer
   for (const f of files(path.join(root, 'tools'))) for (const im of importsOf(f)) {
-    assert.ok(!(im.at && (inside(im.at, town) || inside(im.at, solid))), `${path.relative(root, f)} imports ${im.spec}`);
+    assert.ok(!(im.at && inside(im.at, solid)), `${path.relative(root, f)} imports ${im.spec}`);
   }
 });
 
-test('wc3town solid: the shared renderer reads only itself, draw.js and Field guide, never a theme', () => {
+test('solid: the shared renderer reads only itself, draw.js and Field guide, never a theme', () => {
   const allowed = [solid, path.join(root, 'public/fieldguide'), path.join(root, 'public/draw.js')];
   const own = files(solid).filter((f) => !inside(f, path.join(solid, 'vendor')));
   assert.ok(own.some((f) => f.endsWith('/solid.js')), 'the renderer is there');
@@ -203,19 +196,12 @@ test('wc3town solid: the shared renderer reads only itself, draw.js and Field gu
     assert.ok(im.at, `${path.relative(root, f)}: ${im.spec} is not one of ours`);
     assert.ok(allowed.some((a) => inside(im.at, a)), `${path.relative(root, f)} imports ${im.spec}`);
   }
-  // and Warcraft Town's own (Human's figures, the dev pages) read only itself, the shared tooling, draw.js and Field guide
-  const townAllowed = [town, ...allowed];
-  for (const f of files(town)) for (const im of importsOf(f)) {
-    if (!im.at) continue; // (a dev page's inline module names no file)
-    assert.ok(townAllowed.some((a) => inside(im.at, a)), `${path.relative(root, f)} imports ${im.spec}`);
-    assert.ok(fs.existsSync(im.at), `${path.relative(root, f)} imports ${im.spec}, which isn't there`);
-  }
   const three = fs.readFileSync(path.join(solid, 'vendor/three.module.js'), 'utf8');
-  assert.match(three.slice(0, 200), /@license[\s\S]*Three\.js Authors[\s\S]*SPDX-License-Identifier: MIT/, 'three.js keeps its licence');
+  assert.match(three.slice(0, 200), /@license[\s\S]*Three\.js Authors[\s\S]*SPDX-License-Identifier: MIT/);
   assert.match(three, /const REVISION = '170';/, 'r170');
 });
 
-test('wc3town solid: snow in the bake: up-facing faces of materials not bare take the snow and its ink; set per render from a look\'s colours', () => {
+test('solid: snow in the bake: up-facing faces of materials not bare take the snow and its ink; set per render from a look\'s colours', () => {
   const src = fs.readFileSync(path.join(solid, 'solid.js'), 'utf8'), bake = fs.readFileSync(path.join(solid, 'bake.js'), 'utf8');
   assert.match(src, /export const UP = 0\.5;/, 'up: a normal more than 60° from level');
   assert.match(src, /sw\.w \* sn > 0\.5 && n\.z > \$\{glf\(UP\)\} \? sw\.rgb : col/, 'a fill: the snow\'s colour on what faces up, lit in the same three bands');

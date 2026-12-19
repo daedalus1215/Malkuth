@@ -90,7 +90,7 @@ export function chatItems(s, ctx) {
 }
 
 /** A group's header's items (§5.5); those that need running chats grey out when it has none. opts.areaWord: the
- * showing sheet's word for an area (City, Japan, Warcraft Town: area; Park: garden). */
+ * showing sheet's word for an area (City and Japan: area; Park: garden). */
 export function groupItems(g, running, opts = {}) {
   const none = running ? null : 'None of its chats are running';
   const word = opts.areaWord || 'area';

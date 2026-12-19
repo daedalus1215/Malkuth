@@ -1,4 +1,4 @@
-// The shared 3D renderer (public/solid/; built for Warcraft Town, spec §4, and used by Japan's modelled people): one
+// The shared 3D renderer (public/solid/; used by Japan's modelled people): one
 // for every 3D piece. Low-poly solids (boxes, cylinders, cones, spheres, rings, lathed profiles...) drawn by WebGL at
 // the map's exact projection into a small square of a canvas of its own, then laid on the map like a sprite. Lit in
 // Field guide's three light bands; each solid outlined in a darker shade of its own colour (its back faces pushed out a
@@ -78,7 +78,7 @@ export function solids() {
   try {
     shared = context();
   } catch (e) {
-    console.warn('Warcraft Town: no WebGL for the 3D renderer', e);
+    console.warn('3D renderer: no WebGL', e);
     shared = null;
   }
   return shared;

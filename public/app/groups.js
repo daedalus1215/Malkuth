@@ -27,7 +27,7 @@ const groups = () => store.groups || [];
 /** The group a chat (a live agent, a sleeper or a History row, by its session key) is in, or null. */
 const groupOf = (a) => (a?.key ? groups().find((g) => g.members.includes(a.key)) || null : null);
 const any = () => groups().length > 0;
-/** What the showing sheet calls an area: City, Japan and Warcraft Town say area, Park says garden. */
+/** What the showing sheet calls an area: City and Japan say area, Park says garden. */
 const areaWord = () => getTheme()?.copy?.area || 'area';
 const areaArticle = (word) => (word === 'garden' ? 'a' : 'an');
 const cloneSite = (at) => (Array.isArray(at) ? [at[0], at[1]] : null);

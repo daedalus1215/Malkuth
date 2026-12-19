@@ -28,7 +28,7 @@ function applyTheme(id, { persist = true } = {}) {
   store.theme = theme.id;
   if (persist) save('malkuth.theme', theme.id);
   document.documentElement.dataset.theme = theme.id;
-  document.documentElement.dataset.family = theme.family || theme.id; // themes that share a look (Japan and Warcraft Town wear City's)
+  document.documentElement.dataset.family = theme.family || theme.id; // themes that share a look (Japan wears City's)
   if (theme.sheet) document.documentElement.dataset.sheet = theme.sheet; // (Japan's era: japan.edo, japan.sengoku)
   else delete document.documentElement.dataset.sheet;
   themeSelect.value = theme.id;

@@ -40,7 +40,7 @@ const lorriesFor = (works, busy) => (works ? clamp(1 + busy, 1, R.lorry.most) : 
 
 /** n of a noun ([one, many]): "one bus", "14 cars". */
 const nOf = (n, [one, many]) => `${n === 1 ? 'one' : n} ${n === 1 ? one : many}`;
-/** A count said plainly: a whole number as it is, else to a tenth (Human's walkers are fewer after dark). */
+/** A count said plainly: a whole number as it is, else to a tenth. */
 const numSaid = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1));
 /** n of a noun as a sentence starts: "One bus", "14 cars", "No lorries". */
 const nCap = (n, noun) => (n ? nOf(n, noun).replace(/^one/, 'One') : `No ${noun[1]}`);

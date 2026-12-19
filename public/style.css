@@ -71,7 +71,7 @@ button.icon:hover { background: var(--hi-strong); border-color: var(--line); }
 #btn-music.off { opacity: 0.45; text-decoration: line-through; } /* the music turned off, in every theme that has some */
 select.theme {
   font: inherit; font-size: 12px; color: var(--muted); background: var(--hi); border: 1px solid var(--line); border-radius: var(--r-sm);
-  padding: 4px 6px; cursor: pointer; outline: none; max-width: 120px;
+  padding: 4px 6px; cursor: pointer; outline: none; min-width: 116px; max-width: 120px;
 }
 select.theme:hover, select.theme:focus { color: var(--text); border-color: var(--line-strong); }
 /* the open dropdown list: browsers paint it themselves and ignore gradient backgrounds, so give its rows a solid
@@ -1049,30 +1049,6 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --muted: #a9b1bf;
   --dim: #7a8292;
   --accent: #f6c343;
-}
-
-/* Warcraft Town (spec §9.1): City's dark-glass layout in a palette fixed per race, whatever the map's Palette. Human's:
-   deep Lordaeron-blue glass, gold lines and accent (#d9a53c), warm parchment text; the sky City's. Its light panels
-   are City's family rule (data-family="city"), with Human's own gold for the lines and accent. Titles in a serif; body
-   text stays in City's sans, the pointer the normal one */
-:root[data-sheet="wc3town.human"] {
-  --bg: #86c0ea;
-  --glass: rgba(20, 30, 52, 0.9);
-  --glass-strong: rgba(22, 33, 58, 0.96);
-  --line: rgba(217, 165, 60, 0.3);
-  --line-strong: rgba(217, 165, 60, 0.58);
-  --text: #f1e6cc;
-  --muted: #c2b494;
-  --dim: #8e846c;
-  --accent: #d9a53c;
-}
-:root[data-look="light"][data-family="city"][data-sheet="wc3town.human"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
-  --line: rgba(150, 104, 20, 0.28);
-  --line-strong: rgba(150, 104, 20, 0.52);
-  --accent: #b9831f;
-}
-:root[data-theme="wc3town"] :is(.brand, #empty .empty-title, #p-title, #keys-title, #options h2, #l-title) {
-  font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
 }
 
 /* Theme park: the panels stay dark for reading, in a deep fairground navy with candy-stripe red and gold for the lines */

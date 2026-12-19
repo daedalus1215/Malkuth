@@ -4,7 +4,7 @@
 // is and in what tint. Moved from City's light.js, unchanged.
 //
 // How the night is put on is the look's too (nightBy): City's way, each colour dimmed as it's drawn; or, for a sheet
-// whose buildings are baked by day (Warcraft Town), one multiply over the whole map after it's drawn (the theme's
+// whose buildings are baked by day, one multiply over the whole map after it's drawn (the theme's
 // drawLight: Field guide's drawNight), the lights on top (overNight). Under the multiply the sky is drawn so that it
 // comes out in its own colours, and a look with a dusk tint is warmed toward it at dusk and dawn.
 import { rgb, clamp } from '../draw.js';
