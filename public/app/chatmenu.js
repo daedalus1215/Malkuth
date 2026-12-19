@@ -26,7 +26,7 @@ const isPinned = (id) => pins.some((p) => p.id === id);
 const src = () => ({ byId: store.byId, sleepers: store.sleepers, rested: store.rested, history: store.history });
 
 /** What the showing sheet calls an agent's building: tower, machiya, yagura; a ride in the park. */
-/** A chat's building, in the showing sheet's word (§13): a ride, a tower, a machiya or yagura; a works on Warcraft Town's industrial lot. */
+/** A chat's building, in the showing sheet's word (§13): a ride, a tower, a machiya or yagura; a works on an industrial lot. */
 const buildingWord = (id = null) => (getTheme()?.id === 'park' ? 'ride'
   : getTheme()?.buildingWord?.(id != null ? world.ents.get(id) : null) || String(getTheme()?.copy?.agent || 'building').split(' · ')[0]);
 

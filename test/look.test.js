@@ -36,7 +36,7 @@ const PANELS = '#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet
 
 test('style.css: every light palette dresses the same panels', () => {
   const palettes = [...css.matchAll(/(:root\[data-look="light"\][^{]*?) :is\((#hud, [^)]*)\) \{\n\s*(?:color-scheme|--)/g)];
-  assert.ok(palettes.length >= 5, "the base palette, the plain one, the city, Warcraft Town's Human, the park");
+  assert.ok(palettes.length >= 4, "the base palette, the plain one, the city, the park");
   for (const [, root, list] of palettes) assert.equal(list, PANELS, root);
 });
 

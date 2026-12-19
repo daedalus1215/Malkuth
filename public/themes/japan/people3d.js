@@ -6,8 +6,8 @@
 //                        a sashimono banner on his back (white for the police).
 //   walker, peddler, fireman, okappiki: the townspeople, their kimono tinted on at draw time; a cap ('kasa', 'band', or
 //                        an arrest pole's name) on some.
-// Modelled as wc3town/js/human-figures.js models Human's peasant and footman (lathed limbs and torso, solids placed by seg/at
-// on the skeleton), on Field guide's Figure rig, but at the drawn figures' own slim proportions (figure.js SLIM) and
+// Modelled with lathed limbs and torso, solids placed by seg/at on the skeleton, on Field guide's Figure rig, but at the
+// drawn figures' own slim proportions (figure.js SLIM) and
 // scale: a rig unit is a map pixel (K 1), so a modelled figure stands exactly as tall as a drawn one (12px). Baked as
 // pose frames: 4 facings × 12 phases walking (its own gait, gait()), 1 standing. Night: the colours go through Field guide's dim() at bake time,
 // the darkness (and dusk's warmth) quantised into the bake key's band, so a few looks a figure cover the day.

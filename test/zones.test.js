@@ -48,7 +48,7 @@ test('the server keeps the new zones, refuses what is not one, and forgets a blo
 
 test('every sheet with zones offers all six, in its own words, each saying what the zone makes its agents', () => {
   const zoned = Object.entries(THEMES).filter(([, t]) => t.zones?.length);
-  assert.ok(zoned.length >= 3, `(City, Human and Japan at least: ${zoned.map(([k]) => k)})`);
+  assert.ok(zoned.length >= 2, `(City and Japan at least: ${zoned.map(([k]) => k)})`);
   for (const [name, t] of zoned) {
     assert.deepEqual(t.zones.map((z) => z.id), ZONE_IDS, name);
     for (const z of t.zones) assert.ok(z.label && z.title && z.says, `${name} ${z.id}: label, title and says`);
@@ -68,7 +68,7 @@ test("City: a zone with no buildings of its own yet hands out towers; industry's
 test('only industrial means industrial: the new zones never make works offices, estates, power or lorry yards', () => {
   const src = (f) => fs.readFileSync(path.join(import.meta.dirname, '..', f), 'utf8');
   const files = ['public/themes/city.js', 'public/themes/city/js/block.js', 'public/themes/city/js/streets.js', 'public/themes/city/js/zoning.js',
-    'public/themes/wc3town.js', 'public/themes/japan/edo.js', 'public/themes/japan/sengoku.js', 'public/themes/japan/scenery.js',
+    'public/themes/japan/edo.js', 'public/themes/japan/sengoku.js', 'public/themes/japan/scenery.js',
     'public/themes/japan/ambience.js', 'public/townflow/power.js', 'public/townflow/country.js'];
   for (const f of files) {
     for (const m of src(f).matchAll(/zoneOf\([^)]*\)\s*([!=]==)\s*'([a-z]+)'/g)) assert.equal(m[2], 'industry', `${f}: ${m[0]}`);

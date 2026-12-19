@@ -1,10 +1,9 @@
-// Warcraft Town's figures, their sums (spec §4, §18), shared by every race and kept in public/solid/ because Japan's
-// modelled people bake their frames by the same facings: what wc3town/js/figures.js works out without WebGL, so it can
+// The shared figures' sums (public/solid/), used by Japan's modelled people's 3D figures: what works without WebGL, so it can
 // be tested on its own. A figure is Field guide's Figure rig (fieldguide/figure.js rig(), the WC3 prototype's skeleton)
 // at the prototype worker's own proportions, posed, and baked as pose frames: 4 facings × 8 phases a pose. Here: the
 // motions a pose is made of and their clocks, facing and phase quantised to a frame, the frame's bake-key parts, and
-// figureSet, which takes a race's figures (its kinds, their poses, and what each holds) and gives back its frames and
-// the skeleton each is modelled on. Human's are wc3town/js/human-figures-plan.js.
+// figureSet, which takes a figure set (its kinds, their poses, and what each holds) and gives back its frames and
+// the skeleton each is modelled on.
 //
 //   const F = figureSet({ kinds, poses, holds, dress });
 //   const fr = F.frameOf({ kind: 'peasant', pose: 'walk', facing: heading, dist });  // → { kind, pose, phase, facing }
@@ -63,7 +62,7 @@ export const heading = (dx, dy) => Math.atan2(dy, dx);
 /**
  * The frame's bake-key parts (bake-math.js lookParts): subject (its kind), band (its team colour; ''
  * when the team is drawn on at draw time, so the eight teams share one frame), stage (its pose), phase, facing; and
- * seasonless, not in the key: a figure takes no snow (wc3town/js/season.js).
+ * seasonless, not in the key: a figure takes no snow.
  */
 export function figureParts({ kind, pose, phase, facing }, team = '') {
   return { subject: kind, band: team, stage: pose, phase, facing: String(facing), seasonless: true };

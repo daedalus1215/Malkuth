@@ -140,7 +140,7 @@ function townTheme(sheet, { ambienceOn = () => true, seen = () => null } = {}) {
     setLand: (v) => capLand(v === 'grows' ? Infinity : v),
     /** The map key (Shift+K: key.js): each signal on the map and what it means, in the sheet's words, by section. */
     mapKey() { return mapKeyOf(sheet.mapKey, this.state); },
-    /** The showing sheet's name, for the key's title (a theme of several: Japan's Edo, Warcraft Town's Human). */
+    /** The showing sheet's name, for the key's title (a theme of several: Japan's Edo). */
     sheetLabel: sheet.label,
     /** An agent's card's lines about its building (ent e): its state sign now, its step on its ladder and the crane (key.js). */
     agentSigns(e) { return agentSigns(e, sheet.mapKey, hooks.growthOf?.(e) ?? { ladder: sheet.ladder, sign: true }); },

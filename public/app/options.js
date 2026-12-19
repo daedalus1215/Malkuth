@@ -19,10 +19,9 @@ import { setPromptDays, setSavedOrder } from './promptpop.js';
 const ERA_ARIA = "Era: which of the theme's times the town is drawn in";
 const AMBIENCE_HINT = 'now and then a sound of the town: a bell, a peddler, the night watch'; // (Japan's, the first)
 /**
- * A theme with a sheet for each of its times or races (Japan's eras, Warcraft Town's races): its row under Theme
- * (Era, or what the theme calls it: sheetChoice), the sheet's own section, and Ambience in Sound; else none. A choice
- * of one says nothing, so the row shows only with two or more (Warcraft Town's Race, while only Human's built); the
- * section only when the sheet has settings of its own.
+ * A theme with a sheet for each of its times (Japan's eras): its row under Theme (Era, or what the theme calls it:
+ * sheetChoice), the sheet's own section, and Ambience in Sound; else none. A choice of one says nothing, so the row
+ * shows only with two or more; the section only when the sheet has settings of its own.
  */
 function eraChoice() {
   const t = getTheme();
@@ -36,8 +35,6 @@ function eraChoice() {
   $('#o-musicorder-wrap').hidden = !t.setMusicOrder; // (Japan's Tunes: which plays when)
   if (t.setMusicOrder) f.musicOrder.value = t.musicOrder();
   $('#o-ambience-hint').textContent = `· ${t.ambienceHint || AMBIENCE_HINT}`;
-  $('#o-tiersound-wrap').hidden = !t.setTierSound; // (Warcraft Town's: a fanfare)
-  if (t.setTierSound) f.tierSound.checked = t.tierSound();
   if (!eras) return;
   $('#o-era-name').textContent = t.sheetChoice?.label || 'Era';
   f.era.setAttribute('aria-label', t.sheetChoice?.aria || ERA_ARIA);
@@ -50,7 +47,7 @@ function eraChoice() {
     s.choices.map(choice(s)).join('')}</select></label>`).join('');
 }
 
-/** A town's (City's, Japan's, Warcraft Town's): Detail zoomed out, Land and the News ticker; else none of them. */
+/** A town's (City's, Japan's): Detail zoomed out, Land and the News ticker; else none of them. */
 function townChoice() {
   const t = getTheme();
   const f = $('#options-form');
@@ -188,7 +185,6 @@ function bindOptions() {
     }
     if (e.target === f.ambience) getTheme().setAmbience?.(f.ambience.checked);
     if (e.target === f.musicOrder) getTheme().setMusicOrder?.(f.musicOrder.value); // (from the next tune on)
-    if (e.target === f.tierSound) getTheme().setTierSound?.(f.tierSound.checked);
     if (e.target === f.theme && f.theme.value !== store.theme) {
       applyTheme(f.theme.value);
       unlockAudio();
