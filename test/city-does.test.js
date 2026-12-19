@@ -1,7 +1,7 @@
 // What each piece in the city does (public/themes/city/js/does.js, read through Town flow's does.js): every kind in
 // City's Build menu has a line; its card and its Build menu button say the same one, from the one table; the live
 // lines say what it shows now (the stadium's score, who's at the café, a station's board, a stop by no street); and
-// under Japan's eras a City piece says the era's line (test/sheets-does.test.js has the eras' and Human's tables).
+// under Japan's eras a City piece says the era's line (test/sheets-does.test.js has the eras' tables).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

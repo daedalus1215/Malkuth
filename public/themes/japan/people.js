@@ -1,5 +1,5 @@
 // Japan's People setting: drawn, modelled, or modelled unlined, as the era worn sets it, and the way every
-// Japanese figure is drawn under it: Field guide's flat figure, or the 3D one baked through Warcraft Town's bake cache
+// Japanese figure is drawn under it: Field guide's flat figure, or the 3D one baked through the shared bake cache
 // (people3d.js, loaded the first time it's asked for: drawn Japan never loads three.js). Until it's loaded, or with
 // no WebGL, the drawn figure stands in. And its Police setting: how the police come.
 import { TW, TH } from '../../draw.js';

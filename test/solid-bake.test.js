@@ -1,7 +1,6 @@
-// Warcraft Town's bake cache (spec §18): its sums. The bake key, the zoom step a look is baked
+// The shared bake cache's sums (public/solid/): the bake key, the zoom step a look is baked
 // at, the stand-in rule (the same look at another step, else the nearest phase, else the silhouette: never a blank),
-// the 64 MB cache's accounting and eviction, the crop, and the queue spreading bakes over frames. (What it draws and
-// how long it takes is measured in the browser: public/themes/wc3town/test-bake.html.)
+// the 64 MB cache's accounting and eviction, the crop, and the queue spreading bakes over frames.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inkZoom, lineWidth } from '../public/fieldguide/ink.js';
@@ -11,7 +10,7 @@ import {
   BakeCache, BakeQueue, localBounds, projectBounds, cropPlace, massBox,
 } from '../public/solid/bake-math.js';
 
-test('wc3town bake: Park\'s limits and the 3D bake\'s sizes', () => {
+test('bake: Park\'s limits and the 3D bake\'s sizes', () => {
   assert.deepEqual(STEPS, [0.5, 1, 2, 3]);
   assert.equal(CACHE_BYTES, 64 * 1024 * 1024);
   assert.equal(BUDGET_MS, 4);
@@ -19,7 +18,7 @@ test('wc3town bake: Park\'s limits and the 3D bake\'s sizes', () => {
   assert.ok(FRAME_SOLIDS >= PART);
 });
 
-test('wc3town bake: the step at or over the view\'s zoom, never under it, topping out at 3', () => {
+test('bake: the step at or over the view\'s zoom, never under it, topping out at 3', () => {
   const cases = [[0.25, 0.5], [0.5, 0.5], [0.51, 1], [0.8, 1], [1, 1], [1.0000001, 1], [1.3, 2], [1.6, 2], [2, 2], [2.2, 3], [2.6, 3], [3, 3], [4, 3]];
   for (const [z, s] of cases) assert.equal(stepFor(z), s, `zoom ${z}`);
   for (let z = 0.3; z <= 3; z += 0.01) assert.ok(stepFor(z) >= z - 1e-6, `zoom ${z.toFixed(2)}: scaled down, never up`);
@@ -27,7 +26,7 @@ test('wc3town bake: the step at or over the view\'s zoom, never under it, toppin
   assert.equal(stepFor(NaN), 1);
 });
 
-test('wc3town bake: a step\'s line is Field guide\'s at that zoom', () => {
+test('bake: a step\'s line is Field guide\'s at that zoom', () => {
   for (const z of [...STEPS, 0.8, 1.45, 2.6]) {
     inkZoom(z);
     assert.ok(Math.abs(lineAt(z, LINE) - lineWidth(LINE)) < 1e-12, `zoom ${z}`);
@@ -35,7 +34,7 @@ test('wc3town bake: a step\'s line is Field guide\'s at that zoom', () => {
   inkZoom(1);
 });
 
-test('wc3town bake: the key holds subject, band, zoom step, stage, phase, facing and season', () => {
+test('bake: the key holds subject, band, zoom step, stage, phase, facing and season', () => {
   const p = { subject: 'tower', band: '#2a5cff', stage: '3-5', phase: 2, facing: 'ne', season: 'winter' };
   const k = bakeKey(p, 2, 1);
   assert.equal(k, 'tower|#2a5cff|3-5|2|ne|winter@2x1');
@@ -65,7 +64,7 @@ test('wc3town bake: the key holds subject, band, zoom step, stage, phase, facing
 const img = (p, step, bytes = 100, extra = {}) => ({ ...lookParts(p), step, bytes, ...extra });
 const put = (c, p, step, bytes) => c.set(bakeKey(p, step), img(p, step, bytes));
 
-test('wc3town bake: the cache counts its bytes and drops the least recently used past its cap', () => {
+test('bake: the cache counts its bytes and drops the least recently used past its cap', () => {
   const gone = [];
   const c = new BakeCache(1000, (e) => gone.push(e.key));
   const a = { subject: 'a' }, b = { subject: 'b' }, d = { subject: 'd' }, e = { subject: 'e' };
@@ -91,7 +90,7 @@ test('wc3town bake: the cache counts its bytes and drops the least recently used
   c.clear(); assert.equal(c.size, 0); assert.equal(c.bytes, 0);
 });
 
-test('wc3town bake: a zoom sweep\'s worth of looks stays under 64 MB, evicting the oldest steps', () => {
+test('bake: a zoom sweep\'s worth of looks stays under 64 MB, evicting the oldest steps', () => {
   const c = new BakeCache();
   // thirteen looks at four steps, each image 3 MB: 156 MB asked of a 64 MB cache
   for (const s of STEPS) for (let i = 0; i < 13; i++) put(c, { subject: `t${i}` }, s, 3 * 2 ** 20);
@@ -101,7 +100,7 @@ test('wc3town bake: a zoom sweep\'s worth of looks stays under 64 MB, evicting t
   assert.ok([...c.map.values()].every((e) => e.step >= 2), 'the oldest (the smallest steps here) went first');
 });
 
-test('wc3town bake: what was drawn in the last IN_VIEW_FRAMES frames stays, the cache going over its cap meanwhile', () => {
+test('bake: what was drawn in the last IN_VIEW_FRAMES frames stays, the cache going over its cap meanwhile', () => {
   const gone = [];
   const c = new BakeCache(1000, (e) => gone.push(e.key), { inView: IN_VIEW_FRAMES });
   const a = { subject: 'a' }, b = { subject: 'b' }, d = { subject: 'd' };
@@ -124,7 +123,7 @@ test('wc3town bake: what was drawn in the last IN_VIEW_FRAMES frames stays, the 
   assert.equal(c.bytes, 800); assert.equal(c.evictions, 1);
 });
 
-test('wc3town bake: past CACHE_CEILING times the cap, what\'s in view goes too, least recently used first', () => {
+test('bake: past CACHE_CEILING times the cap, what\'s in view goes too, least recently used first', () => {
   const gone = [];
   const c = new BakeCache(1000, (e) => gone.push(e.key), { inView: IN_VIEW_FRAMES });
   assert.equal(c.ceiling, 1000 * CACHE_CEILING);
@@ -138,14 +137,14 @@ test('wc3town bake: past CACHE_CEILING times the cap, what\'s in view goes too, 
   assert.equal(c.bytes, c.ceiling);
 });
 
-test('wc3town bake: with no inView (the default), the cap is hard, as it always was', () => {
+test('bake: with no inView (the default), the cap is hard, as it always was', () => {
   const c = new BakeCache(1000);
   c.frame = 3;
   put(c, { subject: 'a' }, 1, 600); put(c, { subject: 'b' }, 1, 600);
   assert.equal(c.size, 1); assert.equal(c.evictions, 1);
 });
 
-test('wc3town bake: the stand-in is the same look at the nearest other step, larger on a tie', () => {
+test('bake: the stand-in is the same look at the nearest other step, larger on a tie', () => {
   const c = new BakeCache();
   const t = { subject: 'tower', band: 'blue', stage: 3 };
   assert.equal(c.standIn(t, 2), null, 'nothing baked: the silhouette');
@@ -162,7 +161,7 @@ test('wc3town bake: the stand-in is the same look at the nearest other step, lar
   assert.equal(other.standIn(t, 2), null);
 });
 
-test('wc3town bake: a phase not baked yet: the nearest phase of its loop already baked, never a blank', () => {
+test('bake: a phase not baked yet: the nearest phase of its loop already baked, never a blank', () => {
   const c = new BakeCache();
   const crystal = (phase) => ({ subject: 'crystal', band: '', phase });
   put(c, crystal(3), 1); put(c, crystal(20), 1); put(c, crystal(6), 2);
@@ -182,7 +181,7 @@ test('wc3town bake: a phase not baked yet: the nearest phase of its loop already
   for (let ph = 0; ph < 24; ph++) assert.ok(c.standIn(crystal(ph), 1, 24) || c.has(bakeKey(crystal(ph), 1)));
 });
 
-test('wc3town bake: a look\'s image is cropped to its solids projected, outline and all', () => {
+test('bake: a look\'s image is cropped to its solids projected, outline and all', () => {
   const at = { B: 100, cy: -70 }, px = squarePx(100, 2, 1), P = projection(at);
   const unit = { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] };
   // a 20 × 20 × 40 box standing on the anchor
@@ -220,7 +219,7 @@ function frames(q, n = 100, ask = () => {}) {
   return out;
 }
 
-test('wc3town bake: a castle-sized look is baked in parts of 40 solids, one a frame, then copied out', () => {
+test('bake: a castle-sized look is baked in parts of 40 solids, one a frame, then copied out', () => {
   const q = new BakeQueue();
   q.add('castle', 523, 0);
   const f = frames(q, 100, (now) => q.seen('castle', now));
@@ -234,7 +233,7 @@ test('wc3town bake: a castle-sized look is baked in parts of 40 solids, one a fr
   assert.equal(f.at(-1)[0].kind, 'finish');
 });
 
-test('wc3town bake: a frame bakes at most its solids; small looks whole, beside the big look\'s one part', () => {
+test('bake: a frame bakes at most its solids; small looks whole, beside the big look\'s one part', () => {
   const q = new BakeQueue({ frame: 120, part: 40 });
   q.add('castle', 523, 0);
   const towers = Array.from({ length: 12 }, (_, i) => `tower${i}`);
@@ -249,7 +248,7 @@ test('wc3town bake: a frame bakes at most its solids; small looks whole, beside 
   assert.ok(f.length <= 16, `${f.length} frames: the towers ride along beside the castle`);
 });
 
-test('wc3town bake: one big look at a time in the render target; a look the view left is dropped', () => {
+test('bake: one big look at a time in the render target; a look the view left is dropped', () => {
   const q = new BakeQueue();
   q.add('castleA', 200, 0); q.add('castleB', 200, 0);
   let s = q.next(q.frame, 1); assert.equal(s.key, 'castleA'); q.done(s);
@@ -270,7 +269,7 @@ test('wc3town bake: one big look at a time in the render target; a look the view
   assert.deepEqual(f.map((st) => st.map((x) => x.key)), [['a', 'c'], ['b']]);
 });
 
-test('wc3town bake: a look with no silhouette of its own stands in as one box round most of its volume, in its main colour', () => {
+test('bake: a look with no silhouette of its own stands in as one box round most of its volume, in its main colour', () => {
   const unit = { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] };
   const boxAt = (c, s, material) => ({ ...unit, material, M: [s[0], 0, 0, 0, 0, s[1], 0, 0, 0, 0, s[2], 0, c[0], c[1], c[2], 1] });
   const tower = [
@@ -285,7 +284,7 @@ test('wc3town bake: a look with no silhouette of its own stands in as one box ro
   assert.equal(massBox([]), null);
 });
 
-test('wc3town bake: a tinted copy grows its look in the cache, which drops the least recently used to stay under its cap', () => {
+test('bake: a tinted copy grows its look in the cache, which drops the least recently used to stay under its cap', () => {
   const dropped = [];
   const c = new BakeCache(1000, (e) => dropped.push(e.key));
   c.set('a', { subject: 'a', bytes: 300, step: 1, phase: 0 });

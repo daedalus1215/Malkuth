@@ -499,7 +499,7 @@ right-click; a right or middle drag still moves the map.
 ## Seasons
 
 The park goes through the year: spring from March, summer from June, autumn from September, winter from
-December, or one season always (Options → Season, which Warcraft Town's Human lands share; `?season=winter` in the
+December, or one season always (Options → Season; `?season=winter` in the
 address for a look). Only winter's snow on the buildings and the Christmas tree are
 rendered for it; the rest is the summer's, recoloured or drawn over:
 

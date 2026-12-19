@@ -133,7 +133,7 @@ function occupied() {
 /** The ground what's kept but not drawn here takes up: [x0, y0, x1, y1] each (still taken, for every placement). */
 const hiddenGround = () => shownBy().groundOf(HIDDEN);
 /**
- * What one kept but not drawn here is called: its own name with the note ("Pylon · not drawn in Human"), a footbridge
+ * What one kept but not drawn here is called: its own name with the note ("Pylon · not drawn in Sengoku"), a footbridge
  * over a street too, though it has a counterpart here (the worn sheet's cross only the river).
  */
 function hiddenName(it) {

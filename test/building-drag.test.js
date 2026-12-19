@@ -1,7 +1,7 @@
 // The building drag (docs/specs/chat-list.md §7–§9, world/lift.js): a chat's building held still 350 ms lifts, with
 // the selection on its lot; let go on its lot's ground it moves (kept as a site, all or nothing for a set), on another
 // chat's building the two are grouped (the drop rules), anywhere else, or Esc, it goes back, silently. Each sheet's
-// move: the flow's for City, Japan and Warcraft Town, the ride's for Park; and a move undone.
+// move: the flow's for City and Japan, the ride's for Park; and a move undone.
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -225,13 +225,11 @@ test('the flow\'s move: the rest of a lifted set stands nowhere; a building\'s f
 });
 
 test('every sheet moves a chat\'s building: the town sheets by the flow, Park its ride; and puts it back', async () => {
-  for (const id of ['city', 'japan', 'wc3town', 'park']) {
+  for (const id of ['city', 'japan', 'park']) {
     setTheme(id);
     const th = getTheme();
     for (const k of ['agentSiteAt', 'moveAgent', 'agentFootprint', 'agentPlaceOf', 'restoreAgentPlace']) assert.equal(typeof th[k], 'function', `${id} ${k}`);
   }
-  setTheme('wc3town');
-  assert.deepEqual([getTheme().buildingWord({ works: true }), getTheme().buildingWord({}), getTheme().buildingWord(null)], ['works', 'tower', 'tower']);
   // Park: its ride, kept in its ride record; Undo takes it off again
   const { PLACED } = await import('../public/themes/park/js/placement.js');
   setTheme('park');

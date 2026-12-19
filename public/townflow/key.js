@@ -1,7 +1,7 @@
 // Town flow's map key: one panel listing each signal on the map and what it means, opened by Shift+K. Which
 // signals there are, their order and the sections they're in are the flow's; what each one is called and what it
 // says is the showing sheet's (spec §3.4: words are sheet data), so City's beacon is Edo's lantern, Sengoku's jewel
-// and Human's state signs. A sheet hands in its table (mapKey: { signal: { sign, says } }), built over City's where
+// and Sengoku's jewel. A sheet hands in its table (mapKey: { signal: { sign, says } }), built over City's where
 // its signal is the same (a sheet on City's hooks spreads City's table); a signal it hasn't got is null, and isn't
 // listed. The agents' states are a row each, in the state's own colour and label (the sheet's), with what its sign
 // does then: mapKey.states: { state: what the sign does }, a state left out not listed.

@@ -3,9 +3,8 @@
 import park from './park.js';
 import city from './city.js';
 import japan from './japan.js';
-import wc3town from './wc3town.js';
 
-export const THEMES = { park, city, japan, wc3town };
+export const THEMES = { park, city, japan };
 export const DEFAULT_THEME = 'city';
 
 export function themeById(id) {

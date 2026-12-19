@@ -421,7 +421,7 @@ const panelHooks = {
     const what = part === 'kind' ? (r.works ? 'It' : 'Its tower') : 'Its crown';
     toast(r.chosen ? `${what} is now ${r.title}` : `${what} is ${r.title} again, as its block gives it`);
   },
-  // (a theme whose card names an agent's building: Warcraft Town's tower by its tier)
+  // (a theme whose card names an agent's building by its tier)
   buildingLine: (a) => getTheme().buildingLine?.({ ...(world.ents.get(a.id) || { id: a.id }), a }) || null,
   // (a theme where an agent's building can be moved about its block: Town flow's; the park's ride is moved by its
   // card's Build, so its panel has no Move)

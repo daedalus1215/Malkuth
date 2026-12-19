@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The drift check: City (and Japan's eras, and Warcraft Town's Human) drawn from a made-up map at fixed clocks and zooms, and the notes a scripted session plays,
+// The drift check: City (and Japan's eras) drawn from a made-up map at fixed clocks and zooms, and the notes a scripted session plays,
 // compared with what's committed in test/golden/, exactly (zero pixel tolerance, every note).
 //
 //   node tools/golden/golden.mjs            check: exits 1, naming what differs, if anything does
@@ -56,33 +56,6 @@ const SHOTS = [
   { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.japan.edo.keep': 'base' } },
   // the four new zones, each ward's yard piece (yards.js)
   ...['edo', 'sengoku'].map((era) => ({ name: `japan-${era}-zones`, theme: `japan&era=${era}`, t: at(12), zones: ZONED })),
-  // Warcraft Town's Human, drawn with its 3D bakes: in a browser of its own with WebGL on the CPU (gl: SwiftShader;
-  // the shots above keep theirs, with no WebGL, so they don't move), each taken once the bake queue is empty. Each in a
-  // browser context of its own. The page's camera at every clock; palettes B and C; close by day
-  // and night (towers and signs); the industrial block (works, the castle's yard); far (zoom step 0.5); the Hall ring
-  // by ring; a red castle; each season; and another seed.
-  ...[
-    { name: 'wc3town-human-day', t: at(12) },
-    { name: 'wc3town-human-dusk', t: at(19.25) },
-    { name: 'wc3town-human-night', t: at(23) },
-    { name: 'wc3town-human-b', t: at(12), kept: { 'malkuth.wc3town.human.palette': 'B' } },
-    { name: 'wc3town-human-c', t: at(12), kept: { 'malkuth.wc3town.human.palette': 'C' } },
-    { name: 'wc3town-human-close-day', t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
-    { name: 'wc3town-human-close-night', t: at(23), look: { agent: 'claude:alpha-1', z: 2 } },
-    { name: 'wc3town-human-industry', t: at(12), look: { agent: 'claude:beta-1', z: 2 } },
-    { name: 'wc3town-human-far', t: at(12), look: { agent: 'claude:alpha-1', z: 0.5 } },
-    { name: 'wc3town-human-rings', t: at(12), kept: { 'malkuth.wc3town.human.hall': 'rings' } },
-    { name: 'wc3town-human-colour', t: at(12), look: { agent: 'claude:alpha-1', z: 2 }, kept: { 'malkuth.wc3town.human.castleColour': 'red' } },
-    ...['spring', 'autumn', 'winter'].map((season) => ({ name: `wc3town-human-${season}`, t: at(12), kept: { 'malkuth.season': season } })),
-    { name: 'wc3town-human-winter-night', t: at(23), kept: { 'malkuth.season': 'winter' } },
-    { name: 'wc3town-human-seed2', t: at(12), seed: 2 },
-    { name: 'wc3town-human-zones', t: at(12), zones: ZONED }, // (the four quarters)
-    { name: 'wc3town-human-zones-close', t: at(12), zones: ZONED, look: { agent: 'claude:alpha-1', z: 2 } },
-    // its area on the fixture: day, close on its building, and one map view
-    { name: 'wc3town-human-area', t: at(12), area: true },
-    { name: 'wc3town-human-area-close', t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
-    { name: 'wc3town-human-area-view', t: at(12), area: true, view: 'tokens' },
-  ].map((s) => ({ ...s, theme: 'wc3town', isolated: true, gl: true })),
   // Areas: City and each of Japan's eras (day, close on its building in the area, and one map view)
   ...['city', 'japan-edo', 'japan-sengoku'].flatMap((sheet) => {
     const [theme, era] = sheet.split('-');
@@ -127,67 +100,9 @@ async function aim(tab, look) {
   })()`);
 }
 
-/**
- * Warcraft Town's 3D modules, in step with the frames. The theme loads each the first time it's drawn
- * (wc3town.js lazy(), each race's from its sheet's art: wc3town/human.js), by import(), and takes it up when that resolves: a task, not a microtask, and the frozen page's
- * step() runs its frames as microtasks only (nothing loading, it never waits), so a module asked for mid-step would come
- * in whenever the runner next paused, riding on how the run was split, not on the frames. So, once the page has settled
- * and before any frame: every module the theme lazy-loads (read from its races' sheets, each () => import() there, so
- * a new one is waited for too) is loaded here, and window.__wc3town3d.step(n) steps n frames, each followed by an import() of all of them:
- * done only once any the theme asked for in that frame has resolved (and the theme's taken it up, its asking first).
- * Each module then comes in the frame after its first is drawn, on every run.
- */
-async function load3d(tab, name) {
-  const n = await tab.ev(`(async () => {
-    const theme = '/themes/wc3town.js', src = await (await fetch(theme)).text();
-    const sheets = [...src.matchAll(/^import[^;]*from '\\.\\/(wc3town\\/[\\w-]+\\.js)';/gm)].map((m) => '/themes/' + m[1]); // (its races' sheets, and its keys)
-    const urls = [];
-    for (const f of [theme, ...sheets]) {
-      const text = f === theme ? src : await (await fetch(f)).text();
-      for (const m of text.matchAll(/\\(\\) => import\\('(\\.\\/[\\w/-]+\\.js)'\\)/g)) urls.push(new URL(m[1], location.origin + f).pathname);
-    }
-    const all = () => Promise.all(urls.map((u) => import(u)));
-    await all();
-    window.__wc3town3d = { async step(n = 1) { for (let i = 0; i < n; i++) { await __golden.step(1); await all(); } } };
-    return urls.length;
-  })()`);
-  if (!n) throw new Error(`${name}: no 3D modules found in Warcraft Town's sheets`);
-}
-
-/**
- * Warcraft Town's bakes settled: frames stepped (a 60th of a second each: with the clock held, the map isn't
- * drawn again, so nothing bakes) until its bake cache's queue (bakery.js bakeStats(), set as window.__wc3townBakes in a
- * golden page only) is empty and nothing new has been asked for, baked or stood in for over a few frames. The clock is
- * frozen, so no frame's baking is cut short by its budget: how many solids a frame bakes decides how many frames it
- * takes, the same on every run. Fails, naming the shot, if it never empties.
- */
-async function settleBakes(tab, name, { cap = 4000, quiet = 4 } = {}) {
-  const r = await tab.ev(`(async () => {
-    const bakeStats = window.__wc3townBakes;
-    if (!bakeStats) return { error: 'no __wc3townBakes: the page never loaded bakery.js' };
-    const sig = (s) => [s.queued, s.bakes, s.parts, s.standIns.step, s.standIns.silhouette, s.images].join(',');
-    let last = null, still = 0, s = null;
-    for (let i = 0; i < ${cap}; i++) {
-      await __wc3town3d.step(1);
-      s = bakeStats();
-      if (!s) return { error: 'no bakery: nothing was baked (no WebGL in this browser, or no model drawn)' };
-      const now = sig(s);
-      // (empty, and the same over the last few frames: nothing new asked for; a look still stood in for asks again each frame)
-      still = s.queued === 0 && now === last ? still + 1 : 0;
-      last = now;
-      if (still >= ${quiet}) return { frames: i + 1, images: s.images };
-    }
-    return { error: 'the bake queue never emptied (' + s.queued + ' queued after ${cap} frames)' };
-  })()`);
-  if (r.error) throw new Error(`${name}: ${r.error}`);
-  return r;
-}
-
 async function shoot(browser, port, s) {
   const tab = await frozenTab(browser, `http://127.0.0.1:${port}/?theme=${s.theme}`, s.t, s.kept, { seed: s.seed, isolated: s.isolated });
-  if (s.gl) await load3d(tab, s.name);
-  const step = s.gl ? '__wc3town3d.step' : '__golden.step';
-  await tab.ev(`${step}(120)`); // (two seconds: the camera's fit, the first frames' caches)
+  await tab.ev('__golden.step(120)'); // (two seconds: the camera's fit, the first frames' caches)
   await aim(tab, s.look);
   if (s.view) {
     await tab.ev(`(async () => {
@@ -197,8 +112,7 @@ async function shoot(browser, port, s) {
       malkuth.world.wake?.();
     })()`);
   }
-  await tab.ev(`${step}(60)`);
-  if (s.gl) await settleBakes(tab, s.name);
+  await tab.ev('__golden.step(60)');
   const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   await tab.close();
   return Buffer.from(data, 'base64');
@@ -258,19 +172,13 @@ async function cueLog(browser, port, query = '?theme=city', isolated = false) {
 const stub = await start(0);
 const browser = await launch({ width: W, height: H, gpu: false });
 console.log(`browser: pid ${browser.pid}`);
-// (Warcraft Town's: WebGL through SwiftShader, on the CPU, never the GPU; launched only when a gl shot is drawn)
-let glBrowser = null;
-const glFor = async () => {
-  if (!glBrowser) { glBrowser = await launch({ width: W, height: H, gpu: false, webgl: 'swiftshader' }); console.log(`browser (SwiftShader WebGL): pid ${glBrowser.pid}`); }
-  return glBrowser;
-};
 const failed = [];
 try {
   for (const s of SHOTS) {
     if (only && !only.has(s.name)) continue;
     stub.zone(s.zones);
     stub.area(s.area);
-    const png = await shoot(s.gl ? await glFor() : browser, stub.port, s);
+    const png = await shoot(browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
     if (opt.update) { fs.mkdirSync(BASE, { recursive: true }); fs.writeFileSync(file, png); console.log(`wrote ${path.relative(ROOT, file)}`); continue; }
@@ -280,11 +188,9 @@ try {
     if (c.diff) fs.writeFileSync(path.join(OUT, `${s.name}.diff.png`), encode(c.diff));
     failed.push(c.size ? `${s.name}: ${c.pixels} pixels differ, in [${c.box.join(', ')}] (see ${path.join(OUT, s.name)}.diff.png)` : `${s.name}: a different size`);
   }
-  // the cue logs: City's (as it always was: cues), each of Japan's eras' (spec §5.7: each era's recorded as its baseline),
-  // and Warcraft Town's Human's, in a browser of its own as its shots are
+  // the cue logs: City's (as it always was: cues), and each of Japan's eras' (spec §5.7: each era's recorded as its baseline)
   for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'],
-    ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log'],
-    ['wc3town-human-cues', '?theme=wc3town&race=human', 'wc3town-human-cues.log', true]]) { // (Warcraft Town's Human: its spec's §13 table, all synthesized and logged)
+    ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log']]) {
     if (only && !only.has(name)) continue;
     stub.zone(null);
     stub.area(false);
@@ -301,7 +207,6 @@ try {
     }
   }
 } finally {
-  await glBrowser?.close();
   await browser.close();
   await stub.close();
 }

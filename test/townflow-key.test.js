@@ -1,5 +1,5 @@
 // Town flow's map key (townflow/key.js, read through each sheet's table): every signal on the map, in the showing
-// sheet's words (City's beacon, Edo's lantern, Sengoku's jewel, Human's state signs), each agent state a row in its own
+// sheet's words (City's beacon, Edo's lantern, Sengoku's jewel), each agent state a row in its own
 // colour; an agent's card says what its building's sign shows now and how far up its ladder it is (no sign on a
 // pagoda, no crane on a works); and the Traffic card a car, bus or lorry opens says how many and why, by the rush rule
 // (a few, plus some for each agent at work, plus the land), in the sheet's nouns. Shift+K opens it: free in keyboard.js.
@@ -23,7 +23,7 @@ const { LADDER } = await import('../public/themes/city/js/tower.js');
 const { keySections } = await import('../public/keys.js');
 
 const SHEETS = [['city', () => setTheme('city')], ['japan.edo', () => { THEMES.japan.setEra('edo'); setTheme('japan'); }],
-  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }], ['wc3town.human', () => setTheme('wc3town')]];
+  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }]];
 const signs = (theme) => theme.mapKey().flatMap((s) => s.rows.map((r) => r.sign));
 
 test('map key: each sheet lists its own signals, in the flow\'s sections and order, each with something said', () => {
@@ -39,10 +39,9 @@ test('map key: each sheet lists its own signals, in the flow\'s sections and ord
   assert.ok(seen.city.includes('Beacon on a tower\'s roof') && seen.city.includes('Crane on a roof') && seen.city.includes('White vans at a tower\'s door'));
   assert.ok(seen['japan.edo'].includes('Lantern on a pole off a townhouse\'s roof') && !seen['japan.edo'].includes('Beacon on a tower\'s roof'), 'Edo\'s lantern, not City\'s beacon');
   assert.ok(seen['japan.sengoku'].includes('Jewel on a turret\'s top'));
-  assert.ok(seen['wc3town.human'].includes('Signs over a tower') && !seen['wc3town.human'].includes('Bubble over a building'), 'Human\'s signs stand for the beacon and the bubbles');
-  for (const id of ['japan.edo', 'japan.sengoku', 'wc3town.human']) assert.ok(!seen[id].includes('Goods trains'), `${id} keeps no railway`);
+  for (const id of ['japan.edo', 'japan.sengoku']) assert.ok(!seen[id].includes('Goods trains'), `${id} keeps no railway`);
   assert.ok(seen['japan.edo'].includes('Townspeople on the paths') && seen['japan.sengoku'].includes('Townspeople on the paths'), 'Japan\'s eras walk the paths');
-  assert.ok(seen['japan.edo'].includes('The sumo ring\'s cheer') && seen['wc3town.human'].includes('The tournament lists\' crowd'));
+  assert.ok(seen['japan.edo'].includes('The sumo ring\'s cheer'));
 });
 
 test('map key: each agent state a row in the sheet\'s colour and label, in the flow\'s order', () => {
@@ -53,9 +52,6 @@ test('map key: each agent state a row in the sheet\'s colour and label, in the f
   assert.deepEqual(rows.map((r) => r.sign), STATE_ORDER.map((s) => t.state[s].label), 'every state, in Edo\'s words');
   assert.equal(rows[3].sign, 'Calls for you');
   assert.equal(rows[3].swatch, t.state.blocked.color);
-  setTheme('wc3town');
-  const human = getTheme().mapKey()[0].rows.filter((r) => r.swatch).map((r) => r.sign);
-  assert.ok(!human.includes('Idle') && human.includes('Awaiting orders'), 'a state with no sign isn\'t listed');
 });
 
 test('map key: a signal a sheet hasn\'t got (null) or doesn\'t say isn\'t listed; one it doesn\'t override says City\'s', () => {
@@ -63,8 +59,6 @@ test('map key: a signal a sheet hasn\'t got (null) or doesn\'t say isn\'t listed
   assert.deepEqual(key.map((s) => [s.id, s.rows.map((r) => r.sign)]), [['agents', ['A']], ['ways', ['B']]]);
   assert.deepEqual(mapKeyOf({}, {}), []);
   assert.ok(SIGNALS.every(([id]) => id in CITY_KEY), 'City says every signal: the others build on it');
-  setTheme('wc3town');
-  assert.ok(signs(getTheme()).includes(CITY_KEY.rings.sign), 'Human\'s rings are City\'s');
 });
 
 test('map key: an agent\'s card says what its sign shows now, and its step and crane', () => {
@@ -91,8 +85,6 @@ test('map key: each sheet\'s card says its own sign; a pagoda wears none', () =>
   assert.equal(edo.agentSigns(e).filter((l) => l.startsWith('Its lantern')).length <= 1, true);
   const g = edo.growthOf(e);
   assert.ok(g.sign ? g.ladder.steps.length === 7 : g.ladder.steps.length === 5, 'a townhouse climbs Edo\'s seven steps, a pagoda its five');
-  setTheme('wc3town');
-  assert.match(getTheme().agentSigns(e)[0], /^Its signs: a gold "!"/);
 });
 
 test('traffic card: how many cars and why, by the rush rule, in the sheet\'s words', () => {
@@ -114,7 +106,7 @@ test('traffic card: how many cars and why, by the rush rule, in the sheet\'s wor
     '90 cars: 6 on a quiet day, and 3 more for each of the 10 agents at work, 30 at most; and 3 times that for the land, as many to a cell of it, up to 3 times.');
 });
 
-test('traffic card: each sheet\'s nouns (peddlers and packhorses, kago, carts, packhorse trains, the cart, peasants)', () => {
+test('traffic card: each sheet\'s nouns (peddlers and packhorses, kago, carts, packhorse trains)', () => {
   const b = { minX: 0, maxX: 47, maxY: 47, minY: 0 };
   THEMES.japan.setEra('edo');
   setTheme('japan');
@@ -127,13 +119,6 @@ test('traffic card: each sheet\'s nouns (peddlers and packhorses, kago, carts, p
   THEMES.japan.setEra('sengoku');
   setTheme('japan');
   assert.match(trafficSays({ busy: 0, bounds: b, works: [0, 0] }, getTheme().copy.traffic).lines[2], /^No packhorse trains: build a forwarders' yard facing a street/);
-  setTheme('wc3town');
-  c = getTheme().trafficCard();
-  assert.ok(c.lines.length >= 3);
-  const human = trafficSays({ busy: 0, bounds: b, stops: 1, works: [1, 1] }, getTheme().copy.traffic);
-  assert.match(human.lines[0], /peasants: .* on a quiet day, .*Half as many are about after dark\.$/);
-  assert.equal(human.lines[1], 'One cart: one for each waystone or barracks facing a road, 6 at most.');
-  assert.match(human.lines[2], /^2 supply runs: one while there are works on the map/);
   useRoster(roster());
 });
 
