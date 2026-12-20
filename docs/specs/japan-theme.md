@@ -1,5 +1,7 @@
 # Spec: Japan, a Town-flow theme with two eras (Edo and Sengoku)
 
+> **Era themes note (#95, #101):** This is the as-built spec for Japan's first two eras, which now live under the **Asia** theme (`asia`) as settled in [`docs/specs/eras.md`](eras.md). The sheets `japan.sengoku` and `japan.edo`, their legacy ids and keys stay readable; the hand-rolled era mechanism described here is superseded by the shared era helper. Sengoku and Edo's drawings, words and sounds stand as written.
+
 Charted by the map *Wayfinder: Japan theme (Sengoku and Edo) on Town flow*. Every section names the ticket that decided it, and the tickets are kept in the archive outside this repository ([ADR 0002](../adr/0002-malkuth-starts-with-a-fresh-history.md)); a ticket's resolution comment holds the reasoning. Words in **bold** that are capitalised (Theme, Sheet, Town flow, Core feature, Counterpart, Landmark, Ladder, Look, Kind, Crown, Responder, Ambience, Era, Ticket) are defined in `GLOSSARY.md`.
 
 ## 1. What is being built
