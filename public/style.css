@@ -98,6 +98,8 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
 }
 .agent-row:hover { background: var(--hi); }
 .agent-row.sel { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* the chat the keys go to (its window wears the ring): its row wears a bold accent edge, over the selected one's tint */
+#roster .agent-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent); }
 .agent-row[data-vs="blocked"], .agent-row[data-vs="done"] { background: color-mix(in srgb, var(--st) 9%, transparent); }
 .agent-row[data-vs="blocked"]::before, .agent-row[data-vs="done"]::before {
   content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--st);
