@@ -5,15 +5,15 @@ An isometric world that shows the coding agents running on this machine and what
 ## Language
 
 **Theme**:
-The look and sound of the world: its art, palette, words and sounds. City, Japan and Park are themes.
+The look and sound of the world: its art, palette, words and sounds. City, Asia, Ancient and Park are themes.
 _Avoid_: skin, mode
 
 **Art style**:
-How a theme draws what stands on the map: its shapes, line, fill and light. City wears Field guide; Park is to take it.
+How a theme draws what stands on the map: its shapes, line, fill and light. City, Asia and Ancient wear Field guide; Park is to take it.
 _Avoid_: look (that's a tower's chosen kind and crown), visual style
 
 **Field guide**:
-The art style City, Japan and Park share: flat-faced, each thing outlined in a darker shade of its own colour (never black), going darker and bluer at night, like an inked field guide. It belongs to no one theme. City, Japan and Park draw it in 2D, in code; Japan's modelled people add 3D solids lit in the same light bands and outlined in the same ink. Its shared 2D code, the line (`ink.js`) and the night tint (`dim.js`), lives in `public/fieldguide/`; its shared 3D code, three.js (vendored), the renderer (`solid.js`) and the bake cache (`bake.js`), lives in `public/solid/`, used by Japan's modelled people; each theme sets its zoom and darkness.
+The art style City, Asia, Ancient and Park share: flat-faced, each thing outlined in a darker shade of its own colour (never black), going darker and bluer at night, like an inked field guide. It belongs to no one theme. City, Asia, Ancient and Park draw it in 2D, in code; Asia's modelled people add 3D solids lit in the same light bands and outlined in the same ink. Its shared 2D code, the line (`ink.js`) and the night tint (`dim.js`), lives in `public/fieldguide/`; its shared 3D code, three.js (vendored), the renderer (`solid.js`) and the bake cache (`bake.js`), lives in `public/solid/`, used by Asia's modelled people; each theme sets its zoom and darkness.
 _Avoid_: City's art style, City style, inked style
 
 **Group**:
@@ -45,23 +45,27 @@ Somewhere outside Malkuth a saved prompt's text is pulled from when you ask, nev
 _Avoid_: integration, connector, import, feed (the Feed is a chat's transcript)
 
 **Figure**:
-A person drawn on the map: a Park guest, staff or rider, a City café regular, a Japanese townsperson. Every theme's figures share one body and pose; what tells them apart is their kit.
+A person drawn on the map: a Park guest, staff or rider, a City café regular, an Asian townsperson. Every theme's figures share one body and pose; what tells them apart is their kit.
 _Avoid_: sprite, person, unit, minion
 
 **Kit**:
 What a figure wears and holds: its clothes and their colours, a hard hat or hi-vis, a hammer. A guest's shirt is in its own colour; a subagent's is its chat's.
 _Avoid_: outfit, skin, costume
 
-**Japan**:
-A theme that runs Town flow in the Field guide style, its towns drawn as Japan in one era at a time. Loosely inspired, never strict: nothing out of its era, but scale and placement bend so the agents read clearly.
-_Avoid_: Japanese City, Tokyo, Nihon
+**Asia**:
+A theme that runs Town flow in the Field guide style, its towns drawn as a place and period of Asia at a time. Loosely inspired, never strict: nothing out of its place and period, but scale and placement bend so the agents read clearly.
+_Avoid_: Japan (the old name), Asian City, Orient
+
+**Ancient**:
+A theme that runs Town flow in the Field guide style, its towns drawn as an ancient culture at a time: Egypt and Babylon first, with Greece and Persia to come. Loosely inspired, never strict, like every era theme.
+_Avoid_: antiquity, classical world
 
 **Era**:
-Which period Japan is drawn in, chosen as a setting: Sengoku and Edo first, Shōwa and Modern later. Each era is a sheet: it makes the full set of choices for itself. An era changes the look, words and sounds and which of Town flow's features have a counterpart; it never changes the flow.
-_Avoid_: period, age, style (that's the art style)
+One choice in a theme worn one era at a time — a period, culture or place — chosen as a setting. Each era is a sheet: it makes the full set of choices for itself. An era changes the look, words and sounds and which of Town flow's features have a counterpart; it never changes the flow. City's arc runs from Roman to Futuristic; Asia's from Heian to Futuristic.
+_Avoid_: period, age, style (that's the art style), family
 
 **Sheet**:
-One complete set of a theme's choices: what an agent is and how it grows, its headquarters, palette, words, sounds, and which of its flow's optional features it keeps. A theme without eras is one sheet; Japan has a sheet for each era.
+One complete set of a theme's choices: what an agent is and how it grows, its headquarters, palette, words, sounds, and which of its flow's optional features it keeps. A theme without eras is one sheet; City and Asia have a sheet for each era, and Ancient one for each culture.
 _Avoid_: skin, preset, profile
 
 **Flow**:
@@ -69,12 +73,12 @@ The rules by which agents' work becomes what's on the map: what stands for a pro
 _Avoid_: mechanics, model, gameplay
 
 **Town flow**:
-The flow the City theme runs, shared with Japan: each project a town, each agent its own building that grows with its tokens, a Build menu paid in tickets, landmarks earned over time, and responders sent to agents in trouble.
+The flow the City theme runs, shared with Asia and Ancient: each project a town, each agent its own building that grows with its tokens, a Build menu paid in tickets, landmarks earned over time, and responders sent to agents in trouble.
 _Avoid_: City flow, city mechanics
 
 **Ticket**:
-What the Build menu is paid in, earned by agents' prompts and tool calls and by what's been built. One balance under every sheet; each sheet names it in its own words: City and Park say tickets, Japan's eras say *mon* (coins).
-_Avoid_: credits, money, currency, mon (outside Japan)
+What the Build menu is paid in, earned by agents' prompts and tool calls and by what's been built. One balance under every sheet; each sheet names it in its own words: City and Park say tickets, Asia's Japanese eras say *mon* (coins).
+_Avoid_: credits, money, currency, mon (outside Asia)
 
 **Core feature**:
 A part of Town flow every sheet must supply its own version of, never dropped: an agent's building, its headquarters, responders, the Build menu, landmarks, ways, traffic, the river, the suburbs and so on.
@@ -91,11 +95,11 @@ The sounds of a town going about its own day, heard now and then from where they
 _Avoid_: ambient bed, background noise, music (that's the score)
 
 **Score**:
-A theme's music, made in the browser as it plays rather than recorded: the park's band organ, and each of Japan's eras' tunes, one by day and one after dark. It plays under the music setting and its volume, never under the sound effects'.
+A theme's music, made in the browser as it plays rather than recorded: the park's band organ, and each of Asia's eras' tunes, one by day and one after dark. It plays under the music setting and its volume, never under the sound effects'.
 _Avoid_: soundtrack, tracks (those are recordings, which a score never uses)
 
 **Town**:
-What stands on one project's lot, kept by the server so every page sees the same: in City a block, and in Japan a ward round its keep. A town is kept once and dressed by whichever Town-flow sheet is showing: every sheet dresses the same towns, and switching sheets changes how they're drawn, never what stands in them.
+What stands on one project's lot, kept by the server so every page sees the same: in City a block, and in Asia a ward round its keep. A town is kept once and dressed by whichever Town-flow sheet is showing: every sheet dresses the same towns, and switching sheets changes how they're drawn, never what stands in them.
 _Avoid_: block (outside City), base
 
 **Map**:
@@ -119,28 +123,28 @@ The steps an agent's building climbs as its tokens grow, each step reached at a 
 _Avoid_: levels, stages
 
 **Landmark**:
-Something a town earns with all the agent time ever spent on its project, one at each of four set hours, and keeps for good. It is never bought. Each sheet draws its own four in the same places: City's statue, clock arch, garden court and spire; in Japan's eras a bell, a gate, a garden piece and a new crown on the keep.
+Something a town earns with all the agent time ever spent on its project, one at each of four set hours, and keeps for good. It is never bought. Each sheet draws its own four in the same places: City's statue, clock arch, garden court and spire; in Asia's eras a bell, a gate, a garden piece and a new crown on the keep.
 _Avoid_: ladder (that's an agent's building), achievement, reward
 
 **Look**:
 An agent's building's chosen kind and crown. A sheet picks one for each agent so neighbours never match; you can change it.
 
 **Kind**:
-What an agent's building is made as: in City glass, brick or stone; in Edo the shop's trade, shown by its wares; the pagoda, in every era of Japan; on an industrial lot one of its five works. A kind is built from materials, and a palette recolours the materials, never the kind itself.
+What an agent's building is made as: in City glass, brick or stone; in Asia the shop's trade, shown by its wares; the pagoda, in its Japanese eras; on an industrial lot one of its five works. A kind is built from materials, and a palette recolours the materials, never the kind itself.
 
 **Works**:
 What an agent's building is on an industrial lot, in every sheet: City's factory. Never the name of a Build row (City's is *Industry*).
 _Avoid_: trades (for the building)
 
 **Zone**:
-What a block is zoned for, chosen in its card and shared by every sheet: downtown, industrial, residential, commercial, harbor or civic. Each sheet names them in its own words. On City a zone picks the set an agent's building comes from: towers, works or the zone's own five. On Japan it picks a yard piece instead. The four after industrial are a block's only; a cell of suburb or country is residential (or country) or industrial.
+What a block is zoned for, chosen in its card and shared by every sheet: downtown, industrial, residential, commercial, harbor or civic. Each sheet names them in its own words. On City a zone picks the set an agent's building comes from: towers, works or the zone's own five. On Asia it picks a yard piece instead. The four after industrial are a block's only; a cell of suburb or country is residential (or country) or industrial.
 
 **Zone set**:
 The five kinds of building a zone gives its agents on City, handed out by place so neighbours differ, and rising with tokens as towers and works do: City's homes, shops, docks and civic buildings. A sheet with no set for a zone shows its towers there.
 _Avoid_: district, theme (for the set)
 
 **Yard piece**:
-What a zone shows on Japan, whose agents' buildings and keep never change: one of the era's five pieces for that zone, by the ward's seed, standing in the yard where an industrial ward's works stand (a nagaya row, a kabuki theatre, a war junk, a fire lookout).
+What a zone shows on Asia, whose agents' buildings and keep never change: one of the era's five pieces for that zone, by the ward's seed, standing in the yard where an industrial ward's works stand (a nagaya row, a kabuki theatre, a war junk, a fire lookout).
 
 **Crown**:
 What tops an agent's building: City's spire or dome, an Edo shop's fire buckets or rooftop shrine, a Sengoku turret's shachi or bell. Some kinds always wear the same crown, as the pagoda wears its sōrin.
