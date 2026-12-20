@@ -2,11 +2,17 @@
 // that style.css knows), its labels and its sounds; the world and the panels only ever talk to the current one.
 import park from './park.js';
 import city from './city.js';
-import japan from './japan.js';
+import asia from './asia.js';
 
-export const THEMES = { park, city, japan };
+export const THEMES = { park, city, asia };
 export const DEFAULT_THEME = 'city';
 
+/** Old theme ids still taken (kept as malkuth.theme, or ?theme=): Japan is Asia now (docs/specs/eras.md §3.1). */
+export const ALIASES = { japan: 'asia' };
+
+/** A theme's id as it is now: an old one (japan) for the theme it became; anything else as it is. */
+export const themeId = (id) => ALIASES[id] || id;
+
 export function themeById(id) {
-  return THEMES[id] || THEMES[DEFAULT_THEME];
+  return THEMES[themeId(id)] || THEMES[DEFAULT_THEME];
 }

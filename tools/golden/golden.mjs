@@ -49,11 +49,11 @@ const SHOTS = [
     { name: `japan-${era}-day`, theme: `japan&era=${era}`, t: at(12) },
     { name: `japan-${era}-dusk`, theme: `japan&era=${era}`, t: at(19.25) },
     { name: `japan-${era}-night`, theme: `japan&era=${era}`, t: at(23) },
-    { name: `japan-${era}-b`, theme: `japan&era=${era}`, t: at(12), kept: { [`malkuth.japan.${era}.palette`]: 'B' } },
-    { name: `japan-${era}-c`, theme: `japan&era=${era}`, t: at(12), kept: { [`malkuth.japan.${era}.palette`]: 'C' } },
+    { name: `japan-${era}-b`, theme: `japan&era=${era}`, t: at(12), kept: { [`malkuth.asia.${era}.palette`]: 'B' } },
+    { name: `japan-${era}-c`, theme: `japan&era=${era}`, t: at(12), kept: { [`malkuth.asia.${era}.palette`]: 'C' } },
     { name: `japan-${era}-close`, theme: `japan&era=${era}`, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
   ]),
-  { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.japan.edo.keep': 'base' } },
+  { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.asia.edo.keep': 'base' } },
   // the four new zones, each ward's yard piece (yards.js)
   ...['edo', 'sengoku'].map((era) => ({ name: `japan-${era}-zones`, theme: `japan&era=${era}`, t: at(12), zones: ZONED })),
   // Areas: City and each of Japan's eras (day, close on its building in the area, and one map view)

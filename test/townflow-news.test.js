@@ -140,7 +140,7 @@ test('City\'s headlines are the flow\'s own: its storeys, its block, its landmar
 });
 
 test('Edo\'s headlines: its townhouse\'s bays and kura, its ward, its own landmarks, calling for you; in English with Words on English', () => {
-  const edo = sheetOf('japan', 'edo');
+  const edo = sheetOf('asia', 'edo');
   assert.equal(sheetHeadline(step(15e3), edo), "malkuth's machiya widens to two bays");
   assert.equal(sheetHeadline(step(110e3), edo), "malkuth's machiya builds a kura behind");
   assert.equal(sheetHeadline(step(300e3), edo), "malkuth's machiya builds a second kura");
@@ -149,16 +149,16 @@ test('Edo\'s headlines: its townhouse\'s bays and kura, its ward, its own landma
   assert.equal(sheetHeadline({ kind: 'needs', town: G, agents: [agent('a')] }, edo), 'An agent on malkuth calls for you');
   assert.equal(sheetHeadline(many('needs'), edo), '3 agents on malkuth call for you');
   assert.equal(sheetHeadline(many('step'), edo), '3 machiya on malkuth grow');
-  THEMES.japan.setEraSetting('words', 'english');
-  const plain = sheetOf('japan', 'edo');
+  THEMES.asia.setEraSetting('words', 'english');
+  const plain = sheetOf('asia', 'edo');
   assert.equal(sheetHeadline(step(110e3), plain), "malkuth's townhouse builds a storehouse behind");
   assert.equal(sheetHeadline(mark(4), plain), "malkuth's ward earns its Gilded keep");
   assert.equal(sheetHeadline(many('step'), plain), '3 townhouses on malkuth grow');
-  THEMES.japan.setEraSetting('words', 'gloss');
+  THEMES.asia.setEraSetting('words', 'gloss');
 });
 
 test('Sengoku\'s headlines: its turret\'s tiers, its ward and landmarks, awaiting orders', () => {
-  const sengoku = sheetOf('japan', 'sengoku');
+  const sengoku = sheetOf('asia', 'sengoku');
   assert.equal(sheetHeadline(step(70e3), sengoku), "malkuth's yagura rises to 3 tiers");
   assert.equal(sheetHeadline(step(250e3), sengoku), "malkuth's yagura rises to 5 tiers");
   assert.equal(sheetHeadline(mark(2), sengoku), "malkuth's ward earns its Jinmaku");
@@ -168,8 +168,8 @@ test('Sengoku\'s headlines: its turret\'s tiers, its ward and landmarks, awaitin
 });
 
 test('a Town-flow theme has the news (and the Options\' toggle); Park has none', () => {
-  for (const id of ['city', 'japan']) assert.equal(typeof THEMES[id].news, 'function', id);
-  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'japan'].includes(id)) assert.equal(t.news, undefined, id);
+  for (const id of ['city', 'asia']) assert.equal(typeof THEMES[id].news, 'function', id);
+  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'asia'].includes(id)) assert.equal(t.news, undefined, id);
 });
 
 test('the theme\'s news: the town pulse heard by the flow, the headline in the worn sheet\'s words', () => {

@@ -16,13 +16,13 @@ const { worn } = await import('../public/townflow/index.js');
 const { railKept } = await import('../public/townflow/rail.js');
 const { supplyKept } = await import('../public/townflow/power.js');
 const { stepOf } = await import('../public/townflow/ladder.js');
-const japan = THEMES.japan;
+const japan = THEMES.asia;
 
 test('Edo unless it says; the eras in time order with their dates; in the picker, after City', () => {
   assert.equal(japan.era(), 'edo');
   assert.deepEqual(japan.eras(), [{ id: 'sengoku', label: 'Sengoku', dates: '1576–1615' }, { id: 'edo', label: 'Edo', dates: '1603–1868' }]);
   assert.ok(!japan.hidden, 'in the picker');
-  const ids = Object.keys(THEMES); assert.equal(ids.indexOf('japan'), ids.indexOf('city') + 1, 'after City');
+  const ids = Object.keys(THEMES); assert.equal(ids.indexOf('asia'), ids.indexOf('city') + 1, 'after City');
   assert.equal(japan.family, 'city');
   assert.equal(japan.setEra('heian'), false, 'an era not known: as it was');
   assert.equal(japan.era(), 'edo');
@@ -41,7 +41,7 @@ test('worn live: each era\'s sheet, its words, labels and what it keeps; City\'s
   assert.equal(japan.sheet, 'japan.sengoku');
   assert.equal(japan.copy.short.error, 'in disorder');
   assert.equal(supplyKept(), false);
-  assert.equal(JSON.parse(kept.get('malkuth.japan.era')), 'sengoku', 'kept');
+  assert.equal(JSON.parse(kept.get('malkuth.asia.era')), 'sengoku', 'kept');
   setTheme('city');
   assert.equal(worn().id, 'city');
   assert.equal(railKept(), true);
@@ -71,7 +71,7 @@ test('each era\'s own settings, kept per era; Words in English drops the gloss',
   assert.equal(japan.copy.agent, 'yagura · turret');
   japan.setAmbience(false);
   assert.equal(japan.ambience(), false);
-  assert.equal(JSON.parse(kept.get('malkuth.japan.ambience')), false);
+  assert.equal(JSON.parse(kept.get('malkuth.asia.ambience')), false);
 });
 
 test('each era\'s palette, kept per era: its look and materials worn with it', async () => {
@@ -187,6 +187,6 @@ test('music: the era\'s score (no recordings), its tunes in turn unless set by t
   assert.equal(japan.musicOrder(), 'turn');
   assert.equal(japan.setMusicOrder('hour'), true);
   assert.equal(japan.musicOrder(), 'hour');
-  assert.equal(JSON.parse(kept.get('malkuth.japan.tunes')), 'hour', 'kept');
+  assert.equal(JSON.parse(kept.get('malkuth.asia.tunes')), 'hour', 'kept');
   japan.setMusicOrder('turn');
 });

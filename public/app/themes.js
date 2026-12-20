@@ -28,8 +28,8 @@ function applyTheme(id, { persist = true } = {}) {
   store.theme = theme.id;
   if (persist) save('malkuth.theme', theme.id);
   document.documentElement.dataset.theme = theme.id;
-  document.documentElement.dataset.family = theme.family || theme.id; // themes that share a look (Japan wears City's)
-  if (theme.sheet) document.documentElement.dataset.sheet = theme.sheet; // (Japan's era: japan.edo, japan.sengoku)
+  document.documentElement.dataset.family = theme.family || theme.id; // themes that share a look (Asia wears City's)
+  if (theme.sheet) document.documentElement.dataset.sheet = theme.sheet; // (the worn era's sheet: city, japan.edo, asia.meiji)
   else delete document.documentElement.dataset.sheet;
   themeSelect.value = theme.id;
   $('#favicon').href = theme.favicon;

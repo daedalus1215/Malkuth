@@ -8,7 +8,7 @@
 import './app/util.js'; // (first, before any module reads a setting: it copies grigori's, once)
 // malkuth-bridge:end
 import { World, getTheme } from './world.js';
-import { THEMES, DEFAULT_THEME } from './themes/index.js';
+import { THEMES, DEFAULT_THEME, themeId } from './themes/index.js';
 import { Console } from './console.js';
 import { Panel, setRowHook, rosterOrder } from './panel.js';
 import { rowHook, bindGroups, dropOnto, recordAreaSites, onAreaMoved, onAreaRearranged, dropOntoArea } from './app/groups.js';
@@ -75,7 +75,7 @@ const store = {
   detail: load('malkuth.detail', 'light'), // (a town's, City's and Japan's: zoomed out, the smallest things left out, or all of it)
   land: load('malkuth.land', 'grows'), // (a town's: its suburbs grow with the work, or stop at so many)
   news: load('malkuth.news', true), // (a town's: the news ticker along the bottom of the map, or none)
-  theme: new URLSearchParams(location.search).get('theme') || load('malkuth.theme', DEFAULT_THEME),
+  theme: themeId(new URLSearchParams(location.search).get('theme') || load('malkuth.theme', DEFAULT_THEME)), // (an old id, japan: the theme it became, asia)
   sleepers: [], // sessions that were running when malkuth last stopped
   rested: [], // sessions done with, whose buildings stand in a theme that keeps them (the city, the park): lib/state.js rested
   records: new Map(), // id -> sleeper / history / exited record (not running)

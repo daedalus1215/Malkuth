@@ -103,8 +103,8 @@ function canvas() {
   return ctx;
 }
 const SHEETS = [['city', () => setTheme('city'), 'Pennant off a tower\'s roof'],
-  ['japan.edo', () => { THEMES.japan.setEra('edo'); setTheme('japan'); }, 'Nobori banner by a townhouse'],
-  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }, 'Nobori banner by a yagura']];
+  ['japan.edo', () => { THEMES.asia.setEra('edo'); setTheme('japan'); }, 'Nobori banner by a townhouse'],
+  ['japan.sengoku', () => { THEMES.asia.setEra('sengoku'); setTheme('japan'); }, 'Nobori banner by a yagura']];
 
 test('every town sheet draws its own flag in the group\'s colour, and its map key says what one means', () => {
   const red = '#d23c3c';

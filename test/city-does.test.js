@@ -22,7 +22,7 @@ const { setTickets } = await import('../public/tickets.js');
 const { SHEET } = await import('../public/themes/city.js');
 
 const city = THEMES.city;
-const japan = THEMES.japan;
+const japan = THEMES.asia;
 const T0 = Date.parse('2026-12-01T12:00:00Z');
 const world = (states) => ({ t: 1, wake() {}, ents: new Map(Object.entries(states).map(([id, vs], i) => [id, { id, station: i, a: { vs, title: id, harness: 'claude' } }])) });
 const fresh = () => { B.setWall(() => T0); setTickets({ prompts: 100000, tools: 100000 }); B.adoptItems({ items: {} }, { park: { opened: '2026-11-20' } }); setTheme('city'); };
