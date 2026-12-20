@@ -7,7 +7,7 @@ import { $, save } from './util.js';
 import { shortLabel } from './words.js';
 import { boxNames, boxLabel, boxState, pickedBox, inList, renderRail, lookup, pickBox } from './boxes.js';
 import { agentSections, historySections, layout, isFolded, toggleFold as flipFold, axisOptions, AGENT_AXES, HISTORY_AXES } from './sections.js';
-import { pins, markPinnedRows, markActive, togglePin, dockColumns } from './panels.js';
+import { pins, markPinnedRows, markActiveRow, markActive, togglePin, dockColumns } from './panels.js';
 import { heights } from './dock.js';
 import { select } from './selection.js';
 import { unlockAudio, chime, answer } from './notify.js';
@@ -148,6 +148,7 @@ function render() {
     if (store.dayMode === 'week') renderWeek($('#day-list'), $('#d-sum'), store.week);
     else renderDay($('#day-list'), $('#d-sum'), store.day, store.selected, Date.now());
   }
+  markActiveRow(); // (last: every list has been drawn, and the chat the keys go to may have changed)
   renderBanner();
   const c = summarize(store.agents);
   $('#counts').innerHTML = [
@@ -161,6 +162,16 @@ function render() {
   $('#btn-sound').textContent = store.sound ? '🔔' : '🔕';
   $('#btn-sound').setAttribute('aria-pressed', String(store.sound));
   showConsole();
+}
+
+/**
+ * Brings an agent's row into view in the Agents list, so the list follows the chat you pick (on the map, by the keys,
+ * from the console, a pinned chat, History). The least the list moves to show it. Nothing to do when the list isn't
+ * showing that row: another tab, a folded section, the rail on another box, the list folded away.
+ */
+function revealInList(id) {
+  if (!id || store.rtab !== 'agents') return;
+  $(`#roster-list .agent-row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
 /** Several agents picked out at once (ids, in the roster's order), or none. */
@@ -403,5 +414,5 @@ function bindChrome() {
   });
 }
 
-export { render, setGroup, picked, pickOut, showConsole, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome,
+export { render, setGroup, picked, pickOut, showConsole, revealInList, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome,
   toggleFold, setAgentAxis, setHistoryAxis, syncSectionControls };

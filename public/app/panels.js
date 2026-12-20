@@ -6,7 +6,7 @@ import { store, world, panel } from '../app.js';
 import { $, save } from './util.js';
 import { lookup } from './boxes.js';
 import { showRenamed, canUnread, markUnread } from './needs.js';
-import { showConsole, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets } from './chrome.js';
+import { showConsole, revealInList, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets } from './chrome.js';
 import { select, focusTerminal } from './selection.js';
 import { chime } from './notify.js';
 import { openLaunch } from './launch.js';
@@ -135,6 +135,15 @@ function markPinnedRows() {
     if (on) row.title = 'Pinned: click to bring it to the fore, Shift+click to let it go';
     else if (row.title.startsWith('Pinned:')) row.removeAttribute('title');
   }
+}
+
+/**
+ * A bold accent edge on the row of the chat the keys go to (its window wears the ring), in either list: the lists are
+ * rebuilt every tick, so after each render, and whenever the keys move to another chat.
+ */
+function markActiveRow() {
+  const id = activePanel()?.id || null;
+  for (const row of document.querySelectorAll('#roster .agent-row')) row.classList.toggle('active', !!id && row.dataset.id === id);
 }
 
 /** Shift+click on a row: pins that agent's chat without opening it in the panel, or lets a pinned one go. */
@@ -330,6 +339,8 @@ function setActive(p) {
   if (active === p) return;
   active = p;
   markActive(openPanels().filter((x) => !x.root.classList.contains('crowded')));
+  revealInList(p.id); // (the Agents list follows the chat the keys go to: clicking into a pinned one, or , and .)
+  markActiveRow();
 }
 
 /**
@@ -401,7 +412,7 @@ const panelHooks = {
   onActivate: (self) => setActive(self),
   onLayout: (self) => {
     if (self?.pinned) savePins(); // its view, for a reload
-    if (self) { active = self; unflag(self); }
+    if (self) { active = self; unflag(self); markActiveRow(); }
     updateInsets('smooth');
     showConsole(); // the command card follows what the panel shows
   },
@@ -473,7 +484,7 @@ function exitedRecord(gone) {
 // (set from the other modules: what's imported can't be assigned to)
 const setActivePanel = (v) => (active = v);
 
-export { setSeq, pins, makePanelRoot, openPin, pinCurrent, unpin, savePins, markPinnedRows, togglePin, gripToResize, gripToSplit,
+export { setSeq, pins, makePanelRoot, openPin, pinCurrent, unpin, savePins, markPinnedRows, markActiveRow, togglePin, gripToResize, gripToSplit,
   dragToDock, dockColumns,
   activePanel, markActive, flagChat, unflagStale, stepActive, movePin, panelHooks, toast, exitedRecord,
   setActivePanel };

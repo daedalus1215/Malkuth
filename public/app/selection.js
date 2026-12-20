@@ -5,7 +5,7 @@ import { store, world, panel } from '../app.js';
 import { lookup } from './boxes.js';
 import { pins, setActivePanel, unpin, savePins } from './panels.js';
 import { visualState, ack } from './needs.js';
-import { render, setGroup, updateInsets } from './chrome.js';
+import { render, setGroup, updateInsets, revealInList } from './chrome.js';
 import { pickOutLot } from './buildings.js';
 
 /**
@@ -43,6 +43,7 @@ function select(id, { keepGroup = false, hall = null } = {}) {
   updateInsets();
   world.focusOn(id);
   render();
+  revealInList(id); // (the Agents list follows the chat you've picked, wherever you picked it)
 }
 
 async function focusTerminal(id, from = panel) {

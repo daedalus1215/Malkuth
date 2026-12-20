@@ -219,6 +219,8 @@ The title says ***n* picked out**.
 - **Ctrl+click** rows in **either** list picks several out: there is one selection across the two lists, a chat is in one group at most, and picking in one list clears the other ([#47](https://github.com/daedalus1215/Malkuth/issues/47), [#55](https://github.com/daedalus1215/Malkuth/issues/55)).
 - A box select or a control group on the map picks several out too; right-clicking a selected building or opening the menu on the pick-out gives the same *n picked out* menu ([#49](https://github.com/daedalus1215/Malkuth/issues/49)).
 - *Put in a group* / *Group them* acts on the picked rows as the list's **Group them** does, naming the new group at once.
+- **The list follows the chat you pick.** Selecting a chat anywhere — the map, the keys, the console, a pinned chat coming to the fore, a row of either list — scrolls the Agents list the least it takes to bring that chat's row into view. It only scrolls: it never opens a folded section, switches the list's tab or moves the rail to another box, so a chat whose row the list isn't showing is left alone.
+- **It follows the chat the keys go to as well.** Clicking into a pinned chat, or `,` / `.`, brings that chat's row into view, and that row wears a **bold accent edge** — the ring its window wears — so it reads as the chat the keys go to even when it isn't the selected one (the selection keeps its own tint).
 
 ## 6. Groups of chats: presence on the map
 
