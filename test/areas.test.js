@@ -133,8 +133,8 @@ test('areas: every Town sheet draws its edge, centrepiece and sign, and its Map 
     set(o, k, v) { o[k] = v; return true; },
   });
   const area = { key: 'area:g', ox: 0, oy: 0, hue: 270, color: '#7a3fd0', name: 'Launch', members: [], sites: {}, ents: [] };
-  const SHEETS = [['city', () => setTheme('city')], ['japan.edo', () => { THEMES.japan.setEra('edo'); setTheme('japan'); }],
-    ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }]];
+  const SHEETS = [['city', () => setTheme('city')], ['japan.edo', () => { THEMES.asia.setEra('edo'); setTheme('japan'); }],
+    ['japan.sengoku', () => { THEMES.asia.setEra('sengoku'); setTheme('japan'); }]];
   for (const [id, wear] of SHEETS) {
     wear();
     const t = getTheme();

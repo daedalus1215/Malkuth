@@ -14,7 +14,7 @@ const { setTheme } = await import('../public/world.js');
 const { THEMES } = await import('../public/themes/index.js');
 const B = await import('../public/themes/city/js/build.js');
 const { setTickets } = await import('../public/tickets.js');
-const japan = THEMES.japan;
+const japan = THEMES.asia;
 const ground = () => 'grass';
 const ctx = (item) => ({ plots: new Map(), ground, item });
 

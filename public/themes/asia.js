@@ -1,11 +1,12 @@
-// Japan: a castle town that grows with the day's work (docs/specs/japan-theme.md §4). One theme on Town flow with an
-// era for each of its sheets, Sengoku and Edo; the Era setting (kept as malkuth.japan.era, ?era= for one visit, Edo
-// unless it says) wears the whole sheet live, through Town flow's wear, with no reload: the town and every agent's
-// tokens are the same, so each building stands at the same point on the new era's ladder. Each sheet words its own
-// settings (Words, and Keep or Celebration), kept per era; Ambience and Tunes are one for all of Japan, and its music is
-// the worn era's score (score.js). Out of the picker (?theme=japan) till both eras are drawn: each starts on City's
-// drawing hooks.
-import { townTheme } from '../townflow/theme.js';
+// Asia (docs/specs/eras.md §5; Japan's sheets: docs/specs/japan-theme.md §4): a castle town that grows with the day's
+// work, drawn as a place and period of Asia at a time. An era theme (eras.js) over its sheets, Sengoku and Edo so far;
+// the Era setting (kept as malkuth.asia.era, ?era= for one visit, Edo unless it says) wears the whole sheet live,
+// through Town flow's wear, with no reload: the town and every agent's tokens are the same, so each building stands at
+// the same point on the new era's ladder. Each sheet words its own settings (Words, and Keep or Celebration), kept per
+// era; Ambience and Tunes are one for all of Asia, and its music is the worn era's score (score.js). Once the theme
+// Japan: its id ('japan', ?theme=japan) is still taken for Asia (index.js), its sheets keep their ids (japan.edo,
+// japan.sengoku) and its keys (malkuth.japan.*) are still read, and moved over to malkuth.asia.* once.
+import { eraTheme } from './eras.js';
 import SENGOKU from './japan/sengoku.js';
 import EDO from './japan/edo.js';
 import { SHEET as CITY } from './city.js';
@@ -35,38 +36,18 @@ import { useRoster } from '../townflow/traffic.js';
 import { useLook } from '../townflow/light.js';
 import { setMaterials } from '../fieldguide/japan.js';
 
-const ERAS = [SENGOKU, EDO]; // (in time order: adding an era is a new sheet and a line here)
-const DEFAULT_ERA = 'edo';
-const eraOf = (sheet) => sheet.id.split('.')[1];
-const known = (id) => ERAS.some((s) => eraOf(s) === id);
-
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
-const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('era') : null;
-let ERA = known(asked) ? asked : known(load('malkuth.japan.era', null)) ? load('malkuth.japan.era', null) : DEFAULT_ERA;
-let AMBIENCE = load('malkuth.japan.ambience', true) !== false;
-const ORDERS = ['turn', 'hour']; // (Tunes: the era's in turn, or the hour's: the day's by day, the night's after dark)
-let ORDER = ORDERS.includes(load('malkuth.japan.tunes', null)) ? load('malkuth.japan.tunes', null) : 'turn';
-
-const sheetOf = (era) => ERAS.find((s) => eraOf(s) === era);
-/** An era's setting (its sheet's settings: key), as kept for that era, or its default. */
-function settingOf(era, key) {
-  const s = sheetOf(era).settings.find((x) => x.key === key);
-  const v = load(`malkuth.japan.${era}.${key}`, null);
-  return s.choices.some(([c]) => c === v) ? v : s.default;
-}
+const AMBIENCE_ON = { on: true }; // (Ambience: one for all of Asia, set below once its keys are read)
 /**
  * The sheet as worn, its settings in: its palette (the look worn with it, the materials remapped, the ground in its
  * colours, the backdrop laid again when it changes), and with Words on English the plain words only.
  */
-function dressed(sheet) {
-  const era = eraOf(sheet);
-  const id = settingOf(era, 'palette');
+function dressed(sheet, { id: era, setting: settingOf }) {
+  const id = settingOf('palette');
   const pal = paletteOf(era, id);
-  const english = settingOf(era, 'words') === 'english';
-  const base = era === 'edo' && settingOf(era, 'keep') === 'base';
+  const english = settingOf('words') === 'english';
+  const base = era === 'edo' && settingOf('keep') === 'base';
   const roster = eraRoster(era, CITY.roster);
-  const people = settingOf(era, 'people'); // (drawn, modelled or modelled unlined: people.js)
+  const people = settingOf('people'); // (drawn, modelled or modelled unlined: people.js)
   const w = sheet.words;
   const f = sheet.features;
   const scenery = eraScenery(era, f);
@@ -81,7 +62,7 @@ function dressed(sheet) {
       CITY.wear.call(this, ctx);
       useLook(lookOf(pal));
       setMaterials(materialsOf(pal));
-      setPeople(people, settingOf(era, 'police'));
+      setPeople(people, settingOf('police'));
       useRoster(roster); // (its people on foot, its kago, its carts or packhorse trains, its responders)
       useBridges(river); // (its bridges and boats)
       useSparks(era === 'edo' ? EDO_SPARKS : null); // (Edo's river-opening fireworks: orange and gold only)
@@ -99,7 +80,7 @@ function dressed(sheet) {
       },
       landmarks: { // (the era's four, on City's hours; the moment one's earned, its celebration, silent)
         landmarksOf: landmarksOf(era, english),
-        drawAir: era === 'edo' ? drawShows : celebrate(settingOf(era, 'celebration')),
+        drawAir: era === 'edo' ? drawShows : celebrate(settingOf('celebration')),
       },
       headquarters: { // (the castle keep on every ward, whatever its zone: Edo's Keep setting, standing or its base only)
         ...f.headquarters,
@@ -117,15 +98,6 @@ function dressed(sheet) {
 }
 /** The era's scenery hooks for its ways: all but a ward's scenery (headquarters' hook, with its landmarks). */
 const waysOf = ({ plotScenery, ...ways }) => ways;
-const THEMES = new Map(); // (each era's theme as Town flow puts it together, made again when its words change)
-const themeOf = (era) => {
-  if (!THEMES.has(era)) THEMES.set(era, townTheme(dressed(sheetOf(era)), { ambienceOn: () => AMBIENCE, seen }));
-  return THEMES.get(era);
-};
-
-for (const s of ERAS) addKinds(ownKinds(eraOf(s))); // (each era's own pieces, with no City piece: City's build rules take them)
-for (const s of ERAS) themeOf(eraOf(s)); // (both known to Town flow from the first: each one's looks come and go with the town)
-
 // favicons, per era, showing its keep
 const icon = (bg, wall, roof, gold) => "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
   + `<rect x='2' y='2' width='60' height='60' rx='12' fill='%23${bg}'/>`
@@ -136,47 +108,41 @@ const icon = (bg, wall, roof, gold) => "data:image/svg+xml,<svg xmlns='http://ww
   + '</svg>';
 const FAVICON = { edo: icon('2b3a67', 'f4f1e8', '6f747a', 'd9b24a'), sengoku: icon('c0392b', '1d1d1f', 'd9b24a', 'f2cf5b') };
 
-const OWN = {
-  id: 'japan',
-  label: 'Japan',
+const ORDERS = ['turn', 'hour']; // (Tunes: the era's in turn, or the hour's: the day's by day, the night's after dark)
+
+const asia = eraTheme({
+  id: 'asia',
+  label: 'Asia',
   description: "A castle town that grows with the day's work",
   family: 'city', // (City's light-panel rule)
-  get sheet() { return themeOf(ERA) && `japan.${ERA}`; },
-  get favicon() { return FAVICON[ERA]; },
-  /** The eras, in time order: [{ id, label, dates }]. */
-  eras: () => ERAS.map((s) => ({ id: eraOf(s), label: s.era.label, dates: s.era.dates })),
-  era: () => ERA,
-  /** Wears era id (kept; one not known: as it was). The app puts the theme on again: Town flow wears the sheet. */
-  setEra(id) {
-    if (!known(id)) return false;
-    ERA = id;
-    save('malkuth.japan.era', id);
-    return true;
+  legacy: 'japan',
+  eras: [ // (in time order: adding an era is a new sheet and a line here)
+    { id: 'sengoku', sheet: SENGOKU, favicon: FAVICON.sengoku },
+    { id: 'edo', sheet: EDO, favicon: FAVICON.edo },
+  ],
+  defaultEra: 'edo',
+  dress: dressed,
+  town: { ambienceOn: () => AMBIENCE_ON.on, seen },
+  register: (era) => addKinds(ownKinds(era)), // (each era's own pieces, with no City piece: City's build rules take them)
+  own: ({ era, keys }) => {
+    AMBIENCE_ON.on = keys.load('ambience', true) !== false;
+    const kept = keys.load('tunes', null);
+    let ORDER = ORDERS.includes(kept) ? kept : 'turn';
+    return {
+      ambience: () => AMBIENCE_ON.on,
+      setAmbience(on) { AMBIENCE_ON.on = !!on; keys.save('ambience', AMBIENCE_ON.on); },
+      /** Its music (the app's theme.score): the worn era's tunes, the hour's first, then as Tunes has it (spec §5.8). */
+      score: (audio, out) => eraScore(audio, out, { era: era(), order: () => ORDER, dark: () => darkNow() > 0.5 }),
+      musicOrder: () => ORDER,
+      /** Tunes: 'turn' or 'hour' (one not known: as it was), from the next tune on. */
+      setMusicOrder(v) {
+        if (!ORDERS.includes(v)) return false;
+        ORDER = v;
+        keys.save('tunes', v);
+        return true;
+      },
+    };
   },
-  /** The era's own settings, worded by its sheet, as kept: [{ key, label, choices, value }]; legend: its name. */
-  eraSettings: () => ({ legend: sheetOf(ERA).era.label, list: sheetOf(ERA).settings.map((s) => ({ ...s, value: settingOf(ERA, s.key) })) }),
-  setEraSetting(key, value) {
-    save(`malkuth.japan.${ERA}.${key}`, value);
-    THEMES.delete(ERA); // (its words may have changed: put together again)
-  },
-  ambience: () => AMBIENCE,
-  setAmbience(on) { AMBIENCE = !!on; save('malkuth.japan.ambience', AMBIENCE); },
-  /** Its music (the app's theme.score): the worn era's tunes, the hour's first, then as Tunes has it (spec §5.8). */
-  score: (audio, out) => eraScore(audio, out, { era: ERA, order: () => ORDER, dark: () => darkNow() > 0.5 }),
-  musicOrder: () => ORDER,
-  /** Tunes: 'turn' or 'hour' (one not known: as it was), from the next tune on. */
-  setMusicOrder(v) {
-    if (!ORDERS.includes(v)) return false;
-    ORDER = v;
-    save('malkuth.japan.tunes', v);
-    return true;
-  },
-};
-
-// the theme the world wears: Japan's own, and for everything else, the era's (Town flow's, from its sheet)
-const japan = new Proxy(OWN, {
-  get: (o, k) => (k in o ? Reflect.get(o, k) : themeOf(ERA)[k]),
-  has: (o, k) => k in o || k in themeOf(ERA),
 });
 
-export default japan;
+export default asia;

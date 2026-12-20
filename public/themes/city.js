@@ -37,7 +37,7 @@ import { stationAt, stationDepth, drawStation, drawTowerShadows, drawAgent, draw
 import { hearPower, powered, powerSays, REACHES } from './city/js/power.js';
 import { ZONES, zoneOf, chooseZone } from './city/js/zones.js';
 import { useItems } from '../townflow/index.js';
-import { townTheme } from '../townflow/theme.js';
+import { eraTheme } from './eras.js';
 import { useRoster } from '../townflow/traffic.js';
 import { keepRailway } from '../townflow/rail.js';
 import { keepSupply } from '../townflow/power.js';
@@ -204,5 +204,17 @@ const SHEET = {
   },
 };
 
-export default townTheme(SHEET);
+// City is an era theme (docs/specs/eras.md §4): Roman, Western, Industrial, Modern and Futuristic, today's City its
+// Modern era and the anchor sheet (id 'city', its looks in towns.looks, its pieces' kinds bare). Only Modern is built;
+// the Era row shows once a second era is (adding one is a new sheet and a line here).
+export default eraTheme({
+  id: 'city',
+  label: SHEET.label,
+  description: SHEET.description,
+  family: 'city', // (the light-panel rule)
+  eras: [
+    { id: 'modern', sheet: SHEET, label: 'Modern', hint: 'today' },
+  ],
+  defaultEra: 'modern',
+});
 export { SHEET };

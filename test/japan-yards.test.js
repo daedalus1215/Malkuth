@@ -17,7 +17,7 @@ const { THEMES } = await import('../public/themes/index.js');
 const { chooseZone } = await import('../public/townflow/stores.js');
 const { YARD_ZONES, YARDS, yardOf, drawYard } = await import('../public/themes/japan/yards.js');
 const { setDarkness } = await import('../public/fieldguide/dim.js');
-const japan = THEMES.japan;
+const japan = THEMES.asia;
 const ERAS = Object.keys(YARDS);
 
 /** A 2D context that takes anything, counting what's filled or stroked. */

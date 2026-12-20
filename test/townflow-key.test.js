@@ -22,8 +22,8 @@ const { MAP_KEY: CITY_KEY } = await import('../public/themes/city/js/key.js');
 const { LADDER } = await import('../public/themes/city/js/tower.js');
 const { keySections } = await import('../public/keys.js');
 
-const SHEETS = [['city', () => setTheme('city')], ['japan.edo', () => { THEMES.japan.setEra('edo'); setTheme('japan'); }],
-  ['japan.sengoku', () => { THEMES.japan.setEra('sengoku'); setTheme('japan'); }]];
+const SHEETS = [['city', () => setTheme('city')], ['japan.edo', () => { THEMES.asia.setEra('edo'); setTheme('japan'); }],
+  ['japan.sengoku', () => { THEMES.asia.setEra('sengoku'); setTheme('japan'); }]];
 const signs = (theme) => theme.mapKey().flatMap((s) => s.rows.map((r) => r.sign));
 
 test('map key: each sheet lists its own signals, in the flow\'s sections and order, each with something said', () => {
@@ -45,7 +45,7 @@ test('map key: each sheet lists its own signals, in the flow\'s sections and ord
 });
 
 test('map key: each agent state a row in the sheet\'s colour and label, in the flow\'s order', () => {
-  THEMES.japan.setEra('edo');
+  THEMES.asia.setEra('edo');
   setTheme('japan');
   const t = getTheme();
   const rows = t.mapKey()[0].rows.filter((r) => r.swatch);
@@ -78,7 +78,7 @@ test('map key: each sheet\'s card says its own sign; a pagoda wears none', () =>
   const e = { id: 'x', station: 0, plotKey: '/p', a: { id: 'x', vs: 'blocked', tokensUsed: 0 } };
   setTheme('city');
   assert.match(getTheme().agentSigns(e)[0], /^Its beacon: blinking/);
-  THEMES.japan.setEra('edo');
+  THEMES.asia.setEra('edo');
   setTheme('japan');
   const edo = getTheme();
   assert.ok(edo.agentSigns(e).every((l) => !l.startsWith('Its beacon')));
@@ -108,7 +108,7 @@ test('traffic card: how many cars and why, by the rush rule, in the sheet\'s wor
 
 test('traffic card: each sheet\'s nouns (peddlers and packhorses, kago, carts, packhorse trains)', () => {
   const b = { minX: 0, maxX: 47, maxY: 47, minY: 0 };
-  THEMES.japan.setEra('edo');
+  THEMES.asia.setEra('edo');
   setTheme('japan');
   let c = getTheme().trafficCard();
   assert.equal(c.title, 'Traffic');
@@ -116,7 +116,7 @@ test('traffic card: each sheet\'s nouns (peddlers and packhorses, kago, carts, p
   assert.equal(edo.lines[0], '5 peddlers and packhorses in the street: 3 on a quiet day, and 3 more for every two agents at work (1 now).', 'half City\'s cars');
   assert.equal(edo.lines[1], 'One kago: one for each kago stand or post-station office facing a street, 6 at most.');
   assert.equal(edo.lines[2], '2 daihachi carts: one calling at each of your carters\' yards.', 'Edo\'s agents\' buildings are never works');
-  THEMES.japan.setEra('sengoku');
+  THEMES.asia.setEra('sengoku');
   setTheme('japan');
   assert.match(trafficSays({ busy: 0, bounds: b, works: [0, 0] }, getTheme().copy.traffic).lines[2], /^No packhorse trains: build a forwarders' yard facing a street/);
   useRoster(roster());

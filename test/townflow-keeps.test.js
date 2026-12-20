@@ -66,9 +66,9 @@ test('keeps.seasons (the third): City, Edo and Sengoku keep none, so their theme
   for (const sheet of [CITY, EDO, SENGOKU]) assert.notEqual(sheet.keeps.seasons, true, `${sheet.id ?? 'city'}: keeps no seasons`);
   assert.equal(THEMES.city.setSeason, undefined, 'City: no Season section');
   for (const era of ['edo', 'sengoku']) {
-    THEMES.japan.setEra(era);
-    assert.equal(THEMES.japan.setSeason, undefined, `${era}: no Season section`);
-    THEMES.japan.activate();
+    THEMES.asia.setEra(era);
+    assert.equal(THEMES.asia.setSeason, undefined, `${era}: no Season section`);
+    THEMES.asia.activate();
     assert.equal(seasonsKept(), false);
     assert.equal(seasonNow(), 'summer');
   }

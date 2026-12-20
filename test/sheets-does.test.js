@@ -22,7 +22,7 @@ const { LOOKS, lineOf } = await import('../public/townflow/does.js');
 const { PIECES } = await import('../public/themes/japan/build.js');
 const { setTickets } = await import('../public/tickets.js');
 
-const japan = THEMES.japan;
+const japan = THEMES.asia;
 const T0 = Date.parse('2026-12-01T12:00:00Z');
 const PARK = { park: { opened: '2026-11-20' } };
 const world = (states) => ({ t: 1, wake() {}, ents: new Map(Object.entries(states).map(([id, vs], i) => [id, { id, station: i, a: { vs, title: id, harness: 'claude' } }])) });
