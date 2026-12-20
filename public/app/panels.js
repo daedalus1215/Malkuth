@@ -114,6 +114,14 @@ function unpin(id) {
   updateInsets('smooth');
 }
 
+/** Closes a chat from view after it stops: the panel you're looking at, or its pin. It stays in History and on the map. */
+function closeChat(a) {
+  if (!a) return;
+  const ids = new Set([a.id, a.key && `sleep:${a.key}`].filter(Boolean));
+  if (ids.has(panel.id)) select(null);
+  for (const p of [...pins]) if (ids.has(p.id)) unpin(p.id);
+}
+
 function savePins() {
   markPinnedRows();
   save('malkuth.pinned', pins.map((p) => p.id));
@@ -403,6 +411,7 @@ function movePin(dir) {
 
 const panelHooks = {
   onClose: (self) => (self === panel ? select(null) : unpin(self.id)),
+  onStopped: (self, message, stopped) => { closeChat(stopped); toast(message); },
   onPin: (self) => (pins.some((p) => p.id === self.id) ? unpin(self.id) : pinCurrent(self.id)),
   onFocus: (id, self) => focusTerminal(id, self),
   onNewAgent: (cwd) => openLaunch(cwd),
@@ -485,6 +494,6 @@ function exitedRecord(gone) {
 const setActivePanel = (v) => (active = v);
 
 export { setSeq, pins, makePanelRoot, openPin, pinCurrent, unpin, savePins, markPinnedRows, markActiveRow, togglePin, gripToResize, gripToSplit,
-  dragToDock, dockColumns,
+  dragToDock, dockColumns, closeChat,
   activePanel, markActive, flagChat, unflagStale, stepActive, movePin, panelHooks, toast, exitedRecord,
   setActivePanel };

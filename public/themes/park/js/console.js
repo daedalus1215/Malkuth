@@ -77,7 +77,7 @@ const CONSOLE = {
   crew: true, // (its info box says what subagents and background commands it's still keeping an eye on)
   commands: [
     { slot: 0, id: 'focus', panel: 'p-focus', icon: icon('🖥️', '#3f6fd8'), label: 'Focus terminal', key: 'F', about: 'Brings its terminal to the front.' },
-    { slot: 1, id: 'stop', panel: 'p-stop', icon: icon('⏹️', '#c0392b'), label: 'Stop', about: 'Stops this agent. Its conversation stays in History, to resume.' },
+    { slot: 1, id: 'stop', panel: 'p-stop', icon: icon('⏹️', '#c0392b'), label: 'Stop', about: 'Stops this agent and closes its chat. Its conversation stays in History, to resume.' },
     { slot: 2, id: 'reveal', icon: icon('🔍', '#2aa39a'), label: 'Find on the map', about: 'Brings the map round to its ride.' },
     { slot: 3, id: 'message', icon: icon('✉️', '#e6b422'), label: 'Send a prompt', key: '/', about: 'Writes it a message: its next stall goes up while it works on it.', when: () => document.getElementById('c-text')?.offsetParent != null },
     { slot: 4, id: 'new', panel: 'p-new-here', icon: icon('🎢', '#e0623e'), label: 'New ride here', about: 'Starts another agent in this folder; you put its ride down where you want it.' },
