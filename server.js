@@ -1426,8 +1426,9 @@ const server = http.createServer(async (req, res) => {
       const opts = launchOptions(agents);
       const oc = opts.harnesses.find((h) => h.id === 'opencode');
       if (oc) {
-        const models = await opencode.opencodeModels().catch(() => []);
+        const { models, partial } = await opencode.dialogModels().catch(() => ({ models: [] }));
         if (models.length) oc.models = models; // the service's own list, for the dialog's suggestions
+        if (partial) oc.modelsPartial = true; // `opencode models`' stand-in: base models only, no variants
       }
       sendJson(res, 200, { ...opts, box: '', notesDir: NOTES_DIR });
       return;
