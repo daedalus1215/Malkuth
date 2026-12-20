@@ -1030,8 +1030,8 @@ export class Panel {
     const $ = (s) => this.root.querySelector(s);
     const who = `<b>${esc(a.title || a.name)}</b>`;
     let term = null;
-    let text = `Stop ${who}? Its conversation stays in History, where you can resume it.`;
-    if (a.control?.own) text = `Stop ${who}? Its tmux session closes, and so does any terminal attached to it. The conversation stays in History, where you can resume it.`;
+    let text = `Stop ${who}? Its chat closes; its conversation stays in History, where you can resume it.`;
+    if (a.control?.own) text = `Stop ${who}? Its tmux session closes, and so does any terminal attached to it. Its chat closes too; its conversation stays in History, where you can resume it.`;
     else if (a.control) term = 'also close the tmux pane it ran in (the shell there)';
     else if (a.window?.hasWindow) term = 'also close its terminal window';
     $('#ps-text').innerHTML = text;
@@ -1060,7 +1060,9 @@ export class Panel {
     if (!r.ok) { this.toast(r.error || 'Could not stop it', true); return; }
     this.hideStop();
     const closed = { tmux: ' and its tmux session', pane: ' and its tmux pane', window: ' and its terminal window' }[r.closed] || '';
-    this.toast(`Stopped${closed}${r.forced ? ' (it ignored SIGTERM, so it was killed)' : ''}`);
+    const message = `Stopped${closed}${r.forced ? ' (it ignored SIGTERM, so it was killed)' : ''}`;
+    if (this.hooks.onStopped) this.hooks.onStopped(this, message, a);
+    else this.toast(message);
   }
 
   async key(key) {

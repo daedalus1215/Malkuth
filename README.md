@@ -102,7 +102,7 @@ cp -r tools/opencode-malkuth ~/.config/opencode/malkuth-opencode
 
 ### Stopping agents, and empty lots
 
-**Stop** in an agent's panel ends it after a confirm. It works on any agent, in tmux or not. Malkuth sends SIGTERM, and SIGKILL if the agent hasn't exited after 5 seconds. It only signals the pid if that process still has the start time Malkuth saw, so a reused pid is never hit. The conversation stays in History, and the panel offers **Resume**.
+**Stop** in an agent's panel ends it after a confirm. It works on any agent, in tmux or not. Malkuth sends SIGTERM, and SIGKILL if the agent hasn't exited after 5 seconds. It only signals the pid if that process still has the start time Malkuth saw, so a reused pid is never hit. Its chat then closes; the conversation stays in History, where you can resume it (the Stop in the chat menu, and Stop its chats on a group, also close the chat).
 
 - **Agents Malkuth started** (or any agent that is the only process in its tmux pane): the tmux session ends with the agent, and any terminal window attached to it closes.
 - **An agent under a shell in tmux, or in a plain terminal window**: a checkbox also closes that tmux pane or (on Hyprland) that window. Unticked, the shell stays.

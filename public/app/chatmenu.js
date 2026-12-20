@@ -9,7 +9,7 @@ import { PARTS, subjectOf, nameOf, chatItems, groupItems, pickItems, shown, jump
 import { store, panel, world } from '../app.js';
 import { $, tildify } from './util.js';
 import { lookup } from './boxes.js';
-import { pins, openPin, togglePin, panelHooks, toast } from './panels.js';
+import { pins, openPin, togglePin, panelHooks, toast, closeChat } from './panels.js';
 import { canUnread, markUnread } from './needs.js';
 import { select, focusTerminal } from './selection.js';
 import { picked } from './chrome.js';
@@ -124,11 +124,13 @@ const copy = async (text, what) => {
 const show = (id) => { if (store.selected !== id) select(id); };
 
 async function stopAll(list) {
-  if (!list.length || !confirm(`Stop ${list.length === 1 ? nameOf(list[0]) : `these ${list.length} chats`}? Their conversations stay in History, where you can resume them.`)) return;
+  if (!list.length) return;
+  const one = list.length === 1;
+  if (!confirm(`Stop ${one ? nameOf(list[0]) : `these ${list.length} chats`}? ${one ? 'Its chat closes; its conversation stays' : 'Their chats close; their conversations stay'} in History, where you can resume ${one ? 'it' : 'them'}.`)) return;
   let ok = 0;
   for (const a of list) {
     const r = await postJson(`/api/agents/${encodeURIComponent(a.id)}/stop`, { closeTerminal: false }).catch(() => ({ ok: false }));
-    if (r.ok) ok++;
+    if (r.ok) { ok++; closeChat(a); }
   }
   toast(`Stopped ${ok} of ${list.length}`, ok < list.length);
 }
