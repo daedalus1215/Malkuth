@@ -375,21 +375,46 @@ test('parseCliModels: one provider/model per line, the rest dropped', () => {
   assert.deepEqual(service.parseCliModels(null), []);
 });
 
-test('opencodeModels: a service with no models yet falls back to `opencode models` for the dialog, uncached; never for a folder', async () => {
+test('dialogModels: a service with no models yet, and no list before, falls back to `opencode models`, marked partial and uncached', async () => {
   const oc = fakeOpencode();
+  const fresh = await import('../lib/opencode.js?no-cache-yet'); // its own cache, empty
   try {
     oc.reply('get', '/api/model', { data: [] }); // a service still starting
     oc.cliModels('opencode/muse\nopencode-go/glm-5.4\n');
-    assert.deepEqual(await service.opencodeModels({ ttlMs: 0 }), ['opencode/muse', 'opencode-go/glm-5.4']);
+    assert.deepEqual(await fresh.dialogModels({ ttlMs: 0 }), { models: ['opencode/muse', 'opencode-go/glm-5.4'], partial: true });
     const dir = '/srv/p';
-    oc.reply('get', service.atLocation('/api/model', dir), { data: [] });
-    assert.deepEqual(await service.opencodeModels({ dir }), [], 'launch checks against the service alone');
+    oc.reply('get', fresh.atLocation('/api/model', dir), { data: [] });
+    assert.deepEqual(await fresh.opencodeModels({ dir }), [], 'launch checks against the service alone');
     oc.reply('get', '/api/model', { data: [{ providerID: 'opencode', modelID: 'muse', variants: [{ id: 'high' }] }] });
-    assert.deepEqual(await service.opencodeModels({ ttlMs: 0 }), ['opencode/muse', 'opencode/muse#high'], 'the service\'s list once it has one');
+    assert.deepEqual(await fresh.dialogModels({ ttlMs: 0 }), { models: ['opencode/muse', 'opencode/muse#high'], partial: false }, 'the service\'s list once it has one');
+  } finally { oc.restore(); }
+});
+
+test('dialogModels: a service with no models now keeps the last list it gave, variants and all, without asking the CLI', async () => {
+  const oc = fakeOpencode();
+  const fresh = await import('../lib/opencode.js?stale-cache');
+  try {
+    oc.reply('get', '/api/model', { data: [{ providerID: 'opencode', modelID: 'muse', variants: [{ id: 'high' }] }] });
+    await fresh.dialogModels({ ttlMs: 0 });
     oc.clear();
-    oc.reply('get', '/api/model', { data: [] });
-    await service.opencodeModels({ ttlMs: 0 }); // falls back again
-    assert.deepEqual(await service.opencodeModels(), ['opencode/muse', 'opencode/muse#high'], 'the fallback did not replace the cached list');
+    oc.reply('get', '/api/model', { data: [] }); // restarted, still starting
+    oc.cliModels('opencode/muse\n');
+    assert.deepEqual(await fresh.dialogModels({ ttlMs: 0 }), { models: ['opencode/muse', 'opencode/muse#high'], partial: false });
+    assert.ok(!oc.calls().some((c) => c[0] === 'models'), 'the CLI was not asked');
+  } finally { oc.restore(); }
+});
+
+test('dialogModels: the CLI fallback gets only the time the service left, not a second timeout', async () => {
+  const oc = fakeOpencode();
+  const fresh = await import('../lib/opencode.js?deadline');
+  try {
+    oc.cliModels('opencode/muse\n');
+    // the service has no reply: the fake fails at once, so nearly all of the budget is left for the CLI
+    assert.deepEqual(await fresh.dialogModels({ ttlMs: 0, timeoutMs: 5000 }), { models: ['opencode/muse'], partial: true });
+    oc.clear();
+    // a budget already spent by the time the service answers: the CLI isn't asked at all
+    assert.deepEqual(await fresh.dialogModels({ ttlMs: 0, timeoutMs: 1 }), { models: [], partial: false });
+    assert.ok(!oc.calls().some((c) => c[0] === 'models'), 'no time left: the CLI was not asked');
   } finally { oc.restore(); }
 });
 
