@@ -97,6 +97,19 @@ function pickDir(i) {
   cwdBoxChanged(c.path, false); // a picked folder on another box brings that box's options (without reopening the list)
 }
 
+let harnessModels = []; // the picked harness's models, `provider/model#variant`s included
+
+/**
+ * The model suggestions for what's typed: each model once, its `#variant`s left out (opencode offers up to six a
+ * model, and they'd bury the rest), until the text names a model and a `#`: then that model's variants as well.
+ */
+function fillModels(text) {
+  const hash = text.indexOf('#');
+  const base = hash < 0 ? null : text.slice(0, hash);
+  const shown = harnessModels.filter((m) => !m.includes('#') || (base && m.startsWith(`${base}#`)));
+  $('#l-models').innerHTML = shown.map((m) => `<option value="${esc(m)}">`).join('');
+}
+
 function setHarness(id) {
   form.dataset.harness = id || '';
   for (const b of $('#l-harness').querySelectorAll('button')) {
@@ -104,7 +117,8 @@ function setHarness(id) {
     b.setAttribute('aria-checked', String(b.dataset.h === id));
   }
   const h = launchOpts?.harnesses.find((x) => x.id === id);
-  $('#l-models').innerHTML = (h?.models || []).map((m) => `<option value="${esc(m)}">`).join('');
+  harnessModels = h?.models || [];
+  fillModels('');
   form.model.value = launchPrefs.models?.[modelPrefKey(id)] || '';
   modelStash = null;
   // a remembered opencode model this box doesn't offer (stale list, older server): clear it, or the
@@ -179,8 +193,8 @@ function bindFolders() {
   // The model field comes prefilled with the remembered model, and a datalist only shows options
   // matching the field's text — so focusing it would offer just that one model. Set the remembered
   // value aside while focused (an untouched field gets it back on blur; typing or picking owns it).
-  form.model.addEventListener('focus', () => { modelStash = form.model.value; form.model.value = ''; });
-  form.model.addEventListener('input', () => { modelStash = null; $('#l-model-note').hidden = true; });
+  form.model.addEventListener('focus', () => { modelStash = form.model.value; form.model.value = ''; fillModels(''); });
+  form.model.addEventListener('input', () => { modelStash = null; $('#l-model-note').hidden = true; fillModels(form.model.value); });
   form.model.addEventListener('blur', () => {
     if (modelStash && !form.model.value) form.model.value = modelStash;
     modelStash = null;

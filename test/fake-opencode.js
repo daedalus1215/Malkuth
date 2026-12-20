@@ -22,6 +22,7 @@ const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
 let replies = {};
 try { replies = JSON.parse(fs.readFileSync(${JSON.stringify(repliesFile)}, 'utf8')); } catch {}
+if (args[0] === 'models' && typeof replies.models === 'string') { process.stdout.write(replies.models); process.exit(0); }
 const body = args[0] === 'api' ? replies[args[1] + ' ' + args[2]] : undefined;
 if (body == null) { process.stderr.write('fake opencode: nothing for ' + args.slice(0, 3).join(' ') + '\\n'); process.exit(1); }
 process.stdout.write(JSON.stringify(body) + '\\n');
@@ -33,6 +34,11 @@ process.stdout.write(JSON.stringify(body) + '\\n');
     /** What `api <method> <path>` answers: a body (sent as JSON), or null to fail as a service that isn't answering. */
     reply(method, p, body) {
       replies[`${method} ${p}`] = body;
+      fs.writeFileSync(repliesFile, JSON.stringify(replies));
+    },
+    /** What `opencode models` prints (its text), or null to fail. */
+    cliModels(text) {
+      replies.models = text;
       fs.writeFileSync(repliesFile, JSON.stringify(replies));
     },
     /** Every call's arguments since the last clear(), in order. */

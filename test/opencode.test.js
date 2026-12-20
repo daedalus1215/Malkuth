@@ -370,6 +370,29 @@ test('opencodeModels: a folder\'s list is asked by location (encoded), live, and
   } finally { oc.restore(); }
 });
 
+test('parseCliModels: one provider/model per line, the rest dropped', () => {
+  assert.deepEqual(service.parseCliModels('opencode/muse\n  opencode-go/glm-5.4 \nWarning: x\n\nopencode/muse\nbad#v/x\n'), ['opencode/muse', 'opencode-go/glm-5.4']);
+  assert.deepEqual(service.parseCliModels(null), []);
+});
+
+test('opencodeModels: a service with no models yet falls back to `opencode models` for the dialog, uncached; never for a folder', async () => {
+  const oc = fakeOpencode();
+  try {
+    oc.reply('get', '/api/model', { data: [] }); // a service still starting
+    oc.cliModels('opencode/muse\nopencode-go/glm-5.4\n');
+    assert.deepEqual(await service.opencodeModels({ ttlMs: 0 }), ['opencode/muse', 'opencode-go/glm-5.4']);
+    const dir = '/srv/p';
+    oc.reply('get', service.atLocation('/api/model', dir), { data: [] });
+    assert.deepEqual(await service.opencodeModels({ dir }), [], 'launch checks against the service alone');
+    oc.reply('get', '/api/model', { data: [{ providerID: 'opencode', modelID: 'muse', variants: [{ id: 'high' }] }] });
+    assert.deepEqual(await service.opencodeModels({ ttlMs: 0 }), ['opencode/muse', 'opencode/muse#high'], 'the service\'s list once it has one');
+    oc.clear();
+    oc.reply('get', '/api/model', { data: [] });
+    await service.opencodeModels({ ttlMs: 0 }); // falls back again
+    assert.deepEqual(await service.opencodeModels(), ['opencode/muse', 'opencode/muse#high'], 'the fallback did not replace the cached list');
+  } finally { oc.restore(); }
+});
+
 test('a --prompt not in, on a model the service no longer offers in its folder: the activity says which', async () => {
   const oc = fakeOpencode();
   try {
