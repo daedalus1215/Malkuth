@@ -1,5 +1,5 @@
 // Town flow's seasons (spec §17; Japan spec §2.2: the third optional feature, keeps.seasons). A sheet that keeps them
-// (Warcraft Town's Human lands) has all four through the year; one that doesn't (City, Edo, Sengoku) is always summer,
+// has all four through the year; one that doesn't (City, Edo, Sengoku) is always summer,
 // with no snow and no Season section in the Options. What season it is, is the flow's, never the sheet's (ADR 0001):
 // the calendar (the northern year: winter from December through February), or one season always (the Options'
 // Season, the app's malkuth.season), or ?season= in the address; and whether snow falls in winter or only lies (the

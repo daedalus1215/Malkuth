@@ -120,7 +120,7 @@ test('no car turns off along the street just past the land\'s edge, to walk the 
   }
 });
 
-// ---------- responders that walk from a place of their own (Warcraft Town's castle gate and barracks) ----------
+// ---------- responders that walk from a place of their own (a sheet's own gate and barracks) ----------
 
 test('a roster\'s call.from: the responder sets out from that point on its lane, at its kind\'s pace, and walks back there when it\'s called off', () => {
   const homes = [];

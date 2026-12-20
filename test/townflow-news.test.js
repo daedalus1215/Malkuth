@@ -1,6 +1,6 @@
 // Town flow's news (public/townflow/news.js): what the ticker tells. The same news never twice, a burst on one
 // town summed up, a headline at a time (the newest as it comes, then the last few in turn), the town pulse heard for
-// it, and each sheet's own words for it (City's the defaults; Edo's bays, Sengoku's tiers, Human's tower tiers).
+// it, and each sheet's own words for it (City's the defaults; Edo's bays, Sengoku's tiers).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -167,20 +167,9 @@ test('Sengoku\'s headlines: its turret\'s tiers, its ward and landmarks, awaitin
   assert.equal(sheetHeadline({ kind: 'finished', town: G, agents: [agent('a')], ms: 42 * 60e3 }, sengoku), 'malkuth: an agent finished after 42 min', 'City\'s, where it doesn\'t say');
 });
 
-test('Human\'s headlines: its tower up its ladder, scout to guard to the top tier', () => {
-  const human = sheetOf('wc3town');
-  assert.equal(sheetHeadline(step(20e3), human), 'A tower goes up on malkuth, a storey high');
-  assert.equal(sheetHeadline(step(60e3), human), "malkuth's scout tower is finished");
-  assert.equal(sheetHeadline(step(380e3), human), "malkuth's scout tower rises to 5 storeys");
-  assert.equal(sheetHeadline(step(700e3), human), "malkuth's scout tower becomes a guard tower");
-  assert.equal(sheetHeadline(step(2e6), human), "malkuth's guard tower reaches its top tier");
-  assert.equal(sheetHeadline(mark(1), human), "malkuth's town earns its paladin statue", 'its town, and its landmarks as its sheet has them');
-  assert.equal(sheetHeadline({ kind: 'needs', town: G, agents: [agent('a')] }, human), 'An agent on malkuth awaits orders', 'its blocked label\'s words');
-});
-
 test('a Town-flow theme has the news (and the Options\' toggle); Park has none', () => {
-  for (const id of ['city', 'japan', 'wc3town']) assert.equal(typeof THEMES[id].news, 'function', id);
-  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'japan', 'wc3town'].includes(id)) assert.equal(t.news, undefined, id);
+  for (const id of ['city', 'japan']) assert.equal(typeof THEMES[id].news, 'function', id);
+  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'japan'].includes(id)) assert.equal(t.news, undefined, id);
 });
 
 test('the theme\'s news: the town pulse heard by the flow, the headline in the worn sheet\'s words', () => {

@@ -16,7 +16,7 @@ function showLot(plot, x, y) {
   const lot = store.lots.find((l) => l.cwd === plot.key);
   const live = plot.ents.filter((e) => e.gone == null && !e.a?.rested).length;
   const standing = plot.ents.filter((e) => e.gone == null && e.a?.rested).length; // (done with: their buildings stand, and keep the lot)
-  const hall = hallWord(world.lotInfo?.(plot.key)); // (the theme's word for it: Warcraft Town's castle)
+  const hall = hallWord(world.lotInfo?.(plot.key)); // (the theme's word for it: a castle, a keep)
   tip.hidden = true;
   const left = standing ? ` ${standing} left standing.` : '';
   const about = live ? `${live} agent${live === 1 ? '' : 's'} working here.${left}`

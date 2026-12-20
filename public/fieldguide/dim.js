@@ -29,7 +29,7 @@ let NIGHT = [0.34, 0.4, 0.6];
 let DUSK = null;
 // and how the night is put on, set with them: 'colour', each colour dimmed as it's drawn (dim(), City's way); or
 // 'multiply', every colour drawn as by day and the night laid over the whole picture afterwards as one multiply
-// (drawNight), so it reaches what was baked by day too (Warcraft Town's models), with the lights on top (overNight)
+// (drawNight), so it reaches what was baked by day too (baked models), with the lights on top (overNight)
 let BY = 'colour';
 const DIMS = new Map(); // ('#rrggbb', how dark and how warm → its colour then)
 /**
