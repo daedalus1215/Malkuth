@@ -1312,6 +1312,7 @@ export class Panel {
       ['Model', esc(a.provider && a.harness !== 'claude' ? `${a.provider}/${a.model}` : a.model || '—')],
       a.profile ? ['Profile', esc(a.profile)] : null,
       a.tokensUsed ? ['Used', `${fmtTok(a.tokensUsed)} tokens`] : null,
+      a.workedMs ? ['Worked', `<span title="Time it was actually busy — thinking, tools, writing back. The idle waits aren't counted.">${esc(ago(a.workedMs))}</span>`] : null,
       ['Last active', esc(when(a.lastActivityAt))],
       a.sleptAt ? ['Stopped', esc(when(a.sleptAt))] : null,
       a.rested && a.restedAt ? ['Done with', esc(when(a.restedAt))] : null,
@@ -1323,6 +1324,7 @@ export class Panel {
       a.contextTokens ? ['Context', `${fmtTok(a.contextTokens)} tokens`] : a.tokens ? ['Tokens', `${fmtTok(a.tokens.input)} in · ${fmtTok(a.tokens.output)} out`] : null,
       a.tokensUsed ? ['Used', `<span title="All told this session: new input, cache writes and output (cache reads, the same context read again each turn, left out)">${fmtTok(a.tokensUsed)} tokens</span>`] : null,
       ['Running', a.startedAt ? `${ago(now - a.startedAt)}` : '—'],
+      a.workedMs ? ['Worked', `<span title="Time it was actually busy this session — thinking, tools, writing back. The idle waits aren't counted.">${esc(ago(a.workedMs))}</span>`] : null,
       ['Process', `pid ${a.pid}${a.tty ? ` · ${esc(a.tty)}` : ''}`],
       ['Window', esc(win)],
     ].filter(Boolean);
