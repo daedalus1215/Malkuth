@@ -322,12 +322,12 @@ function scan() {
   keyById = keys;
   agents = list;
   unplaced = waiting;
+  memory.observe(list, now); // (before the publish: it adds up each agent's workedMs, which goes out with the scan)
   const json = JSON.stringify(list);
   if (json !== agentsJson) {
     agentsJson = json;
     publish('agents', list);
   }
-  memory.observe(list, now);
   observeGroups(now);
   publishSleepers();
   publishRested();

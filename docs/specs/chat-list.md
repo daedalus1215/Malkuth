@@ -161,7 +161,7 @@ From *The chat menu* ([#49](https://github.com/daedalus1215/Malkuth/issues/49)),
 
 **Variant B, Headed** (`prototype/chat-menu`, `public/app/prototype-chat-menu.js`) wins.
 
-- A **title block** first: the chat's name with its state dot; a line of state and folder; its last prompt in quotes, one line, cut.
+- A **title block** first: the chat's name with its state dot; a line of state and folder; how long it has worked — the time it was actually busy (thinking, tools, writing back), not the idle waits — when it has; its last prompt in quotes, one line, cut.
 - Below it the items in named parts with small uppercase headings: **Now**, **Keep**, **Group**, **Copy**, **Folder**, then two unheaded parts for the building and the end. The key sits on the right of an item that has one; every item with a key shows it.
 - Greyed items keep their place with the reason in the tooltip; hidden ones leave no gap.
 - **Every item is a verb and "it"**: *Write to it*, *Its terminal*, *Focus its terminal*; *Pin it* / *Unpin it*, *Mark it unread*, *Rename it*; *Put it in a group* ▸ / *Move it to a group* ▸ and *Take it out of \<group>*; *Copy its last prompt*, *Copy its session id*; *A terminal in its folder*, *Open its folder*, *New agent in its folder*; *Move its \<building>* and *Its look…* in the showing sheet's word (§13); *Stop it*.

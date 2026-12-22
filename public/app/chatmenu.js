@@ -4,7 +4,7 @@
 // a submenu and ← closes it, Enter runs, Esc closes, a typed letter jumps. It gathers the gestures that exist; each
 // item does what its key or button does.
 import { STATE, getTheme } from '../world.js';
-import { esc, rosterOrder, postJson } from '../panel.js';
+import { esc, rosterOrder, postJson, ago } from '../panel.js';
 import { PARTS, subjectOf, nameOf, chatItems, groupItems, pickItems, shown, jumpTo } from '../chatmenu.js';
 import { store, panel, world } from '../app.js';
 import { $, tildify } from './util.js';
@@ -42,7 +42,7 @@ const itemHtml = (it) => {
 
 /** The title block, then the parts: a small heading over each that has one, a line before each that doesn't. */
 function menuHtml(items, title) {
-  let html = `<div class="cm-title"><span class="cm-dot" style="--st:${title.color}"></span><span class="cm-nm">${esc(title.name)}</span>${title.sub ? `<div class="cm-sub-line">${esc(title.sub)}</div>` : ''}${title.prompt ? `<div class="cm-prompt" title="${esc(title.prompt)}">“${esc(title.prompt)}”</div>` : ''}</div>`;
+  let html = `<div class="cm-title"><span class="cm-dot" style="--st:${title.color}"></span><span class="cm-nm">${esc(title.name)}</span>${title.sub ? `<div class="cm-sub-line">${esc(title.sub)}</div>` : ''}${title.worked ? `<div class="cm-sub-line">Worked ${esc(title.worked)}</div>` : ''}${title.prompt ? `<div class="cm-prompt" title="${esc(title.prompt)}">“${esc(title.prompt)}”</div>` : ''}</div>`;
   let last = null;
   for (const it of shown(items)) {
     if (it.part !== last) html += HEAD[it.part] ? `<div class="cm-head">${HEAD[it.part]}</div>` : last ? '<div class="cm-sep"></div>' : '';
@@ -112,6 +112,7 @@ function titleOf(s) {
     name: nameOf(a),
     color: s.kind === 'live' ? st.color || '#8a93a6' : '#8a93a6',
     sub: [s.kind === 'live' ? (st.label || a.vs || '').toLowerCase() : STATE_WORD[s.kind], tildify(a.cwd || a.project || '')].filter(Boolean).join(' · '),
+    worked: a.workedMs ? ago(a.workedMs) : null,
     prompt: a.lastPrompt ? String(a.lastPrompt).split('\n').find((l) => l.trim()) || '' : '',
   };
 }
