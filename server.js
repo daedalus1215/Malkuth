@@ -486,8 +486,11 @@ function publishLots() {
   publish('lots', lots);
 }
 
+/** A record with the fork item's `forkGone` flag when its transcript is no longer on disk. */
+const forkMarked = (s) => (sessions.transcriptGone(s) ? { ...s, forkGone: true } : s);
+
 function publishSleepers() {
-  const view = memory.view().map((s) => ({ ...s, lot: homeLot(s.cwd) }));
+  const view = memory.view().map((s) => ({ ...forkMarked(s), lot: homeLot(s.cwd) }));
   const json = JSON.stringify(view);
   if (json === sleepersJson) return;
   sleepersJson = json;
@@ -496,7 +499,7 @@ function publishSleepers() {
 
 /** The sessions done with (lib/state.js: rested), whose buildings the city and the park leave standing. */
 function publishRested() {
-  const view = memory.restedView().map((s) => ({ ...s, lot: homeLot(s.cwd) }));
+  const view = memory.restedView().map((s) => ({ ...forkMarked(s), lot: homeLot(s.cwd) }));
   const json = JSON.stringify(view);
   if (json === restedJson) return;
   restedJson = json;
@@ -507,6 +510,19 @@ function publishRested() {
 const recordFor = (key) => {
   const r = memory.get(key) || sessions.resolve(key);
   return r ? named({ ...r }) : null;
+};
+
+/**
+ * The session a fork is made from: a running one (its own transcript, folder and model, which the remembered record
+ * of the same key doesn't carry) or one malkuth remembers. `id` may be a chat's id (`harness:pid`), its key
+ * (`harness:sessionId`), or a sleeper's (`sleep:key`).
+ */
+const forkRecord = (id) => {
+  const raw = String(id || '');
+  const key = raw.replace(/^sleep:/, '');
+  const live = agents.find((a) => a.id === raw || a.key === key);
+  if (!live) return recordFor(key);
+  return named({ ...(memory.get(live.key) || {}), ...live, key: live.key });
 };
 /**
  * A day, with the names you gave its sessions (copies: readDay's own records are cached). `extra`: the outposts'
@@ -1206,7 +1222,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/history' && req.method === 'GET') {
       const liveByKey = new Map(agents.filter((a) => a.key).map((a) => [a.key, a.id]));
       const days = Math.min(30, Math.max(1, Number(url.searchParams.get('days')) || 7));
-      const list = sessions.history({ days }).map((r) => named({ ...r, liveId: liveByKey.get(r.key) || null }));
+      const list = sessions.history({ days }).map((r) => named({ ...forkMarked(r), liveId: liveByKey.get(r.key) || null }));
       sendJson(res, 200, { sessions: list });
       return;
     }
@@ -1331,6 +1347,19 @@ const server = http.createServer(async (req, res) => {
         const rec = recordFor(key);
         if (!rec) throw new Error('Session not found');
         const result = await sessions.resume(rec, { openTerminal: body.openTerminal !== false });
+        for (const ms of [700, 2000, 5000]) setTimeout(refreshWindows, ms);
+        sendJson(res, 200, { ok: true, ...result });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
+    if (p === '/api/sessions/fork' && req.method === 'POST') {
+      try {
+        const body = await readJson(req);
+        const rec = forkRecord(body.id);
+        if (!rec) throw new Error('Session not found');
+        const result = await sessions.fork(rec, { openTerminal: body.openTerminal !== false, before: body.before || null });
         for (const ms of [700, 2000, 5000]) setTimeout(refreshWindows, ms);
         sendJson(res, 200, { ok: true, ...result });
       } catch (e) {
@@ -1495,7 +1524,7 @@ async function outpostRoute(req, res, url) {
     outposts.get(at.host).forward(req, res, '/api/uploads', await readBody(req, 20 * 1024 * 1024));
     return true;
   }
-  const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/dismiss', '/api/sessions/demolish'];
+  const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/fork', '/api/sessions/dismiss', '/api/sessions/demolish'];
   const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files', '/api/issues', '/api/condense'];
   if ((BY_ID.includes(p) || BY_DIR.includes(p)) && req.method === 'POST') {
     const raw = await readBody(req, p === '/api/condense' ? 256 * 1024 : 64 * 1024);
@@ -1519,7 +1548,7 @@ async function outpostRoute(req, res, url) {
       return true;
     }
     if (o.state !== 'up') { sendJson(res, 502, { ok: false, error: `Lost contact with ${o.name}: ${o.error || 'reconnecting'}` }); return true; }
-    if (p === '/api/launch' || p === '/api/sessions/resume') {
+    if (p === '/api/launch' || p === '/api/sessions/resume' || p === '/api/sessions/fork') {
       // started in tmux there, with no window (it has no screen to put one on); a window here attaches over ssh
       const r = await o.ask('POST', p, { ...body, ...(p === '/api/launch' ? { cwd: at.dir } : { id: at.id }), openTerminal: false });
       if (r.body.ok && r.body.session && body.openTerminal !== false && o.ssh) {

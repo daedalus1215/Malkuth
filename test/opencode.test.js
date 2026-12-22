@@ -87,6 +87,13 @@ test('errors: a failed idle clears on success, model switch and the next clean t
   assert.equal(tr.d.error, null, 'a clean assistant turn clears it too');
 });
 
+test('the feed carries where a fork would cut: the message id', () => {
+  const tr = new OpencodeTracker({ pid: 1, startedAt: 0 });
+  tr.ingest({ id: 'u1', type: 'user', time_created: 100, data: JSON.stringify({ text: 'do it', time: { created: 100 } }) }, []);
+  tr.assistant('a1', { time: { created: 200, completed: 210 } }, [{ ordinal: 0, data: JSON.stringify({ type: 'text', text: 'on it' }) }], 200);
+  assert.deepEqual(tr.feed.events.map((e) => [e.kind, e.msg]), [['user', 'u1'], ['assistant', 'a1']]);
+});
+
 test('model-switched: a note in the feed, once, naming the model and the one it replaced', () => {
   const tr = new OpencodeTracker({ pid: 1, startedAt: 0 });
   const row = {

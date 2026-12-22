@@ -13,7 +13,7 @@ import { pins, openPin, togglePin, panelHooks, toast, closeChat } from './panels
 import { canUnread, markUnread } from './needs.js';
 import { select, focusTerminal } from './selection.js';
 import { picked } from './chrome.js';
-import { resumeOne, resumeHere, dismiss, demolish } from './sleepers.js';
+import { resumeOne, resumeHere, forkOne, dismiss, demolish } from './sleepers.js';
 import { terminalHere, filesHere } from './lots.js';
 import { openLaunch } from './launch.js';
 import { saveLastPrompt } from './promptpop.js';
@@ -172,6 +172,7 @@ function doChat(s, id) {
     case 'stop': show(s.id); panel.askStop(); break;
     case 'resume': resumeOne(a, localStorage.getItem('malkuth.resumeTerminal') !== '0'); break;
     case 'resumeHere': resumeHere(a); break;
+    case 'fork': forkOne(a, localStorage.getItem('malkuth.resumeTerminal') !== '0'); break;
     case 'rest': dismiss(a); break;
     case 'demolish': if (confirm(`Take ${nameOf(a)}'s ${buildingWord(s.id)} down? The session stays in History.`)) demolish(a); break;
   }

@@ -59,6 +59,20 @@ test('unregistered: a Claude process with no registry entry shows as starting, u
   assert.deepEqual(_test.unregistered(procs, new Set([990001, 990004])), [], 'gone once it registers');
 });
 
+test('the feed carries where a fork would cut: a turn\'s message id, a prompt\'s uuid', () => {
+  const T = new _test.ClaudeTracker(1);
+  T.ingest({ type: 'user', uuid: 'u1', timestamp: '2026-11-21T12:00:00.000Z', message: { content: 'do it' } });
+  T.ingest({ type: 'assistant', uuid: 'a1', timestamp: '2026-11-21T12:00:01.000Z', message: { id: 'm1', content: [{ type: 'text', text: 'on it' }] } });
+  T.ingest({ type: 'assistant', uuid: 'a2', timestamp: '2026-11-21T12:00:02.000Z', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: {} }] } });
+  T.ingest({ type: 'user', uuid: 'u2', timestamp: '2026-11-21T12:00:03.000Z', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'here' }] } });
+  const events = T.feed.since(0);
+  const at = (kind) => events.filter((e) => e.kind === kind).map((e) => e.msg);
+  assert.deepEqual(at('user'), ['u1'], 'a prompt cuts at its own record');
+  assert.deepEqual(at('assistant'), ['m1'], 'a turn cuts before the whole turn');
+  assert.deepEqual(at('tool'), ['m1'], 'a tool call belongs to its turn');
+  assert.deepEqual(at('result'), ['m1'], 'its answer belongs to the turn that asked');
+});
+
 test('background jobs: a backgrounded command runs till its notification says it finished; one from before this process is dropped', () => {
   const T = new _test.ClaudeTracker(1);
   const at = (s) => new Date(Date.UTC(2026, 10, 21, 12, 0, s)).toISOString();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { subjectOf, chatItems, groupItems, pickItems, shown, jumpTo } from '../public/chatmenu.js';
+import { subjectOf, chatItems, groupItems, pickItems, shown, jumpTo, feedItems } from '../public/chatmenu.js';
 
 const live = { id: 'a1', key: 'claude:a1', title: 'Alpha', cwd: '/w/api', lastPrompt: 'fix it', control: { own: true }, vs: 'tool' };
 const sleeper = { id: 'sleep:claude:s1', key: 'claude:s1', title: 'Sleeper', cwd: '/w/api', vs: 'asleep' };
@@ -32,7 +32,7 @@ test('the menu follows the chat, never the list', () => {
 
 test('a live row: Write to it first, the parts in order, the group it is in', () => {
   const items = chatItems(subjectOf('a1', src), ctx);
-  assert.deepEqual(ids(items), ['write', 'terminal', 'focus', 'pin', 'unread', 'rename', 'group', 'ungroup', 'copyPrompt', 'savePrompt', 'copyId',
+  assert.deepEqual(ids(items), ['write', 'terminal', 'focus', 'fork', 'pin', 'unread', 'rename', 'group', 'ungroup', 'copyPrompt', 'savePrompt', 'copyId',
     'termHere', 'files', 'newHere', 'move', 'look', 'stop']);
   assert.equal(item(items, 'group').label, 'Move it to a group');
   assert.equal(item(items, 'ungroup').label, 'Take it out of Review pass');
@@ -41,11 +41,22 @@ test('a live row: Write to it first, the parts in order, the group it is in', ()
   assert.equal(item(chatItems({ ...subjectOf('a1', src), a: { ...live, control: null } }, ctx), 'write').grey, 'Not in tmux: it can\'t be written to from here');
 });
 
+test('a live row can fork: the whole chat, with its transcript', () => {
+  const at = (extra) => chatItems({ kind: 'live', a: { id: 'claude:1', key: 'claude:s1', harness: 'claude', sessionId: 's1', transcript: '/t/1.jsonl', cwd: '/w', ...extra }, id: 'claude:1', key: 'claude:s1' }, ctx);
+  assert.equal(item(at({}), 'fork').label, 'Fork it');
+  assert.equal(item(at({}), 'fork').grey, null, 'a running chat with its transcript forks');
+  assert.equal(item(at({ transcript: null }), 'fork').grey, 'It has no transcript yet', 'a running chat whose transcript is not there yet');
+  assert.equal(item(at({ harness: 'hermes', transcript: null }), 'fork').grey, 'Hermes can\'t fork');
+  assert.equal(item(at({ harness: 'opencode', transcript: null }), 'fork').grey, null, 'opencode forks through its own service');
+});
+
 test('a past session: Resume first, nothing that never applies, greyed what can\'t be done now', () => {
   const asleep = chatItems(subjectOf('sleep:claude:s1', src), ctx);
-  assert.deepEqual(ids(asleep).slice(0, 2), ['resume', 'resumeHere']);
+  assert.deepEqual(ids(asleep).slice(0, 3), ['resume', 'resumeHere', 'fork']);
   for (const never of ['write', 'unread', 'stop', 'terminal']) assert.ok(!ids(asleep).includes(never), never);
   assert.equal(item(asleep, 'resumeHere').grey, 'Its terminal has been closed');
+  assert.equal(item(asleep, 'fork').label, 'Fork it');
+  assert.equal(item(asleep, 'fork').grey, 'Its transcript is gone', 'a past session with no transcript file to fork');
   assert.equal(item(chatItems(subjectOf('sleep:claude:s1', src), { ...ctx, terminal: 'tmux' }), 'resumeHere').grey, null);
   assert.deepEqual(ids(asleep).slice(-3), ['move', 'look', 'rest'], 'a sleeper: its building, then put it to rest');
   assert.equal(item(asleep, 'copyPrompt').grey, 'It hasn\'t been asked anything yet');
@@ -56,6 +67,35 @@ test('a past session: Resume first, nothing that never applies, greyed what can\
   const log = ids(chatItems(subjectOf('sleep:claude:l1', src), ctx));
   for (const none of ['move', 'look', 'rest', 'demolish']) assert.ok(!log.includes(none), `a log-only row has no ${none}`);
   assert.ok(log.includes('ungroup'), 'any History row can be grouped');
+});
+
+test('forking from a past session: what can fork, what is greyed with the reason', () => {
+  const at = (extra) => chatItems({ kind: 'asleep', a: { id: 'sleep:x:1', key: 'x:1', harness: 'claude', sessionId: '1', transcript: '/t/1.jsonl', cwd: '/w', ...extra }, id: 'sleep:x:1', key: 'x:1' }, ctx);
+  assert.equal(item(at({}), 'fork').grey, null);
+  assert.equal(item(at({ harness: 'opencode', transcript: null }), 'fork').grey, null, 'opencode sessions live in its database');
+  assert.equal(item(at({ harness: 'omp', transcript: '/t/1.jsonl' }), 'fork').grey, null);
+  assert.equal(item(at({ harness: 'pi', transcript: '/t/1.jsonl' }), 'fork').grey, null);
+  assert.equal(item(at({ harness: 'hermes', transcript: null }), 'fork').grey, 'Hermes can\'t fork');
+  assert.equal(item(at({ harness: 'claude', transcript: null }), 'fork').grey, 'Its transcript is gone');
+  assert.equal(item(at({ harness: 'omp', transcript: null }), 'fork').grey, 'Its transcript is gone');
+  assert.equal(item(at({ harness: 'claude', transcript: '/t/1.jsonl', forkGone: true }), 'fork').grey, 'Its transcript is gone',
+    'a remembered transcript the server found gone');
+  assert.equal(item(at({ sessionId: null, key: 'claude:', transcript: '/t/1.jsonl' }), 'fork').grey, 'It has no session to fork');
+});
+
+test('a feed message\'s menu: the whole chat, or the chat up to that message', () => {
+  const live = { id: 'claude:1', key: 'claude:s1', harness: 'claude', sessionId: 's1', transcript: '/t/1.jsonl', cwd: '/w' };
+  const items = feedItems(live, 'live', 'm1');
+  assert.deepEqual(items.map((x) => x.id), ['fork', 'before']);
+  assert.equal(items[0].label, 'Fork it');
+  assert.equal(items[1].label, 'Before that message');
+  assert.equal(items[0].grey, null);
+  assert.equal(items[1].grey, null, 'a message with a place to cut at');
+  const none = feedItems(live, 'live', null);
+  assert.equal(none[1].grey, 'That message has no place to cut at');
+  assert.equal(feedItems({ ...live, harness: 'hermes', transcript: null }, 'live', 'm1')[0].grey, 'Hermes can\'t fork');
+  assert.equal(feedItems({ ...live, transcript: null }, 'live', 'm1')[0].grey, 'It has no transcript yet');
+  assert.equal(feedItems({ ...live, transcript: null }, 'asleep', 'm1')[0].grey, 'Its transcript is gone');
 });
 
 test('a group\'s header greys what needs running chats', () => {
