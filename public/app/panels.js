@@ -11,6 +11,7 @@ import { select, focusTerminal } from './selection.js';
 import { chime } from './notify.js';
 import { openLaunch } from './launch.js';
 import { resumeHere, resumeOne, dismiss, demolish } from './sleepers.js';
+import { openFeedMenu } from './feedmenu.js';
 import { terminalHere, filesHere } from './lots.js';
 import { flipLook } from './options.js';
 import { columns, flatten, remove, zoneAt, zoneRect, place } from './dock.js';
@@ -427,6 +428,7 @@ const panelHooks = {
   },
   onResume: (rec, openTerminal) => resumeOne(rec, openTerminal),
   onResumeHere: (rec, self) => resumeHere(rec, self),
+  onFeedMenu: (self, msg, x, y) => openFeedMenu(self, msg, x, y),
   terminalOf: (a) => (a?.asleep && a.key ? store.terminals[a.key] || null : null),
   onDismiss: (rec) => dismiss(rec),
   onDemolish: (rec) => demolish(rec),

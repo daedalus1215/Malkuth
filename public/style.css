@@ -1444,13 +1444,13 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #prompt-pop .pp-row:hover :is(.pp-more, .pp-save), #prompt-pop .pp-row.cur :is(.pp-more, .pp-save) { visibility: visible; }
 #prompt-pop :is(.pp-more, .pp-save):hover { background: var(--hi-strong); color: var(--text); }
 #prompt-pop .pp-rename { flex: none; width: 40%; font: 700 12.5px/1.3 inherit; color: var(--text); background: var(--field); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 1px 5px; }
-#pp-menu { position: fixed; z-index: 40; min-width: 220px; display: flex; flex-direction: column; padding: 4px; color: var(--text);
+#pp-menu, #feed-menu { position: fixed; z-index: 40; min-width: 220px; display: flex; flex-direction: column; padding: 4px; color: var(--text);
   background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0,0,0,.5); }
-#pp-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: inherit; font-size: 12.5px; color: inherit;
+#pp-menu button, #feed-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: inherit; font-size: 12.5px; color: inherit;
   background: none; border: 0; border-radius: var(--r-sm); padding: 6px 9px; cursor: pointer; }
-#pp-menu button small { font-size: 10.5px; color: var(--dim); }
-#pp-menu button:is(:hover, :focus-visible) { background: var(--hi-strong); outline: none; }
-#pp-menu button[aria-disabled="true"] { opacity: .5; cursor: default; }
+#pp-menu button small, #feed-menu button small { font-size: 10.5px; color: var(--dim); }
+#pp-menu button:is(:hover, :focus-visible), #feed-menu button:is(:hover, :focus-visible) { background: var(--hi-strong); outline: none; }
+#pp-menu button[aria-disabled="true"], #feed-menu button[aria-disabled="true"] { opacity: .5; cursor: default; }
 #pp-menu button.danger { color: var(--blocked, #ff5f6d); }
 #save-ask { position: fixed; z-index: 31; display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: var(--text);
   background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0,0,0,.5); }

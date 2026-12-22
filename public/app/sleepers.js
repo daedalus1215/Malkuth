@@ -114,6 +114,26 @@ async function resumeOne(rec, openTerminal) {
   }, 30000);
 }
 
+/**
+ * Forks a session: the whole of it, or (with `before`, a message's locator) the history up to that message. The
+ * parent is left alone; the fork opens as a chat of its own.
+ */
+async function forkOne(rec, openTerminal, before) {
+  const r = await postJson('/api/sessions/fork', { id: rec.id, openTerminal, before: before || null }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+  if (!r.ok) {
+    panel.toast(r.error || 'Could not fork it', true);
+    return;
+  }
+  const name = rec.title || rec.name || 'it';
+  toast(before ? `Forking ${name} from before that message · tmux session “${r.session}”` : `Forking ${name} · tmux session “${r.session}”`);
+  store.pending = { session: r.session };
+  setTimeout(() => {
+    if (store.pending?.session !== r.session) return;
+    store.pending = null;
+    toast(`“${r.session}” hasn't shown up yet. It may still be loading, or it exited right away.`, true);
+  }, 30000);
+}
+
 async function dismiss(rec) {
   const r = await postJson('/api/sessions/dismiss', { id: rec.id }).catch(() => ({ ok: false }));
   const stays = getTheme().keepsRested && getTheme().copy?.standing;
@@ -267,4 +287,4 @@ function bindSleepers() {
   });
 }
 
-export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, dismiss, demolish, setRosterTab, bindSleepers };
+export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, dismiss, demolish, setRosterTab, bindSleepers };

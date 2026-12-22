@@ -14,7 +14,7 @@ The **chat list** and everything that hangs off it, in one effort:
 - **Prompt history**: the message box's ↑ and ↓, a browse-and-search popover opened from the box, a chat's prompts following it across `/clear`, and the row's last-prompt line.
 - The **Shortcut sheet** brought up to date with the gestures above.
 
-The gestures that exist today are listed in `public/keys.js`; the menu gathers them and never replaces them. Right-clicking a building opens the chat menu; a hall, a landmark and empty ground keep the lot's menu. The lot menu and the Build menu keep every item they have ([#55](https://github.com/daedalus1215/Malkuth/issues/55)). The chat feed is not part of this effort ([#42](https://github.com/daedalus1215/Malkuth/issues/42)).
+The gestures that exist today are listed in `public/keys.js`; the menu gathers them and never replaces them. Right-clicking a building opens the chat menu; a hall, a landmark and empty ground keep the lot's menu. The lot menu and the Build menu keep every item they have ([#55](https://github.com/daedalus1215/Malkuth/issues/55)). The chat feed is not part of this effort ([#42](https://github.com/daedalus1215/Malkuth/issues/42)), save for the one action §5.9 gives it: a right-click on a message forks the chat up to that message.
 
 The prototypes named in this spec are throwaway, on their own branches, never merged: `prototype/chat-menu` ([#49](https://github.com/daedalus1215/Malkuth/issues/49)), `prototype/prompt-history` ([#50](https://github.com/daedalus1215/Malkuth/issues/50)), `prototype/building-drag` ([#51](https://github.com/daedalus1215/Malkuth/issues/51)).
 
@@ -155,7 +155,7 @@ From *The chat menu* ([#49](https://github.com/daedalus1215/Malkuth/issues/49)),
 - The chat menu is the **one menu** on a live row in Agents, a past row in History, a group's header, a building on the map, and several chats picked out.
 - An item that can **never** apply to a past session (*Mark it unread*, *Stop it*, *Move its building* when it has no building) is **hidden**. An item that applies in principle but can't right now (*Resume it here, in its terminal* with no terminal kept, *Focus its terminal* likewise, a folder action with the folder gone) is **greyed**, with the reason in its tooltip.
 - **The menu follows the chat, never the list.** A running session's History row (it carries the live id) gets the live menu, identical to its Agents row. A sleeper (a session left over from before a restart, which sits in both lists today) gets the past-session menu in both lists and on its building.
-- A past session's menu opens with **Resume it** (a new terminal in its folder, as the panel's button does today, `lib/sessions.js` `resumePlan`, all five harnesses) and **Resume it here, in its terminal**. A live row has neither; its first item is *Write to it*. A cleared chat's old key is a past session like any other: *Resume it* forks a fresh process on the old transcript while the live chat carries on, with no special case and no warning.
+- A past session's menu opens with **Resume it** (a new terminal in its folder, as the panel's button does today, `lib/sessions.js` `resumePlan`, all five harnesses), **Resume it here, in its terminal** and **Fork it** (a new chat carrying the parent's transcript, launched the same way; greyed when the harness can't fork or its transcript is gone, `lib/sessions.js` `forkPlan`). A live row has **Fork it** too — a running chat forks as well as a past one (§5.9) — and no resume items; its first item is *Write to it*. A cleared chat's old key is a past session like any other: *Resume it* forks a fresh process on the old transcript while the live chat carries on, with no special case and no warning.
 
 ### 5.2 Shape and wording
 
@@ -171,7 +171,7 @@ From *The chat menu* ([#49](https://github.com/daedalus1215/Malkuth/issues/49)),
 
 | Part | Items | Notes |
 |---|---|---|
-| Now | Write to it · Its terminal · Focus its terminal | `Write to it` is first; `/` or `I` writes; `T` its terminal; `F` focuses its terminal |
+| Now | Write to it · Its terminal · Focus its terminal · Fork it | `Write to it` is first; `/` or `I` writes; `T` its terminal; `F` focuses its terminal; *Fork it* forks the chat, running or not (§5.9) |
 | Keep | Pin it / Unpin it · Mark it unread · Rename it | `Shift+P`, `U`, `F2`; *Mark it unread* is hidden on past rows |
 | Group | Put it in a group ▸ / Move it to a group ▸ · Take it out of \<group> | the submenu lists groups with hue dots and *A new group…* last |
 | Copy | Copy its last prompt · Copy its session id | |
@@ -181,7 +181,7 @@ From *The chat menu* ([#49](https://github.com/daedalus1215/Malkuth/issues/49)),
 
 ### 5.4 A past session's items
 
-- Opens with **Resume it** (in bold) and **Resume it here, in its terminal** (greyed when its terminal is closed).
+- Opens with **Resume it** (in bold), **Resume it here, in its terminal** (greyed when its terminal is closed) and **Fork it** (greyed when Hermes, or when its transcript is gone).
 - Then *Pin it*, *Rename it*; the group items; the copy items; *Focus its terminal* (greyed likewise) with the folder items.
 - *Move its \<building>* for a sleeper; *Its look…* where the sheet has one.
 - At the tail, for a sleeper: *Put it to rest · its \<building> stays standing*; once rested: *Demolish its \<building>* (Park: *Take the ride down*). A **log-only** row (a History row with no sleeper record: nothing to put to rest, no building) has no building or tail items.
@@ -221,6 +221,15 @@ The title says ***n* picked out**.
 - *Put in a group* / *Group them* acts on the picked rows as the list's **Group them** does, naming the new group at once.
 - **The list follows the chat you pick.** Selecting a chat anywhere — the map, the keys, the console, a pinned chat coming to the fore, a row of either list — scrolls the Agents list the least it takes to bring that chat's row into view. It only scrolls: it never opens a folded section, switches the list's tab or moves the rail to another box, so a chat whose row the list isn't showing is left alone.
 - **It follows the chat the keys go to as well.** Clicking into a pinned chat, or `,` / `.`, brings that chat's row into view, and that row wears a **bold accent edge** — the ring its window wears — so it reads as the chat the keys go to even when it isn't the selected one (the selection keeps its own tint).
+
+### 5.9 Forking a chat
+
+**A fork is a new chat that carries the old one's history.** The parent is left alone: its transcript, its id and its history are as they were, and the fork opens as a chat of its own, in the parent's folder (`homeCwd || cwd`), not in the parent's group.
+
+- **From the chat menu**, *Fork it* is on a live row and on a past one (§5.3, §5.4). A running chat forks as well as a past one.
+- **From the feed**, a right-click on a message opens its own menu: *Fork it* (the whole chat) and *Before that message* (the chat up to that message). The second keeps everything **before** that message and drops the message itself and everything after it. It is greyed when the message has no place to cut at.
+- **Each harness forks its own way** (`lib/sessions.js` `forkPlan`): opencode asks its service to fork the session (`POST /api/session/<id>/fork`, with the message when there is one); Claude forks its own session (`claude --resume <id> --fork-session`), and for a cut the transcript is copied up to the message into a new session of its own, the parent's file untouched; omp and pi get a new session file beside the parent's, the parent linked in its header, and for a cut only the entries before the message are copied.
+- **Hermes can't fork**: the item is greyed, with the reason in its tooltip.
 
 ## 6. Groups of chats: presence on the map
 
@@ -500,7 +509,7 @@ Every menu item is a verb and "it". The chat menu's title block, group submenu a
 | Take it down | Demolish its tower | Demolish its machiya / yagura | Demolish its tower / works | Take the ride down |
 | Group flag | pennant | *nobori* banner | pennant on the tower | on the ride |
 
-- **Menu items, fixed words:** *Write to it*, *Its terminal*, *Focus its terminal*, *Stop it*, *Pin it* / *Unpin it*, *Mark it unread*, *Rename it*, *Put it in a group*, *Move it to a group*, *Take it out of \<group>*, *Copy its last prompt*, *Copy its session id*, *A terminal in its folder*, *Open its folder*, *New agent in its folder*, *A new group…*; past: *Resume it*, *Resume it here, in its terminal*, *Put it to rest · its \<building> stays standing*; group header and pick-out items as in §5.5 and §5.6.
+- **Menu items, fixed words:** *Write to it*, *Its terminal*, *Focus its terminal*, *Stop it*, *Pin it* / *Unpin it*, *Mark it unread*, *Rename it*, *Put it in a group*, *Move it to a group*, *Take it out of \<group>*, *Copy its last prompt*, *Copy its session id*, *A terminal in its folder*, *Open its folder*, *New agent in its folder*, *A new group…*; past: *Resume it*, *Resume it here, in its terminal*, *Fork it*, *Put it to rest · its \<building> stays standing*; group header and pick-out items as in §5.5 and §5.6. The feed's own menu (§5.9): *Fork it*, *Before that message*.
 - **History outcome sections:** Running, Asked you, Was waiting on you, Error, Stopped mid-task, Interrupted, Finished.
 - **Pointer label while lifted over a building:** *Joins \<group>*, *A new group of the two*. **Toast after a drop:** *Alpha joined Review pass* (a member joining a group), *A new group of the two*, with **Undo**; the empty-list text and counts are unchanged.
 - **Sheet words** for *lot*, *hall* and *agent* in the list's section headers and the lot menu are the showing sheet's, as the town specs set them; the section header for a project axis is named as the lot's hall is.
@@ -509,7 +518,7 @@ Every menu item is a verb and "it". The chat menu's title block, group submenu a
 
 **Out of scope** ([#42](https://github.com/daedalus1215/Malkuth/issues/42), [#45](https://github.com/daedalus1215/Malkuth/issues/45), [#47](https://github.com/daedalus1215/Malkuth/issues/47)):
 
-- The **feed** (the chat's transcript view): its own effort.
+- The **feed** (the chat's transcript view): its own effort, save for the fork §5.9 gives it.
 - **Nested groups**: not worth their folding rules.
 - An **order you set by dragging rows** within the list: it fights the state-then-recency sort.
 - **Moving a building onto another project's lot by dragging**: a lot is a folder, so a chat's lot changes only by the lot menu's *Join onto…*, and its building stays on its own lot's ground.

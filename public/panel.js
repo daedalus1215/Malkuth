@@ -523,6 +523,12 @@ export class Panel {
       const btn = e.target.closest?.('.cpy-btn');
       if (btn) copyBlock(btn);
     });
+    this.feed.addEventListener('contextmenu', (e) => {
+      const ev = e.target.closest?.('.ev');
+      if (!ev || !this.hooks.onFeedMenu) return;
+      e.preventDefault();
+      this.hooks.onFeedMenu(this, ev.dataset.msg || null, e.clientX, e.clientY);
+    });
     this.feed.addEventListener('scroll', () => {
       this.stick = this.feed.scrollHeight - this.feed.scrollTop - this.feed.clientHeight < 80;
       if (this.stick) this.newPill.hidden = true;
@@ -1498,6 +1504,7 @@ export class Panel {
       d.className = cls;
       d.innerHTML = html;
       d.title = clock(ev.t);
+      if (ev.msg) d.dataset.msg = ev.msg; // where a fork from before this message would cut
       return d;
     };
     switch (ev.kind) {
@@ -1509,6 +1516,7 @@ export class Panel {
         const d = document.createElement('details');
         d.className = 'ev thinking';
         d.innerHTML = `<summary>Thinking · ${esc(firstLine(ev.text, 90))}</summary><div class="body">${esc(ev.text)}</div>`;
+        if (ev.msg) d.dataset.msg = ev.msg;
         return d;
       }
       case 'tool': {

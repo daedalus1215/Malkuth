@@ -32,6 +32,34 @@ const groupSub = (groups, but) => [
   { id: 'group:new', label: 'A new group…' },
 ];
 
+/** Why a chat can't fork (its tooltip), or null when it can: no fork for Hermes, none without its transcript. */
+export function forkWhy(a, s) {
+  const key = a.key || s.key || '';
+  const i = key.indexOf(':');
+  const harness = a.harness || (i > 0 ? key.slice(0, i) : null);
+  const sessionId = a.sessionId || (i > 0 ? key.slice(i + 1) : null);
+  if (harness === 'hermes') return 'Hermes can\'t fork';
+  if (!['opencode', 'claude', 'omp', 'pi'].includes(harness)) return 'This harness can\'t fork';
+  if (!sessionId) return 'It has no session to fork';
+  if (harness !== 'opencode' && (a.forkGone || !a.transcript)) {
+    // a running chat's transcript is still being written: it isn't gone, it isn't there yet
+    return s.kind === 'live' ? 'It has no transcript yet' : 'Its transcript is gone';
+  }
+  return null;
+}
+
+/**
+ * A feed message's menu items (§5.9): the whole chat, or the chat up to that message. `msg` is the message's
+ * locator, or null when it has none (the cut is then greyed, with the reason).
+ */
+export function feedItems(a, kind, msg) {
+  const why = forkWhy(a, { kind });
+  return [
+    { id: 'fork', label: 'Fork it', about: 'the whole chat', grey: why },
+    { id: 'before', label: 'Before that message', about: 'the chat up to here', grey: msg ? why : 'That message has no place to cut at' },
+  ];
+}
+
 /**
  * A chat's items (§5.3 live, §5.4 past). Each: { id, label, part, key?, hidden?, grey? (why), sub?, danger?, primary?,
  * about? }. ctx: { groups, pinned, word (the showing sheet's building: tower, machiya, ride), park, canUnread, canLook,
@@ -63,6 +91,7 @@ export function chatItems(s, ctx) {
       { id: 'write', label: 'Write to it', key: '/', part: 'now', grey: a.control ? null : 'Not in tmux: it can\'t be written to from here' },
       { id: 'terminal', label: 'Its terminal', key: 'T', part: 'now', grey: a.control ? null : 'Not in tmux: there\'s no terminal to show' },
       { id: 'focus', label: 'Focus its terminal', key: 'F', part: 'now' },
+      { id: 'fork', label: 'Fork it', part: 'now', grey: forkWhy(a, s) },
       pin,
       { id: 'unread', label: 'Mark it unread', key: 'U', part: 'keep', hidden: !ctx.canUnread },
       rename,
@@ -78,6 +107,7 @@ export function chatItems(s, ctx) {
   return [
     { id: 'resume', label: 'Resume it', part: 'now', primary: true },
     { id: 'resumeHere', label: 'Resume it here, in its terminal', part: 'now', grey: closed },
+    { id: 'fork', label: 'Fork it', part: 'now', grey: forkWhy(a, s) },
     pin, rename,
     ...group, ...copy,
     { id: 'focus', label: 'Focus its terminal', key: 'F', part: 'folder', grey: closed },
