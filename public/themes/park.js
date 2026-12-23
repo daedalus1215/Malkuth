@@ -50,7 +50,7 @@ export default {
   copy: {
     brand: 'Malkuth',
     emptyTitle: 'The park is empty',
-    emptyBody: 'Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal, and a ride will go up here.',
+    emptyBody: 'Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code>, <code>opencode</code> or a Grok chat in Cursor, and a ride will go up here.',
     canvasLabel: 'Isometric theme park of running agents',
     lot: 'area',
     area: 'garden',

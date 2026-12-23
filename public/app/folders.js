@@ -128,6 +128,10 @@ function setHarness(id) {
   const offered = (v) => h.models.includes(v) || (v.endsWith('#default') && h.models.includes(v.slice(0, -'#default'.length)));
   const note = $('#l-model-note');
   note.hidden = true;
+  if (h?.note) {
+    note.textContent = h.note;
+    note.hidden = false;
+  }
   // a stand-in list (the service still starting) lacks variants and isn't the service's word, so it clears nothing
   if (id === 'opencode' && form.model.value && h?.models?.length && !h.modelsPartial && !offered(form.model.value)) {
     // say so, rather than let it vanish: opencode drops models and moves them between providers, and the last one

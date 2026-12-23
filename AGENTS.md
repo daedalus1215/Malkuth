@@ -1,6 +1,6 @@
 # Malkuth
 
-An isometric world that shows the coding agents running on this machine (Claude Code, omp, pi, Hermes and opencode) and what each one is doing.
+An isometric world that shows the coding agents running on this machine (Claude Code, omp, pi, Hermes, opencode and Grok) and what each one is doing.
 
 ## Working in this repo
 

@@ -1038,6 +1038,7 @@ export class Panel {
     let term = null;
     let text = `Stop ${who}? Its chat closes; its conversation stays in History, where you can resume it.`;
     if (a.control?.own) text = `Stop ${who}? Its tmux session closes, and so does any terminal attached to it. Its chat closes too; its conversation stays in History, where you can resume it.`;
+    else if (a.harness === 'grok' && a.kind === 'ide') text = `Close ${who} on the map? Cursor keeps the chat. It comes back if that chat writes again. Resume starts it in tmux.`;
     else if (a.control) term = 'also close the tmux pane it ran in (the shell there)';
     else if (a.window?.hasWindow) term = 'also close its terminal window';
     $('#ps-text').innerHTML = text;
@@ -1065,8 +1066,8 @@ export class Panel {
     go.disabled = false;
     if (!r.ok) { this.toast(r.error || 'Could not stop it', true); return; }
     this.hideStop();
-    const closed = { tmux: ' and its tmux session', pane: ' and its tmux pane', window: ' and its terminal window' }[r.closed] || '';
-    const message = `Stopped${closed}${r.forced ? ' (it ignored SIGTERM, so it was killed)' : ''}`;
+    const closed = { tmux: ' and its tmux session', pane: ' and its tmux pane', window: ' and its terminal window', map: ' on the map' }[r.closed] || '';
+    const message = r.closed === 'map' ? 'Closed on the map' : `Stopped${closed}${r.forced ? ' (it ignored SIGTERM, so it was killed)' : ''}`;
     if (this.hooks.onStopped) this.hooks.onStopped(this, message, a);
     else this.toast(message);
   }
@@ -1385,6 +1386,11 @@ export class Panel {
     $('#c-all-wrap').hidden = !others.length || !a.control;
     $('#c-all-wrap span').textContent = `also to the ${others.length} other${others.length === 1 ? '' : 's'} picked out (${others.map((g) => g.title || g.name).slice(0, 3).join(', ')}${others.length > 3 ? '…' : ''})`;
     $('#watch-only').hidden = !!a.control || !!a.asleep;
+    if (!$('#watch-only').hidden) {
+      $('#watch-only').innerHTML = a.harness === 'grok' && a.kind === 'ide'
+        ? '<b>Watching only.</b> This Grok chat lives in Cursor. Stop closes it on the map. <b>+ New agent</b> starts a tmux Grok you can message from here.'
+        : '<b>Watching only.</b> This agent runs in a plain terminal window. Agents you start with <b>+ New agent</b> (or inside tmux) can be messaged from here.';
+    }
     $('.p-tabs [data-tab="term"]').disabled = !a.control;
     if (!a.control && this.tab === 'term') this.setTab('feed');
     if (a.control && !this.screenTimer) this.pollScreen();

@@ -1,7 +1,7 @@
 {
   "name": "malkuth",
   "version": "0.2.0",
-  "description": "An isometric world that shows your running coding agents (Claude Code, omp, pi, Hermes, opencode) and what they are doing.",
+  "description": "An isometric world that shows your running coding agents (Claude Code, omp, pi, Hermes, opencode, Grok) and what they are doing.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "private": true,

@@ -2,10 +2,10 @@
 
 *Named for Malkuth, the Kingdom: the tenth sephirah of the Tree of Life, where what happens above takes visible form.*
 
-An isometric map that shows the coding agents you have running in your terminals (Claude Code, omp, pi, Hermes and opencode) and what each one is doing right now. It opens on the **City** (the other themes are below):
+An isometric map that shows the coding agents you have running (Claude Code, omp, pi, Hermes, opencode and Grok in Cursor) and what each one is doing right now. It opens on the **City** (the other themes are below):
 
 - Each **project** (working directory) is a city **block**, with its headquarters on it. A Claude session from the VS Code extension always starts in the workspace's first folder, so Malkuth places it by what it's working on instead: the repo (or workspace folder) of the files it reads and edits, the folders its shell moves into, and the files you open or select in the editor, with recent work counting most. Resume still starts it from its original folder.
-- Each **agent** is a **tower** on its project's block. The sign near its top shows the harness: Claude's coral ✳, omp's blue π, pi's teal π, Hermes's gold ☤, opencode's silver ▣. The band round its top is coloured by model, so two omps on different models look different. It rises with the tokens the agent uses, and a crane stands on its roof while it works and has storeys to go. Its running subagents are delivery vans at its door.
+- Each **agent** is a **tower** on its project's block. The sign near its top shows the harness: Claude's coral ✳, omp's blue π, pi's teal π, Hermes's gold ☤, opencode's silver ▣, Grok's rust ✦. The band round its top is coloured by model, so two omps on different models look different. It rises with the tokens the agent uses, and a crane stands on its roof while it works and has storeys to go. Its running subagents are delivery vans at its door.
 - The **beacon** on its roof is lit in its state's colour, and a sign over the tower says what it's doing: a thought bubble while it thinks, the kind of tool it's running (💻 shell, ✏️ edit, 📖 read, 🔍 search, 🌐 web, 🤖 subagent…), 💬 while it replies. Once it stops, the sign says why:
   - **!** (yellow): it finished and you haven't looked at it yet. The flag drops after 45 minutes.
   - **?** (yellow): it ended by asking you something. This one stays until you look.
@@ -70,6 +70,8 @@ The **Changes** tab (`G`) shows the uncommitted changes in the agent's git repo,
 
 Agents in plain terminal windows stay watch-only. There's no clean way to type into another program's terminal without root.
 
+Grok chats in Cursor are the same: Malkuth reads their transcripts and can bring Cursor forward, but typing goes through Cursor. **Stop** on one of those chats takes it off the map; Cursor itself keeps running, and the chat comes back if it writes again. A `cursor-agent` started in tmux (from **+ New agent**, or by hand) can be driven and stopped from the panel like the other harnesses. Malkuth starts the newest Cursor CLI it can find (the copy Cursor ships, or `cursor-agent` on PATH). That CLI has to be logged in (`cursor-agent login`); Cursor itself being signed in is not enough.
+
 ### Starting agents from the map
 
 **+ New agent** (or `A`, or **New agent here** in a panel) picks a harness, folder, model or profile, an optional name and first prompt. The folder box searches as you type: the map's lots, running agents' folders and the folders in your project directories (`MALKUTH_PROJECT_DIRS`), with every word you type matched anywhere in the path and hits in the folder's own name first. ↑ ↓ and Enter pick one, or type any path. In the first prompt, `Tab` goes straight to **Start agent** (then `Enter` starts it), or `Ctrl+Enter` starts it at once. Each agent gets its own tmux session named after it:
@@ -81,6 +83,7 @@ pi --model <m> "<prompt>"
 hermes -p <p> chat -q "<prompt>"  # or chat -m <m>, when there are no named profiles
 opencode -s <id> --prompt "<prompt>"  # with a model picked: the session is made on it first (below)
 opencode --prompt "<prompt>"          # no model: the TUI starts on the model you last picked in it
+cursor-agent --trust --model <m> "<prompt>"
 ```
 
 For opencode the model box offers every model its background service reports, each also as `provider/model#variant` for its variants; picking one makes the session on that model (and variant) through the service first — the TUI itself refuses `--model` — and the **Name** becomes the session's title. When the service answers its model list, a pick it doesn't offer fails the launch with that said, rather than starting an agent that errors on its first prompt; if the service isn't answering, the launch goes ahead unchecked, as before. That check asks for the launch folder's own list, so a model a project's own opencode config adds goes through in that project, though the suggestions (one list for every folder) don't show it. A profile brings its own model, so picking one hides the model box. omp's profiles are the folders in `~/.omp/profiles`, and "default" leaves the flag off. Hermes lists `default` (the root `~/.hermes`) and each `~/.hermes/profiles/<name>`, with the model each one's `config.yaml` sets. The dialog always names one, because a bare `hermes` runs in whichever profile `hermes profile use` left active. It starts on the active one, marked "(active)", and then remembers your last pick.
@@ -275,6 +278,7 @@ Watching is read-only. The only things that change anything are the explicit act
 | pi | `pi` processes in `/proc`, same as omp | `~/.pi/agent/sessions/…` |
 | Hermes | Hermes CLI processes in `/proc` (the gateway is skipped), matched to the newest open session in their `HERMES_HOME` | `state.db` (SQLite) |
 | opencode (2.x) | `opencode` TUI processes in `/proc` (the background `serve --service` and tooling subcommands are skipped), matched to the session made in their folder since they started, or the one `-s` names | `~/.local/share/opencode/opencode.db` (SQLite, `session_v2` / `session_message` / `session_part`) |
+| Grok (Cursor) | Grok chats in Cursor whose transcript moved in the last 12 hours, while Cursor is running; `cursor-agent` in a terminal is matched like the other CLIs | `~/.cursor/projects/<workspace>/agent-transcripts/<id>/<id>.jsonl` |
 
 New lines are read incrementally, about once a second. Window focus walks up the process tree to the owning Hyprland window via `hyprctl clients`; for tmux it goes pane → tmux client → window.
 
@@ -295,6 +299,7 @@ lib/claude.js    Claude Code adapter
 lib/pi.js        omp + pi adapter
 lib/hermes.js    Hermes adapter (SQLite)
 lib/opencode.js  opencode adapter (SQLite)
+lib/grok.js      Grok / Cursor adapter
 lib/focus.js     find and focus terminal windows (hyprctl, tmux)
 lib/tmux.js      read screens, send text/keys, pick menu options, open terminals
 lib/launch.js    start new agents in tmux sessions
