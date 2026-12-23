@@ -11,6 +11,7 @@ import * as claude from './lib/claude.js';
 import * as pi from './lib/pi.js';
 import * as hermes from './lib/hermes.js';
 import * as opencode from './lib/opencode.js';
+import * as grok from './lib/grok.js';
 import { locate, focus, openNow, focusKept } from './lib/focus.js';
 import { termOf, sameTerm, stillOpen, canTell, resumeLine } from './lib/terminals.js';
 import { paneFor, screen, parseMenu, sendText, sendKey, sendWheel, choose, openShell, openInTerminal, openFiles } from './lib/tmux.js';
@@ -41,7 +42,7 @@ const argv = process.argv.slice(2);
 if (argv.includes('-h') || argv.includes('--help')) {
   console.log(`malkuth [--port 4747] [--host 127.0.0.1] [--allow-host <names>] [--notes-dir <dir>] [--outposts <boxes>] [--open]
 
-Watches running Claude Code, omp, pi, Hermes and opencode sessions and serves an isometric
+Watches running Claude Code, omp, pi, Hermes, opencode and Grok sessions and serves an isometric
 map view of them at http://127.0.0.1:4747.
 
   --port <n>   port to listen on (env MALKUTH_PORT)
@@ -266,7 +267,7 @@ function scan() {
   try { procs = procSnapshot(); } catch (e) { warnOnce('proc', e); }
   procStart = new Map(procs.map((p) => [p.pid, p.startTicks]));
   const found = [];
-  for (const [name, mod] of [['claude', claude], ['pi', pi], ['hermes', hermes], ['opencode', opencode]]) {
+  for (const [name, mod] of [['claude', claude], ['pi', pi], ['hermes', hermes], ['opencode', opencode], ['grok', grok]]) {
     try { found.push(...mod.scan(now, procs)); } catch (e) { warnOnce(name, e); }
   }
   const next = new Map();
@@ -294,6 +295,10 @@ function scan() {
     }
     named(snap);
     snap.window = windowInfo(snap.pid);
+    // IDE Grok chats live in Cursor, not a terminal: Focus still brings Cursor forward.
+    if (snap.harness === 'grok' && snap.kind === 'ide' && snap.pid) {
+      snap.window = snap.window || { app: 'Cursor', focusable: true, hasWindow: true, tmux: null, workspace: null, title: snap.title };
+    }
     snap.control = controlInfo(snap.pid);
     // Not registered yet (Claude's folder-trust dialog, say): only worth showing where we can read and answer it.
     if (snap.pending && !snap.control) { waiting.push(snap); continue; }
@@ -880,6 +885,12 @@ const server = http.createServer(async (req, res) => {
       if (!a) { sendJson(res, 404, { error: 'agent not found' }); return; }
       try {
         const body = await readJson(req);
+        if (a.harness === 'grok' && a.kind === 'ide' && !a.control) {
+          grok.hideIde(a.sessionId);
+          scan();
+          sendJson(res, 200, { ok: true, closed: 'map' });
+          return;
+        }
         const pane = await paneFor(a.pid, true);
         const w = windows.get(a.pid);
         const result = await stopAgent(
