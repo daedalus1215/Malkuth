@@ -21,10 +21,11 @@ fs.mkdirSync(path.join(tmp, '.omp/profiles/attic'), { recursive: true });
 
 // opencode's service and tmux, stood in for (before lib/tmux.js loads and keeps the PATH it finds)
 const { fakeOpencode } = await import('./fake-opencode.js');
+const { fakeOmp } = await import('./fake-omp.js');
 const oc = fakeOpencode({ tmux: true });
 
 const hermes = await import('../lib/hermes.js');
-const { options, argvFor, opencodeModelRef, serviceErrorDetail, launch } = await import('../lib/launch.js');
+const { options, argvFor, opencodeModelRef, serviceErrorDetail, launch, parseOmpModels, parsePiModels, fillCatalogModels } = await import('../lib/launch.js');
 test.after(() => { oc.restore(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('configModel: a model block\'s default, or an inline model', () => {
@@ -132,6 +133,103 @@ test('opencode launch: the pick is checked against the launch folder\'s own mode
   oc.clear();
   await assert.rejects(go('local/proj-only'), /didn't list its models, so local\/proj-only couldn't be checked/);
   assert.deepEqual(oc.calls().map((a) => a.slice(0, 3).join(' ')), [`api get ${here}`]);
+});
+
+test('parseOmpModels: omp models --json selectors, falling back to provider/id, deduped', () => {
+  const out = JSON.stringify({
+    models: [
+      { provider: 'anthropic', id: 'claude-sonnet-4-5', selector: 'anthropic/claude-sonnet-4-5' },
+      { provider: 'local', id: 'unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M', selector: 'local/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M' },
+      { provider: 'mimo', id: 'MiMo-V2.6-Distill-Qwen-9B' },
+      { provider: 'anthropic', id: 'claude-sonnet-4-5', selector: 'anthropic/claude-sonnet-4-5' },
+      { provider: 'broken' },
+    ],
+  });
+  assert.deepEqual(parseOmpModels(out), [
+    'anthropic/claude-sonnet-4-5',
+    'local/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M',
+    'mimo/MiMo-V2.6-Distill-Qwen-9B',
+  ]);
+  assert.deepEqual(parseOmpModels('not json'), []);
+  assert.deepEqual(parseOmpModels(''), []);
+});
+
+test('parsePiModels: pi --list-models table rows as provider/model, header and warnings skipped', () => {
+  const out = [
+    'provider  model             context  max-out  thinking  images',
+    'ollama    llama3.2:3b       128K     16.4K    no        no',
+    'ollama    qwen2.5-coder:7b  128K     16.4K    no        no',
+    'anthropic claude-sonnet-4-5 200K     64K      yes       yes',
+    '',
+  ].join('\n');
+  assert.deepEqual(parsePiModels(out), [
+    'ollama/llama3.2:3b',
+    'ollama/qwen2.5-coder:7b',
+    'anthropic/claude-sonnet-4-5',
+  ]);
+  assert.deepEqual(parsePiModels('Warning: No models available. Use /login to log into a provider via OAuth or API key. See:\n  /home/x/.pi/agent/models.json\nNo models available. Use /login.\n'), []);
+  assert.deepEqual(parsePiModels(''), []);
+});
+
+test('fillCatalogModels: catalogs merge after recent models; env lists replace them; failures leave recents', async () => {
+  const opts = {
+    harnesses: [
+      { id: 'omp', models: ['recent/model-a'] },
+      { id: 'pi', models: ['recent/model-b'] },
+      { id: 'claude', models: ['opus'] },
+    ],
+  };
+  const calls = [];
+  const fetchers = {
+    omp: async () => { calls.push('omp'); return ['catalog/model-c', 'recent/model-a']; },
+    pi: async () => { calls.push('pi'); return ['catalog/model-d']; },
+  };
+  await fillCatalogModels(opts, fetchers);
+  assert.deepEqual(opts.harnesses[0].models, ['recent/model-a', 'catalog/model-c']);
+  assert.deepEqual(opts.harnesses[1].models, ['recent/model-b', 'catalog/model-d']);
+  assert.deepEqual(opts.harnesses[2].models, ['opus']);
+  assert.deepEqual(calls.sort(), ['omp', 'pi']);
+
+  process.env.MALKUTH_PI_MODELS = 'mine/model-z';
+  try {
+    const envOpts = { harnesses: [{ id: 'pi', models: ['mine/model-z'] }] };
+    let fetched = false;
+    await fillCatalogModels(envOpts, { pi: async () => { fetched = true; return ['catalog/model-d']; } });
+    assert.equal(fetched, false);
+    assert.deepEqual(envOpts.harnesses[0].models, ['mine/model-z']);
+  } finally {
+    delete process.env.MALKUTH_PI_MODELS;
+  }
+
+  const failOpts = { harnesses: [{ id: 'omp', models: ['recent/model-a'] }] };
+  await fillCatalogModels(failOpts, { omp: async () => { throw new Error('down'); } });
+  assert.deepEqual(failOpts.harnesses[0].models, ['recent/model-a']);
+});
+
+test('ompCatalogModels: a successful catalog is cached, and an expired one is fetched again', async () => {
+  const fo = fakeOmp();
+  const fresh = await import('../lib/launch.js?omp-catalog-cache');
+  try {
+    fo.reply({ models: [{ provider: 'anthropic', id: 'sonnet', selector: 'anthropic/sonnet' }] });
+    assert.deepEqual(await fresh.ompCatalogModels(), ['anthropic/sonnet']);
+    fo.reply({ models: [{ provider: 'openai', id: 'gpt', selector: 'openai/gpt' }] });
+    assert.deepEqual(await fresh.ompCatalogModels(), ['anthropic/sonnet'], 'the five-minute cache answers');
+    assert.equal(fo.calls().length, 1);
+    assert.deepEqual(await fresh.ompCatalogModels({ ttlMs: 0 }), ['openai/gpt']);
+    assert.deepEqual(fo.calls().map((c) => c.args), [['models', '--json'], ['models', '--json']]);
+  } finally { fo.restore(); }
+});
+
+test('ompCatalogModels: a failure is not cached, so the next dialog open retries', async () => {
+  const fo = fakeOmp();
+  const fresh = await import('../lib/launch.js?omp-catalog-failure');
+  try {
+    fo.reply(null);
+    assert.deepEqual(await fresh.ompCatalogModels(), []);
+    fo.reply({ models: [{ provider: 'anthropic', id: 'sonnet', selector: 'anthropic/sonnet' }] });
+    assert.deepEqual(await fresh.ompCatalogModels(), ['anthropic/sonnet']);
+    assert.equal(fo.calls().length, 2);
+  } finally { fo.restore(); }
 });
 
 test('profiles: none named means no picker, and Hermes starts bare as it always has', () => {

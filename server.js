@@ -15,7 +15,7 @@ import { locate, focus, openNow, focusKept } from './lib/focus.js';
 import { termOf, sameTerm, stillOpen, canTell, resumeLine } from './lib/terminals.js';
 import { paneFor, screen, parseMenu, sendText, sendKey, sendWheel, choose, openShell, openInTerminal, openFiles } from './lib/tmux.js';
 import { shq } from './lib/mac.js';
-import { options as launchOptions, launch, resolveDir } from './lib/launch.js';
+import { options as launchOptions, fillCatalogModels, launch, resolveDir } from './lib/launch.js';
 import * as sessions from './lib/sessions.js';
 import { Memory, STATE_FILE } from './lib/state.js';
 // malkuth-bridge:begin
@@ -1432,7 +1432,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/launch/options' && req.method === 'GET') {
       // ?box=<outpost>: that box's own options, for the launch dialog when its folder is there, so it offers only
-      // what that box can run (its installed harnesses, its profiles, the models it has used and folders it holds)
+      // what that box can run (its installed harnesses, its profiles, the models it offers and folders it holds).
+      // An outpost answers from its own server, which fills in its own model catalogs exactly as below, so a
+      // remote box's choices come from that box's providers and credentials, not this one's.
       const boxName = url.searchParams.get('box') || '';
       const box = outposts.get(boxName);
       if (boxName && !box) { sendJson(res, 404, { ok: false, error: `Unknown box "${boxName}"` }); return; }
@@ -1453,8 +1455,9 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const opts = launchOptions(agents);
+      await fillCatalogModels(opts); // omp/pi: every model their catalogs offer, merged over the recent ones
       const oc = opts.harnesses.find((h) => h.id === 'opencode');
-      if (oc) {
+      if (oc && process.env.MALKUTH_OPENCODE_MODELS == null) { // an env list replaces the suggestions, this included
         const { models, partial } = await opencode.dialogModels().catch(() => ({ models: [] }));
         if (models.length) oc.models = models; // the service's own list, for the dialog's suggestions
         if (partial) oc.modelsPartial = true; // `opencode models`' stand-in: base models only, no variants
