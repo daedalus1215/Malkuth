@@ -66,6 +66,7 @@ test('argvFor: a Hermes profile goes before chat and brings its own model', () =
   assert.deepEqual(argvFor({ harness: 'hermes', model: 'm1' }), ['chat', '-m', 'm1']);
   assert.deepEqual(argvFor({ harness: 'omp', profile: 'attic', model: 'ignored' }), ['--profile=attic']);
   assert.deepEqual(argvFor({ harness: 'claude', model: 'haiku', name: 'x' }), ['--model', 'haiku', '-n', 'x']);
+  assert.deepEqual(argvFor({ harness: 'grok', model: 'grok-4.7', prompt: 'hi' }), ['--trust', '--model', 'grok-4.7', 'hi']);
 });
 
 test('argvFor: only profiles that exist, for the harness they belong to', () => {
