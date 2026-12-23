@@ -18,6 +18,7 @@ const HARNESS = {
   pi: { body: '#3dbfa8', shade: '#2a8878', light: '#7fdccb', glyph: 'π', label: 'pi', unit: 'robot' },
   hermes: { body: '#e3b34c', shade: '#ae8425', light: '#f5d686', glyph: '☤', label: 'Hermes', unit: 'robot' },
   opencode: { body: '#b4bac6', shade: '#7c8290', light: '#e4e7ee', glyph: '▣', label: 'opencode', unit: 'robot' },
+  grok: { body: '#c45c26', shade: '#8a3d16', light: '#f0a06a', glyph: '✦', label: 'Grok', unit: 'robot' },
 };
 
 /** Each state a chat can be in: its colour and its word. */
