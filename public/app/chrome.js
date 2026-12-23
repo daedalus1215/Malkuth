@@ -138,7 +138,7 @@ function render() {
       head: agentHead,
       row: (a, kbd) => rowHtml(a, { selected: store.selected, now, kbd, noHost: b != null, chips }),
       note: agentNote,
-      empty: `<li class="empty">${none || `No agents running${live.length + asleep.length ? '' : ' yet'}.<br>Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code> or <code>opencode</code> in a terminal.`}</li>`,
+      empty: `<li class="empty">${none || `No agents running${live.length + asleep.length ? '' : ' yet'}.<br>Click <b>+ New agent</b>, or start <code>claude</code>, <code>omp</code>, <code>pi</code>, <code>hermes</code>, <code>opencode</code> or a Grok chat in Cursor.`}</li>`,
     });
   }
   markPinnedRows();
