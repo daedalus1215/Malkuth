@@ -8,6 +8,7 @@ const HARNESS = {
   pi: { body: '#2fbfa3', shade: '#218a75', light: '#76dcc8', glyph: 'π', label: 'pi', unit: 'tower' },
   hermes: { body: '#e6b333', shade: '#ad841c', light: '#f7d77e', glyph: '☤', label: 'Hermes', unit: 'tower' },
   opencode: { body: '#aeb4c2', shade: '#767c8b', light: '#e0e4ec', glyph: '▣', label: 'opencode', unit: 'tower' },
+  grok: { body: '#c45c26', shade: '#8a3d16', light: '#f0a06a', glyph: '✦', label: 'Grok', unit: 'tower' },
 };
 
 const STATE = {
