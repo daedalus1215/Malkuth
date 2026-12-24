@@ -473,3 +473,39 @@ There are eight cues by name: start, done, blocked, error, bus, cheer, fire, pol
 - No railway, no fireworks, no glass, steel or lamps.
 - New goldens only.
 - Era-level keys are `malkuth.city.roman.<key>` (eras.md §3, §4, §7, §9).
+
+---
+
+## Decisions (settled 2026-12-24)
+
+All `[forced]` and `[stamp]` items stand as recommended in this brief. The `[taste]` calls were settled with the owner:
+
+- **R1:** Early Imperial (1st–2nd c. AD) for the first Roman sheet. Keep the design open to adding the Late Republic and Late Empire as later period choices/eras.
+- **R4:** Start with the **domus · house** as the agent's building. The owner wants all three building styles eventually (domus, insula, temple), potentially varying by zone; domus comes first.
+- **R5:** Use **City's curve to 2M tokens** (all buildings should eventually share it, Edo included; Edo is out of this ticket's scope).
+- **R6:** Materials (painted stucco, brick-faced, opus reticulatum, marble-faced, timber-and-plaster) plus the special temple.
+- **R7:** Small temple (*aedes*) special kind, 5-step ladder, weight 1 in 10, no Change crown.
+- **R9:** Cloth awning over the shop opening in the model's colour.
+- **R12:** Bronze brazier on a tripod on the highest roof.
+- **R14:** Mule with panniers, saddle cloth in the agent's band colour. (#112 covers Edo/Sengoku's van fallback separately.)
+- **R18:** Basilica as headquarters.
+- **R20:** Works-office rule: on an industrial/zoned lot, the HQ is a *collegium* guild hall instead of the basilica.
+- **R22:** Two lictors with fasces at the door.
+- **R23:** Keep a Police setting: a unit of urban cohort soldiers across the road, or two lictors at the kerb.
+- **R26:** Thermae · baths own piece (110, 2×2, steam while agents work), direct pair with Edo's bathhouse both ways.
+- **R29:** Sundial (*hemicyclium*) on a carved pedestal.
+- **R30:** Triumphal arch.
+- **R31:** Honorific column with spiral frieze and gilded statue.
+- **R33:** Rose petals only (no Celebration setting; fireworks forbidden).
+- **R36:** All eight recommended cue voices.
+- **R39:** Recommended traffic roster (foot traffic/porters/litters, raeda, ox cart, walkers, rush porters).
+- **R40:** **Modelled 3D people** (tunic, toga, stola figures) with a People setting, following Asia's People pattern.
+- **R43:** Asia model: agents stay domus, HQ stays basilica (except industrial collegium), zones use yard pieces by seed. All-three building styles by zone is a later path, not this slice.
+- **R48:** Keep supply as the aqueduct.
+- **R51:** Palettes A Marble and terracotta (default), B Pompeian fresco, C City's ground with Rome's materials.
+- **R54:** Yes: City gains theme-level Ambience and Tunes in Sound, shown only while an era with them is worn (Roman).
+- **R55:** Recommended nouns (*insula · block*, *basilica*, *domus · house*, *sesterces* with bronze coin icon, "The forum is quiet").
+- **R56:** Recommended state labels (Deliberating, Labouring, Dispatching, Summons you, Concluded, Idle, Afire, Asleep, Shutters up).
+- **R58:** Recommended ambience set.
+- **R59:** Recommended score pair (*Morning in the Forum*, *Lamps on the Palatine*).
+- **R62:** Dark Tyrian-purple glass with gilt lines/accent, plus light variant via City's family rule.
