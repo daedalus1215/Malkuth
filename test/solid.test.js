@@ -1,6 +1,6 @@
 // The shared 3D renderer (public/solid/, used by Japan's modelled people): its sums (the map's projection as a camera,
 // the light and its three bands, the fill and ink colours, the drawing's square, the solids' matrices), and its
-// boundary: three.js and the renderer are the flow's own 3D layer, reached only through people3d.js when asked for.
+// boundary: three.js and the renderer are the flow's own 3D layer, reached only through each theme's people3d.js when asked for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -142,7 +142,8 @@ const PURE = ['solid-math.js', 'bake-math.js', 'figures-math.js'].map((f) => pat
 const isRenderer = ({ at }) => !!at && inside(at, solid) && !PURE.includes(at);
 // Japan's modelled people are baked through the shared renderer: the one module that may import it, and only ever
 // loaded when asked for (people.js's import()), so drawn Japan, City and Park never load three.js.
-const PEOPLE3D = path.join(root, 'public/themes/japan/people3d.js');
+const PEOPLE3D = new Set([path.join(root, 'public/themes/japan/people3d.js'), path.join(root, 'public/themes/city/roman/people3d.js')]);
+const PEOPLE3D_LOADERS = new Map([[path.join(root, 'public/themes/japan/people3d.js'), 'public/themes/japan/people.js'], [path.join(root, 'public/themes/city/roman/people3d.js'), 'public/themes/city/roman/people.js']]);
 const app = () => [...files(path.join(root, 'public')), ...files(path.join(root, 'lib')), ...files(path.join(root, 'test')), path.join(root, 'server.js')];
 
 test('solid: the shared 3D tooling lives in public/solid/', () => {
@@ -151,9 +152,9 @@ test('solid: the shared 3D tooling lives in public/solid/', () => {
   }
 });
 
-test('solid: nothing but Japan\'s modelled people imports three.js or the shared renderer', () => {
+test('solid: nothing but the themes\' modelled people import three.js or the shared renderer', () => {
   for (const f of app()) {
-    if (inside(f, solid) || f === PEOPLE3D) continue;
+    if (inside(f, solid) || PEOPLE3D.has(f)) continue;
     for (const im of importsOf(f)) {
       assert.ok(!isThree(im), `${path.relative(root, f)} imports three.js (${im.spec}): only people3d.js may`);
       assert.ok(!isRenderer(im), `${path.relative(root, f)} imports the shared renderer (${im.spec})`); // (but its sums, PURE)
@@ -162,8 +163,8 @@ test('solid: nothing but Japan\'s modelled people imports three.js or the shared
   // and Japan's modelled people are reached only through people.js's dynamic import (in the app: the tests may read its
   // sums, as walk-cycle.test.js reads loopAt)
   for (const f of app()) for (const im of importsOf(f)) {
-    if (im.at !== PEOPLE3D || inside(f, path.join(root, 'test'))) continue;
-    assert.equal(path.relative(root, f), 'public/themes/japan/people.js', `${path.relative(root, f)} imports people3d.js`);
+    if (!PEOPLE3D.has(im.at) || inside(f, path.join(root, 'test'))) continue;
+    assert.equal(path.relative(root, f), PEOPLE3D_LOADERS.get(im.at), `${path.relative(root, f)} imports people3d.js`);
     assert.match(fs.readFileSync(f, 'utf8'), /\bimport\(\s*['"]\.\/people3d\.js['"]\s*\)/, 'loaded when asked for, never statically');
   }
   // nor does anything else reach three.js through what it imports statically (City, Park, drawn Japan, the app)
@@ -179,7 +180,7 @@ test('solid: nothing but Japan\'s modelled people imports three.js or the shared
     return seen;
   };
   for (const f of files(path.join(root, 'public'))) {
-    if (inside(f, solid) || f === PEOPLE3D || !/\.m?js$/.test(f)) continue;
+    if (inside(f, solid) || PEOPLE3D.has(f) || !/\.m?js$/.test(f)) continue;
     for (const g of closure(f)) assert.ok(!(isThree({ spec: g, at: g }) || isRenderer({ at: g })), `${path.relative(root, f)} loads ${path.relative(root, g)}`);
   }
   // the repo's tools may carry their own three.js (from npm), never the shared copy or renderer
