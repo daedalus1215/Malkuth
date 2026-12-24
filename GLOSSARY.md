@@ -77,7 +77,7 @@ The flow the City theme runs, shared with Asia and Ancient: each project a town,
 _Avoid_: City flow, city mechanics
 
 **Ticket**:
-What the Build menu is paid in, earned by agents' prompts and tool calls and by what's been built. One balance under every sheet; each sheet names it in its own words: City and Park say tickets, Asia's Japanese eras say *mon* (coins).
+What the Build menu is paid in, earned by agents' prompts and tool calls and by what's been built. One balance under every sheet; each sheet names it in its own words: City and Park say tickets, Asia's Japanese eras say *mon* (coins), Roman says *sesterces* (coins).
 _Avoid_: credits, money, currency, mon (outside Asia)
 
 **Core feature**:
