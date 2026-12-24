@@ -32,7 +32,7 @@ test('style.css: no custom property is defined in terms of itself', () => {
 
 // The light look names its panels in each rule that sets their colours: one left off a list keeps the dark text of
 // another family's palette, or the light text of the dark one, on a light ground.
-const PANELS = '#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick';
+const PANELS = '#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu';
 
 test('style.css: every light palette dresses the same panels', () => {
   const palettes = [...css.matchAll(/(:root\[data-look="light"\][^{]*?) :is\((#hud, [^)]*)\) \{\n\s*(?:color-scheme|--)/g)];
