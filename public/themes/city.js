@@ -44,7 +44,9 @@ import { keepSupply } from '../townflow/power.js';
 import { drawWorksOffice, drawWorksOfficeShadow, isWorks } from './city/js/works.js';
 import { adoptItems, syncItems, tickets, catalog, cantBuild, siteAt, placeItem, turnItem, removeItem, itemInfo,
   turns, showItems, underItem, builtItems, drawGhost, hear, layItems, laysItem, removeItems, walkwayOf, groundItem, cellInfo, zoneCell, KINDS,
-  hiddenItems, removeHidden, useItemArt, reshow } from './city/js/build.js';
+  hiddenItems, removeHidden, useItemArt, reshow, addKinds } from './city/js/build.js';
+import { makeRomanSheet, dressedRoman, romanOwn } from './city/roman/sheet.js';
+import { ownKinds as romanOwnKinds } from './city/roman/build.js';
 import { drawTrack, trackV } from './city/js/rail.js';
 import { plotScenery } from './city/js/block.js';
 import { landmarksOf, drawShows, useSparks } from './city/js/landmarks.js';
@@ -205,16 +207,21 @@ const SHEET = {
 };
 
 // City is an era theme (docs/specs/eras.md §4): Roman, Western, Industrial, Modern and Futuristic, today's City its
-// Modern era and the anchor sheet (id 'city', its looks in towns.looks, its pieces' kinds bare). Only Modern is built;
-// the Era row shows once a second era is (adding one is a new sheet and a line here).
+// Modern era and the anchor sheet (id 'city', its looks in towns.looks, its pieces' kinds bare). Roman is built first
+// (docs/grills/city-roman.md); the Era row shows now that it is.
+const ROMAN = makeRomanSheet(SHEET);
 export default eraTheme({
   id: 'city',
   label: SHEET.label,
   description: SHEET.description,
   family: 'city', // (the light-panel rule)
   eras: [
+    { id: 'roman', sheet: ROMAN, label: 'Roman', hint: 'antiquity' },
     { id: 'modern', sheet: SHEET, label: 'Modern', hint: 'today' },
   ],
   defaultEra: 'modern',
+  dress: (sheet, era) => (sheet.id === 'city.roman' ? dressedRoman(sheet, era) : sheet),
+  register: (era) => { if (era === 'roman') addKinds(romanOwnKinds()); },
+  own: ({ era, keys }) => romanOwn(era, keys),
 });
-export { SHEET };
+export { SHEET, ROMAN };
