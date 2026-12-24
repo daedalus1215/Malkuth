@@ -53,17 +53,27 @@ const SHOTS = [
     { name: `japan-${era}-c`, theme: `japan&era=${era}`, t: at(12), kept: { [`malkuth.asia.${era}.palette`]: 'C' } },
     { name: `japan-${era}-close`, theme: `japan&era=${era}`, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
   ]),
+  // City · Roman: day, dusk and night, its other palettes, close and far, and its zones
+  { name: 'city-roman-day', theme: 'city&era=roman', isolated: true, t: at(12) },
+  { name: 'city-roman-dusk', theme: 'city&era=roman', isolated: true, t: at(19.25) },
+  { name: 'city-roman-night', theme: 'city&era=roman', isolated: true, t: at(23) },
+  { name: 'city-roman-b', theme: 'city&era=roman', isolated: true, t: at(12), kept: { 'malkuth.city.roman.palette': 'B' } },
+  { name: 'city-roman-c', theme: 'city&era=roman', isolated: true, t: at(12), kept: { 'malkuth.city.roman.palette': 'C' } },
+  { name: 'city-roman-close', theme: 'city&era=roman', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
+  { name: 'city-roman-far', theme: 'city&era=roman', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.5 } },
+  { name: 'city-roman-zones', theme: 'city&era=roman', isolated: true, t: at(12), zones: ZONED },
+  { name: 'city-roman-supply', theme: 'city&era=roman', isolated: true, t: at(12), supply: true },
   { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.asia.edo.keep': 'base' } },
   // the four new zones, each ward's yard piece (yards.js)
   ...['edo', 'sengoku'].map((era) => ({ name: `japan-${era}-zones`, theme: `japan&era=${era}`, t: at(12), zones: ZONED })),
   // Areas: City and each of Japan's eras (day, close on its building in the area, and one map view)
-  ...['city', 'japan-edo', 'japan-sengoku'].flatMap((sheet) => {
+  ...['city', 'city-roman', 'japan-edo', 'japan-sengoku'].flatMap((sheet) => {
     const [theme, era] = sheet.split('-');
     const query = era ? `${theme}&era=${era}` : theme;
     return [
-      { name: `${sheet}-area`, theme: query, t: at(12), area: true },
-      { name: `${sheet}-area-close`, theme: query, t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
-      { name: `${sheet}-area-view`, theme: query, t: at(12), area: true, view: 'tokens' },
+      { name: `${sheet}-area`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true },
+      { name: `${sheet}-area-close`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
+      { name: `${sheet}-area-view`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true, view: 'tokens' },
     ];
   }),
 ];
@@ -178,6 +188,7 @@ try {
     if (only && !only.has(s.name)) continue;
     stub.zone(s.zones);
     stub.area(s.area);
+    stub.supply(s.supply);
     const png = await shoot(browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
@@ -189,8 +200,8 @@ try {
     failed.push(c.size ? `${s.name}: ${c.pixels} pixels differ, in [${c.box.join(', ')}] (see ${path.join(OUT, s.name)}.diff.png)` : `${s.name}: a different size`);
   }
   // the cue logs: City's (as it always was: cues), and each of Japan's eras' (spec §5.7: each era's recorded as its baseline)
-  for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'],
-    ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log']]) {
+  for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['city-roman-cues', '?theme=city&era=roman', 'city-roman-cues.log', true],
+    ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'], ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log']]) {
     if (only && !only.has(name)) continue;
     stub.zone(null);
     stub.area(false);
