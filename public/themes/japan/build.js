@@ -78,6 +78,7 @@ function tablesOf(era, cityKinds) {
     if (P.city) counterparts[P.city] = own;
     if (P.guest) (direct[`japan.${P.guest}`] ||= {})[own] = own;
   }
+  if (era === 'edo') (direct['city.roman'] ||= {})['thermae'] = 'bathhouse'; // (a bath stays a bath across City/Asia)
   return { kinds, counterparts, direct, turnColours: TURNS[era] };
 }
 /** The gasholder's level (industry.js: 0.08 with nobody at work, toward 1 the more there are) as a bathhouse's steam, 0 to 1. */

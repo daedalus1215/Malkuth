@@ -82,8 +82,9 @@ export function groups() {
 }
 
 /** The town as the server has it; zones over the fixture's own (a shot's: the zone building sets, golden.mjs). */
-function towns(zones = null) {
+function towns(zones = null, extraCity = null) {
   const items = {
+    ...(extraCity || {}),
     'item:busstop1': item('busstop', [11, 3]),
     'item:shop1': item('shop', [11, 6]),
     'item:cafe1': item('cafe', [-2, 3]),
@@ -118,7 +119,7 @@ function today() {
 
 /** Every event the server's stream opens with, in its order: [[name, data]]. */
 /** What the stream opens with; zones (project → zone, by name) over the fixture's own, for a shot that asks. */
-export function events(zones = null, { area = false } = {}) {
+export function events(zones = null, { area = false, supply = false } = {}) {
   return [
     ['outposts', { here: '', boxes: [] }],
     ['agents', agents()],
@@ -127,7 +128,10 @@ export function events(zones = null, { area = false } = {}) {
     ['lots', Object.values(P).map((p) => ({ cwd: p.cwd, project: p.project, lastSeen: NOW - 60e3 }))],
     ['today', today()],
     ['git', {}],
-    ['towns', towns(zones && Object.fromEntries(Object.entries(zones).map(([k, z]) => [P[k].cwd, z])))],
+    ['towns', towns(zones && Object.fromEntries(Object.entries(zones).map(([k, z]) => [P[k].cwd, z])), supply ? {
+      'item:r-head': item('nuclear', [26, 20]), 'item:r-p1': item('pylon', [24, 20]), 'item:r-p2': item('pylon', [22, 20]),
+      'item:r-p3': item('pylon', [20, 20]), 'item:r-p4': item('pylon', [18, 20]), 'item:r-p5': item('pylon', [16, 20]),
+    } : null)],
     ...(area ? [['groups', groups()]] : []),
     ['terminals', {}],
   ];

@@ -1053,6 +1053,29 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --accent: #f6c343;
 }
 
+/* City · Roman: dark Tyrian-purple glass with gilt lines and accent; light variant through City's family rule */
+:root[data-sheet="city.roman"] {
+  --bg: #8a5a44;
+  --glass: rgba(34, 16, 46, 0.9);
+  --glass-strong: rgba(38, 18, 52, 0.96);
+  --line: rgba(217, 178, 74, 0.3);
+  --line-strong: rgba(217, 178, 74, 0.58);
+  --text: #f4ecdf;
+  --muted: #c3b3c4;
+  --dim: #92809a;
+  --accent: #d9b24a;
+}
+:root[data-look="light"][data-sheet="city.roman"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+  --glass: rgba(248, 243, 232, 0.94);
+  --glass-strong: rgba(250, 245, 234, 0.97);
+  --text: #2a1b24;
+  --muted: #5e4c57;
+  --dim: #7d6b76;
+  --line: rgba(150, 108, 42, 0.3);
+  --line-strong: rgba(150, 108, 42, 0.55);
+  --accent: #8a5a18;
+}
+
 /* Theme park: the panels stay dark for reading, in a deep fairground navy with candy-stripe red and gold for the lines */
 :root[data-theme="park"] {
   --bg: #6fb6ea;

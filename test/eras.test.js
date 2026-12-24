@@ -72,20 +72,29 @@ test('the worn sheet keeps its old id; data-sheet and the favicon follow the era
   asia.setEra('edo');
 });
 
-test('City: an era theme of one, Modern on the anchor sheet; no Era row, no era section', () => {
+test('City: Roman and Modern, Modern default on the anchor sheet; the Era row and Roman\'s own settings', () => {
   const city = THEMES.city;
   assert.equal(city.id, 'city');
   assert.equal(city.label, 'City');
   assert.equal(city.family, 'city');
-  assert.deepEqual(city.eras(), [{ id: 'modern', label: 'Modern', hint: 'today' }]);
+  assert.deepEqual(city.eras(), [{ id: 'roman', label: 'Roman', dates: 'antiquity' }, { id: 'modern', label: 'Modern', hint: 'today' }]);
   assert.equal(city.era(), 'modern');
   assert.equal(city.sheet, 'city');
   assert.equal(city.favicon, CITY.favicon);
   assert.deepEqual(city.eraSettings(), { legend: 'Modern', list: [] });
-  assert.equal(city.setEra('roman'), false, 'not built: not an era');
   setTheme('city');
   assert.equal(worn().id, 'city');
   assert.equal(kept.has('malkuth.city.era'), false, 'nothing kept till it is chosen');
+  assert.equal(city.setEra('western'), false, 'not built: not an era');
+  assert.equal(city.setEra('roman'), true);
+  assert.equal(city.sheet, 'city.roman');
+  assert.equal(city.eraSettings().legend, 'Roman');
+  assert.deepEqual(city.eraSettings().list.map((s) => s.key), ['palette', 'words', 'people', 'police']);
+  assert.notEqual(city.favicon, CITY.favicon);
+  setTheme('city');
+  assert.equal(worn().id, 'city.roman');
+  assert.equal(kept.get('malkuth.city.era'), JSON.stringify('roman'));
+  city.setEra('modern');
 });
 
 // two sheets of City's drawing, as an era theme of its own

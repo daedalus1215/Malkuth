@@ -104,8 +104,9 @@ export function eraTheme({ id, label, description, family, eras, defaultEra, leg
       keys.save(`${ERA}.${key}`, value);
       THEMES.delete(ERA); // (its words may have changed: put together again)
     },
-    ...own({ era: () => ERA, keys }),
   };
+  // the theme's own extras: descriptors kept, so a getter that follows the worn era (City's Ambience and Tunes) stays live
+  Object.defineProperties(OWN, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(own({ era: () => ERA, keys }))).filter(([k]) => !(k in OWN))));
   // the theme the world wears: the theme's own, and for everything else, the era's (Town flow's, from its sheet)
   return new Proxy(OWN, {
     get: (o, k) => (k in o ? Reflect.get(o, k) : themeOf(ERA)[k]),

@@ -2,7 +2,7 @@
 
 Charted by the map *[Wayfinder: Era themes for City and Japan/Asia, and the ancient world](https://github.com/daedalus1215/Malkuth/issues/95)*. Every section names the ticket that decided it, and the tickets are kept in the archive outside this repository ([ADR 0002](../adr/0002-malkuth-starts-with-a-fresh-history.md)); a ticket's resolution comment holds the reasoning. Words in **bold** that are capitalised (Theme, Era, Sheet, Town flow, Core feature, Optional feature, Counterpart, Kind, Look, Town, Zone, Ticket, Landmark, Map key, Score, Ambience) are defined in `GLOSSARY.md`.
 
-Status when this spec was written: none of the new eras or the shared helper are built yet. Today's City is still the single `city` sheet, and Japan is still a hand-rolled theme with its two eras `japan.sengoku` and `japan.edo`. Those two sheets, today's City, and every existing City/Japan golden are the anchors this spec builds around. The spec is the handoff to build; §10 is the build order.
+Status when this spec was written: none of the new eras or the shared helper are built yet; today's City was the single `city` sheet and Japan was a hand-rolled theme. Since then step 1 (the shared era helper and legacy compatibility) landed in PR #104, and step 2 (City · Roman, `city.roman`) is built on its own sheet, with new Roman goldens only. Those two sheets, today's City, and every existing City/Japan golden remain the anchors this spec builds around.
 
 ## 1. What is being built
 
@@ -106,7 +106,7 @@ From *City's arc* ([#97](https://github.com/daedalus1215/Malkuth/issues/97)).
 
 | Era | id | Sheet id | Hint | Status |
 |---|---|---|---|---|
-| **Roman** | `roman` | `city.roman` | antiquity | first new era to build |
+| **Roman** | `roman` | `city.roman` | antiquity | built (first new era; docs/grills/city-roman.md) |
 | **Western** | `western` | `city.western` | frontier | future |
 | **Industrial** | `industrial` | `city.industrial` | steam and steel | future |
 | **Modern** | `modern` | `city` (anchor) | today | built today |
