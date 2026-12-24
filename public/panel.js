@@ -9,6 +9,62 @@ const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the orde
 const FONT_MIN = 0.7; // feed text scale, A− / A+
 const FONT_MAX = 1.8;
 
+// The expanded reading view's ⋯ menu: its buttons fold away so the chat is left for reading. One menu is open at a time.
+let panelMenu = null; // { el, owner, btn, onDoc }
+
+function closePanelMenu(refocus = false) {
+  const e = panelMenu;
+  if (!e) return;
+  panelMenu = null;
+  document.removeEventListener('pointerdown', e.onDoc, true);
+  e.el.remove();
+  e.btn.setAttribute('aria-expanded', 'false');
+  if (refocus && e.btn.isConnected) e.btn.focus();
+}
+
+function openPanelMenu(owner) {
+  closePanelMenu();
+  const btn = owner.overflowBtn;
+  const m = document.createElement('div');
+  m.id = 'panel-menu';
+  m.setAttribute('role', 'menu');
+  m.setAttribute('aria-label', 'Chat controls');
+  m.tabIndex = -1;
+  m.innerHTML = owner.overflowHtml();
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect();
+  const box = m.getBoundingClientRect();
+  m.style.left = `${Math.max(8, Math.min(r.right - box.width, innerWidth - box.width - 8))}px`;
+  const below = r.bottom + 4;
+  m.style.top = `${below + box.height <= innerHeight - 8 ? below : Math.max(8, r.top - box.height - 4)}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  const onDoc = (e) => { if (!m.contains(e.target) && !btn.contains(e.target)) closePanelMenu(); };
+  const entry = { el: m, owner, btn, onDoc };
+  panelMenu = entry;
+  document.addEventListener('pointerdown', onDoc, true);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const { act, key } = b.dataset;
+    closePanelMenu();
+    if (key != null) owner.key(key);
+    else if (act) owner.overflowAct(act);
+  });
+  m.addEventListener('keydown', (e) => {
+    const all = [...m.querySelectorAll('button:not(:disabled)')];
+    const i = all.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!all.length) return;
+      all[e.key === 'ArrowDown' ? (i + 1) % all.length : i <= 0 ? all.length - 1 : i - 1].focus();
+    } else if (e.key === 'Home') { e.preventDefault(); all[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); all.at(-1)?.focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePanelMenu(true); }
+    else if (e.key === 'Tab') { e.preventDefault(); closePanelMenu(true); }
+  });
+  m.querySelector('button:not(:disabled)')?.focus();
+}
+
 /** The page not in view (another tab, a minimised window): its polls wait longer, as there's no one to show. */
 const hidden = () => typeof document !== 'undefined' && document.hidden;
 // back in view: poll at once rather than finish a long wait
@@ -505,6 +561,11 @@ export class Panel {
       root.classList.toggle('hide-thinking', !thinkToggle.checked);
       try { localStorage.setItem('malkuth.thinking', thinkToggle.checked ? '1' : '0'); } catch { /* ignore */ }
     });
+    this.overflowBtn = root.querySelector('#p-overflow');
+    this.overflowBtn.addEventListener('click', () => {
+      if (panelMenu?.btn === this.overflowBtn) closePanelMenu();
+      else openPanelMenu(this);
+    });
     this.readBtn = root.querySelector('#p-read');
     this.readBtn.addEventListener('click', () => this.toggleReading());
     const savedView = localStorage.getItem('malkuth.reading');
@@ -599,6 +660,7 @@ export class Panel {
   }
 
   close() {
+    if (panelMenu?.owner === this) closePanelMenu();
     this.stashDraft();
     this.slash.hide();
     this.id = null;
@@ -645,6 +707,8 @@ export class Panel {
     this.reading = view;
     this.root.classList.toggle('tall', view === 'tall');
     this.root.classList.toggle('reading', view === 'wide');
+    this.overflowBtn.hidden = view !== 'wide';
+    if (view !== 'wide' && panelMenu?.owner === this) closePanelMenu();
     this.readBtn.classList.toggle('on', view !== 'off');
     this.readBtn.setAttribute('aria-pressed', String(view !== 'off'));
     const [icon, word] = { off: ['⤢', 'Taller'], tall: ['⤢', 'Expand'], wide: ['⤡', 'Shrink'] }[view];
@@ -677,6 +741,59 @@ export class Panel {
   toggleReading() {
     this.setReading(READING_VIEWS[(READING_VIEWS.indexOf(this.reading) + 1) % READING_VIEWS.length]);
     this.hooks.onLayout?.(this);
+  }
+
+  /** What the expanded view's ⋯ menu offers: the buttons it folded away, the reading controls and the chat's actions. */
+  overflowHtml() {
+    const q = (s) => this.root.querySelector(s);
+    const btn = (id) => { const b = q(`#${id}`); return b && !b.hidden ? b : null; };
+    const line = (act, label, { key = '', danger = false, check = null, disabled = false } = {}) =>
+      `<button type="button" role="menuitem" data-act="${esc(act)}"${danger ? ' class="danger"' : ''}${disabled ? ' disabled aria-disabled="true"' : ''}>`
+      + `<span class="pm-lb">${check != null ? `<span class="pm-check">${check ? '✓' : ''}</span>` : ''}${esc(label)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
+    const section = (title, html) => (html ? `<div class="pm-head">${esc(title)}</div>${html}` : '');
+    const view = [
+      line('shrink', 'Shrink', { key: 'E' }),
+      line('p-light', 'Light or dark panels', { key: 'Shift+L' }),
+      line('p-pin', this.pinBtn.getAttribute('aria-pressed') === 'true' ? 'Unpin this chat' : 'Pin this chat', { key: 'Shift+P' }),
+      line('p-close', 'Close', { key: 'Esc' }),
+    ].join('');
+    const thinking = q('#p-thinking');
+    const read = this.tab === 'feed' ? [
+      line('thinking', 'Show thinking', { check: thinking.checked }),
+      line('font-down', 'Smaller text', { key: '−', disabled: this.fontDown.disabled }),
+      line('font-up', 'Larger text', { key: '=', disabled: this.fontUp.disabled }),
+    ].join('') : '';
+    const composeOn = this.composer && !this.composer.hidden;
+    const keys = composeOn
+      ? [...this.root.querySelectorAll('.keys-row [data-key]')].map((b) => `<button type="button" role="menuitem" data-key="${esc(b.dataset.key)}" title="${esc(b.title)}">${esc(b.textContent)}</button>`).join('')
+      : '';
+    const compose = composeOn ? [
+      line('c-hist', 'Prompt history', { key: 'Ctrl+↑' }),
+      line('c-save', 'Save prompt', { key: 'Ctrl+S' }),
+      line('c-attach', 'Attach pictures'),
+    ].join('') + (keys ? `<div class="pm-head pm-subhead">Send a key</div><div class="pm-keys">${keys}</div>` : '') : '';
+    const chatButtons = [
+      ['p-focus', 'Focus terminal'], ['p-new-here', 'New agent here'], ['p-term-here', 'Terminal here'],
+      ['p-files-here', 'Files here'], ['p-rename', 'Rename', 'F2'], ['p-look', 'Change look'], ['p-crown', 'Change crown'],
+      ['p-move', 'Move'], ['p-unread', 'Mark unread'], ['p-copy', 'Copy session id'], ['p-dismiss', 'Put to rest'],
+      ['p-demolish', 'Take down'], ['p-stop', 'Stop', '', true],
+    ];
+    const chat = chatButtons.map(([id, label, key, danger]) => {
+      const b = btn(id);
+      return b ? line(id, label, { key: key || '', danger: !!danger, disabled: b.disabled }) : '';
+    }).join('');
+    return section('View', view) + (read ? section('Read', read) : '') + section('Compose', compose) + section('Chat', chat);
+  }
+
+  /** Runs an item from the ⋯ menu: the button it folded away, or one of the reading controls. */
+  overflowAct(act) {
+    const q = (s) => this.root.querySelector(s);
+    if (act === 'shrink') { this.setReading('off'); this.hooks.onLayout?.(this); return; }
+    if (act === 'thinking') { q('#p-thinking').click(); return; }
+    if (act === 'font-down') { this.stepFont(-1); return; }
+    if (act === 'font-up') { this.stepFont(1); return; }
+    const sel = { 'c-hist': '#c-hist', 'c-save': '#c-save', 'c-attach': '#c-attach' }[act] || `#${act}`;
+    q(sel)?.click();
   }
 
   focusComposer() {

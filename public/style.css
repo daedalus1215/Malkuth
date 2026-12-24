@@ -469,6 +469,12 @@ button.new:hover { background: color-mix(in srgb, var(--accent) 24%, transparent
 /* tall: the default width and text, with the header details folded away so the feed runs further up the panel */
 /* (a chat stacked with others in a column (.in-stack) is short: it folds away the same, as if taller) */
 .panel.reading .p-more, .panel.reading .p-actions, .panel.tall .p-more, .panel.tall .p-actions, .panel.in-stack .p-more, .panel.in-stack .p-actions { display: none; }
+/* in the expanded view the header, tab and composer buttons fold into the ⋯ menu, leaving the chat for reading */
+#p-overflow { font-size: 18px; letter-spacing: 1px; }
+#p-overflow[hidden] { display: none; }
+.panel.reading .p-head-btns > :not(#p-overflow) { display: none; }
+.panel.reading .p-tabs > label, .panel.reading .p-tabs > .p-font,
+.panel.reading .keys-row, .panel.reading .compose-row > .c-attach { display: none; }
 .panel.reading .p-head, .panel.tall .p-head, .panel.in-stack .p-head { padding-bottom: 4px; }
 .panel.reading #p-avatar, .panel.tall #p-avatar, .panel.in-stack #p-avatar { width: 40px; height: 45px; }
 /* and the header packs down: a small avatar, a one-line title, the state on one line (its whole text on hover), slim tabs */
@@ -1208,7 +1214,7 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
    screen).
    The panels, each time: #hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast,
    #banner, #build-pick. */
-:root[data-look="light"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+:root[data-look="light"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   color-scheme: light;
   color: var(--text); /* (the body's colour comes down already worked out: each panel's own --text needs saying) */
   --text: #1b2030;
@@ -1224,14 +1230,14 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --ink: color-mix(in srgb, var(--accent) 55%, #000); /* the theme's accent, dark enough to read as text */
 }
 /* the plain themes (the city, and any new one): paper, and lines in ink */
-:root[data-look="light"]:not([data-family="park"]) :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+:root[data-look="light"]:not([data-family="park"]) :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   --glass: rgba(249, 250, 252, 0.94);
   --glass-strong: rgba(249, 250, 252, 0.97);
   --line: rgba(24, 32, 56, 0.13);
   --line-strong: rgba(24, 32, 56, 0.24);
 }
 /* the city's: pale concrete and glass at noon, the safety yellow kept for its lines */
-:root[data-look="light"][data-family="city"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+:root[data-look="light"][data-family="city"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   --glass: rgba(246, 246, 242, 0.94);
   --glass-strong: rgba(246, 246, 242, 0.97);
   --text: #1e242e;
@@ -1278,7 +1284,7 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 
 /* the park: cream under the striped awning, in its gold edge; its buttons cream tiles lettered in navy, the marquee's
    red kept for the one that matters and the tab you're on still navy */
-:root[data-look="light"][data-family="park"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+:root[data-look="light"][data-family="park"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   --text: #1d2347;
   --muted: #4a4f70;
   --dim: #74789a;
@@ -1444,14 +1450,25 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #prompt-pop .pp-row:hover :is(.pp-more, .pp-save), #prompt-pop .pp-row.cur :is(.pp-more, .pp-save) { visibility: visible; }
 #prompt-pop :is(.pp-more, .pp-save):hover { background: var(--hi-strong); color: var(--text); }
 #prompt-pop .pp-rename { flex: none; width: 40%; font: 700 12.5px/1.3 inherit; color: var(--text); background: var(--field); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 1px 5px; }
-#pp-menu, #feed-menu { position: fixed; z-index: 40; min-width: 220px; display: flex; flex-direction: column; padding: 4px; color: var(--text);
+#pp-menu, #feed-menu, #panel-menu { position: fixed; z-index: 40; min-width: 220px; display: flex; flex-direction: column; padding: 4px; color: var(--text);
   background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0,0,0,.5); }
-#pp-menu button, #feed-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: inherit; font-size: 12.5px; color: inherit;
+#pp-menu button, #feed-menu button, #panel-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: inherit; font-size: 12.5px; color: inherit;
   background: none; border: 0; border-radius: var(--r-sm); padding: 6px 9px; cursor: pointer; }
 #pp-menu button small, #feed-menu button small { font-size: 10.5px; color: var(--dim); }
-#pp-menu button:is(:hover, :focus-visible), #feed-menu button:is(:hover, :focus-visible) { background: var(--hi-strong); outline: none; }
-#pp-menu button[aria-disabled="true"], #feed-menu button[aria-disabled="true"] { opacity: .5; cursor: default; }
-#pp-menu button.danger { color: var(--blocked, #ff5f6d); }
+#pp-menu button:is(:hover, :focus-visible), #feed-menu button:is(:hover, :focus-visible), #panel-menu button:is(:hover, :focus-visible) { background: var(--hi-strong); outline: none; }
+#pp-menu button[aria-disabled="true"], #feed-menu button[aria-disabled="true"], #panel-menu button:disabled { opacity: .5; cursor: default; }
+#pp-menu button.danger, #panel-menu button.danger { color: var(--blocked, #ff5f6d); }
+#panel-menu { min-width: 260px; max-height: calc(100vh - 16px); overflow-y: auto; }
+#panel-menu button { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; white-space: nowrap; }
+#panel-menu .pm-lb { flex: 1; display: flex; align-items: center; gap: 6px; }
+#panel-menu .pm-check { width: 12px; color: var(--accent); font-weight: 700; }
+#panel-menu button kbd { font-size: 10px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
+#panel-menu .pm-head { padding: 6px 9px 3px; color: var(--dim); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#panel-menu .pm-head:not(:first-child) { border-top: 1px solid var(--line); margin-top: 3px; }
+#panel-menu .pm-subhead { border-top: 0; margin-top: 0; padding-top: 3px; }
+#panel-menu .pm-keys { display: flex; flex-wrap: wrap; gap: 4px; padding: 1px 5px 5px; }
+#panel-menu .pm-keys button { flex: none; justify-content: center; padding: 4px 8px; font-size: 11px; border: 1px solid var(--line); background: var(--hi); }
+#panel-menu .pm-keys button:hover { background: var(--hi-strong); }
 #save-ask { position: fixed; z-index: 31; display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: var(--text);
   background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0,0,0,.5); }
 #save-ask[hidden] { display: none; }
