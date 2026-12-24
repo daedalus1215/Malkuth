@@ -43,6 +43,7 @@ function bindKeys() {
 
   addEventListener('keydown', (e) => {
     if (dlg.open || ($('#keys-sheet').open && e.key !== '?') || ($('#map-key').open && e.key !== 'K')) return; // the sheet's own Esc closes it (the map key's too)
+    if (e.target.closest?.('[role="menu"]')) return; // an open menu takes the keys until it closes
     // Ctrl+E (⌘E) steps the panel through its views from anywhere, typing in the message box too
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'e' && activePanel()) {
       e.preventDefault();

@@ -188,7 +188,8 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
   border: 1px solid var(--line-strong); background: var(--hi); border-radius: var(--r-sm); padding: 5px 12px; cursor: pointer; font: inherit;
 }
 .p-rename button.primary { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-#p-toast { color: var(--muted); font-size: 12px; }
+#p-toast { padding: 0 14px 6px; color: var(--muted); font-size: 12px; }
+#p-toast:empty { display: none; }
 #p-toast.bad { color: var(--blocked); }
 .feed-head {
   display: flex; justify-content: space-between; align-items: center; padding: 8px 14px;
@@ -468,13 +469,14 @@ button.new:hover { background: color-mix(in srgb, var(--accent) 24%, transparent
 .panel.reading { width: min(1100px, calc(100vw - 24px)); }
 /* tall: the default width and text, with the header details folded away so the feed runs further up the panel */
 /* (a chat stacked with others in a column (.in-stack) is short: it folds away the same, as if taller) */
-.panel.reading .p-more, .panel.reading .p-actions, .panel.tall .p-more, .panel.tall .p-actions, .panel.in-stack .p-more, .panel.in-stack .p-actions { display: none; }
-/* in the expanded view the header, tab and composer buttons fold into the ⋯ menu, leaving the chat for reading */
+/* the action row and the header, tab and composer buttons fold into the ⋯ menu in every view, leaving the title,
+   tabs, feed and message box (the details stay in the default view, where they are asked for; folded away in the
+   others as before) */
+.panel.reading .p-more, .panel.tall .p-more, .panel.in-stack .p-more, .panel .p-actions { display: none; }
 #p-overflow { font-size: 18px; letter-spacing: 1px; }
-#p-overflow[hidden] { display: none; }
-.panel.reading .p-head-btns > :not(#p-overflow) { display: none; }
-.panel.reading .p-tabs > label, .panel.reading .p-tabs > .p-font,
-.panel.reading .keys-row, .panel.reading .compose-row > .c-attach { display: none; }
+.panel .p-head-btns > :not(#p-overflow) { display: none; }
+.panel .p-tabs > label, .panel .p-tabs > .p-font,
+.panel .keys-row, .panel .compose-row > .c-attach { display: none; }
 .panel.reading .p-head, .panel.tall .p-head, .panel.in-stack .p-head { padding-bottom: 4px; }
 .panel.reading #p-avatar, .panel.tall #p-avatar, .panel.in-stack #p-avatar { width: 40px; height: 45px; }
 /* and the header packs down: a small avatar, a one-line title, the state on one line (its whole text on hover), slim tabs */
@@ -1071,7 +1073,7 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --dim: #92809a;
   --accent: #d9b24a;
 }
-:root[data-look="light"][data-sheet="city.roman"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick) {
+:root[data-look="light"][data-sheet="city.roman"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   --glass: rgba(248, 243, 232, 0.94);
   --glass-strong: rgba(250, 245, 234, 0.97);
   --text: #2a1b24;
@@ -1236,7 +1238,7 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
    note, and a chat's Terminal tab, which stays dark as the terminal it mirrors is (its colours are made for a dark
    screen).
    The panels, each time: #hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast,
-   #banner, #build-pick. */
+   #banner, #build-pick, #panel-menu. */
 :root[data-look="light"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
   color-scheme: light;
   color: var(--text); /* (the body's colour comes down already worked out: each panel's own --text needs saying) */

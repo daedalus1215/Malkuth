@@ -9,7 +9,7 @@ const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the orde
 const FONT_MIN = 0.7; // feed text scale, A− / A+
 const FONT_MAX = 1.8;
 
-// The expanded reading view's ⋯ menu: its buttons fold away so the chat is left for reading. One menu is open at a time.
+// A chat's ⋯ menu: its buttons fold away so the chat is left for the title, tabs, feed and message box. One menu is open at a time.
 let panelMenu = null; // { el, owner, btn, onDoc }
 
 function closePanelMenu(refocus = false) {
@@ -51,6 +51,7 @@ function openPanelMenu(owner) {
     else if (act) owner.overflowAct(act);
   });
   m.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // the menu is modal to the keys: the app's shortcuts wait until it closes
     const all = [...m.querySelectorAll('button:not(:disabled)')];
     const i = all.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -59,7 +60,7 @@ function openPanelMenu(owner) {
       all[e.key === 'ArrowDown' ? (i + 1) % all.length : i <= 0 ? all.length - 1 : i - 1].focus();
     } else if (e.key === 'Home') { e.preventDefault(); all[0]?.focus(); }
     else if (e.key === 'End') { e.preventDefault(); all.at(-1)?.focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePanelMenu(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePanelMenu(true); }
     else if (e.key === 'Tab') { e.preventDefault(); closePanelMenu(true); }
   });
   m.querySelector('button:not(:disabled)')?.focus();
@@ -704,11 +705,10 @@ export class Panel {
     if (!view || !READING_VIEWS.includes(view)) view = 'off';
     // keep the reader's place: scroll position as a fraction survives the reflow better than pixels
     const frac = this.feed.scrollHeight ? this.feed.scrollTop / this.feed.scrollHeight : 0;
+    if (this.reading !== view && panelMenu?.owner === this) closePanelMenu();
     this.reading = view;
     this.root.classList.toggle('tall', view === 'tall');
     this.root.classList.toggle('reading', view === 'wide');
-    this.overflowBtn.hidden = view !== 'wide';
-    if (view !== 'wide' && panelMenu?.owner === this) closePanelMenu();
     this.readBtn.classList.toggle('on', view !== 'off');
     this.readBtn.setAttribute('aria-pressed', String(view !== 'off'));
     const [icon, word] = { off: ['⤢', 'Taller'], tall: ['⤢', 'Expand'], wide: ['⤡', 'Shrink'] }[view];
@@ -743,44 +743,47 @@ export class Panel {
     this.hooks.onLayout?.(this);
   }
 
-  /** What the expanded view's ⋯ menu offers: the buttons it folded away, the reading controls and the chat's actions. */
+  /** What the ⋯ menu offers: the buttons it folded away, the reading controls and the chat's actions. */
   overflowHtml() {
     const q = (s) => this.root.querySelector(s);
     const btn = (id) => { const b = q(`#${id}`); return b && !b.hidden ? b : null; };
-    const line = (act, label, { key = '', danger = false, check = null, disabled = false } = {}) =>
-      `<button type="button" role="menuitem" data-act="${esc(act)}"${danger ? ' class="danger"' : ''}${disabled ? ' disabled aria-disabled="true"' : ''}>`
-      + `<span class="pm-lb">${check != null ? `<span class="pm-check">${check ? '✓' : ''}</span>` : ''}${esc(label)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
-    const section = (title, html) => (html ? `<div class="pm-head">${esc(title)}</div>${html}` : '');
+    const line = (act, label, { key = '', danger = false, check = null, disabled = false, title = '' } = {}) =>
+      `<button type="button" role="${check != null ? 'menuitemcheckbox' : 'menuitem'}"${check != null ? ` aria-checked="${!!check}"` : ''} data-act="${esc(act)}"${danger ? ' class="danger"' : ''}${disabled ? ' disabled aria-disabled="true"' : ''}${title ? ` title="${esc(title)}"` : ''}>`
+      + `<span class="pm-lb">${check != null ? `<span class="pm-check" aria-hidden="true">${check ? '✓' : ''}</span>` : ''}${esc(label)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
+    const section = (title, html) => (html ? `<div class="pm-head" role="presentation">${esc(title)}</div>${html}` : '');
+    const viewLabel = { off: 'Taller', tall: 'Expand', wide: 'Shrink' }[this.reading] || 'Taller';
     const view = [
-      line('shrink', 'Shrink', { key: 'E' }),
-      line('p-light', 'Light or dark panels', { key: 'Shift+L' }),
-      line('p-pin', this.pinBtn.getAttribute('aria-pressed') === 'true' ? 'Unpin this chat' : 'Pin this chat', { key: 'Shift+P' }),
-      line('p-close', 'Close', { key: 'Esc' }),
+      line('reading', viewLabel, { key: 'E' }),
+      line('p-light', 'Light or dark panels', { key: 'Shift+L', title: q('#p-light').title }),
+      line('p-pin', this.pinBtn.getAttribute('aria-pressed') === 'true' ? 'Unpin this chat' : 'Pin this chat', { key: 'Shift+P', title: this.pinBtn.title }),
+      line('p-close', 'Close', { key: 'Esc', title: q('#p-close').title }),
     ].join('');
     const thinking = q('#p-thinking');
     const read = this.tab === 'feed' ? [
       line('thinking', 'Show thinking', { check: thinking.checked }),
-      line('font-down', 'Smaller text', { key: '−', disabled: this.fontDown.disabled }),
-      line('font-up', 'Larger text', { key: '=', disabled: this.fontUp.disabled }),
+      line('font-down', 'Smaller text', { key: '−', disabled: this.fontDown.disabled, title: this.fontDown.title }),
+      line('font-up', 'Larger text', { key: '=', disabled: this.fontUp.disabled, title: this.fontUp.title }),
     ].join('') : '';
     const composeOn = this.composer && !this.composer.hidden;
     const keys = composeOn
       ? [...this.root.querySelectorAll('.keys-row [data-key]')].map((b) => `<button type="button" role="menuitem" data-key="${esc(b.dataset.key)}" title="${esc(b.title)}">${esc(b.textContent)}</button>`).join('')
       : '';
     const compose = composeOn ? [
-      line('c-hist', 'Prompt history', { key: 'Ctrl+↑' }),
-      line('c-save', 'Save prompt', { key: 'Ctrl+S' }),
-      line('c-attach', 'Attach pictures'),
-    ].join('') + (keys ? `<div class="pm-head pm-subhead">Send a key</div><div class="pm-keys">${keys}</div>` : '') : '';
+      line('c-hist', 'Prompt history', { key: 'Ctrl+↑', title: q('#c-hist').title }),
+      line('c-save', 'Save prompt', { key: 'Ctrl+S', title: q('#c-save').title }),
+      line('c-attach', 'Attach pictures', { title: q('#c-attach').title }),
+    ].join('') + (keys ? `<div class="pm-head pm-subhead" role="presentation">Send a key</div><div class="pm-keys" role="group" aria-label="Send a key">${keys}</div>` : '') : '';
     const chatButtons = [
       ['p-focus', 'Focus terminal'], ['p-new-here', 'New agent here'], ['p-term-here', 'Terminal here'],
       ['p-files-here', 'Files here'], ['p-rename', 'Rename', 'F2'], ['p-look', 'Change look'], ['p-crown', 'Change crown'],
       ['p-move', 'Move'], ['p-unread', 'Mark unread'], ['p-copy', 'Copy session id'], ['p-dismiss', 'Put to rest'],
       ['p-demolish', 'Take down'], ['p-stop', 'Stop', '', true],
     ];
-    const chat = chatButtons.map(([id, label, key, danger]) => {
+    const chat = chatButtons.map(([id, fallback, key, danger]) => {
       const b = btn(id);
-      return b ? line(id, label, { key: key || '', danger: !!danger, disabled: b.disabled }) : '';
+      if (!b) return '';
+      const label = (b.textContent || '').trim() || fallback;
+      return line(id, label, { key: key || '', danger: !!danger, disabled: b.disabled, title: b.title });
     }).join('');
     return section('View', view) + (read ? section('Read', read) : '') + section('Compose', compose) + section('Chat', chat);
   }
@@ -788,7 +791,7 @@ export class Panel {
   /** Runs an item from the ⋯ menu: the button it folded away, or one of the reading controls. */
   overflowAct(act) {
     const q = (s) => this.root.querySelector(s);
-    if (act === 'shrink') { this.setReading('off'); this.hooks.onLayout?.(this); return; }
+    if (act === 'reading') { this.toggleReading(); return; }
     if (act === 'thinking') { q('#p-thinking').click(); return; }
     if (act === 'font-down') { this.stepFont(-1); return; }
     if (act === 'font-up') { this.stepFont(1); return; }
