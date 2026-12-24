@@ -31,7 +31,6 @@ import { useBridges } from '../js/bridges.js';
 import { useSparks } from '../js/landmarks.js';
 import { addKinds, useItemArt, reshow, tickets } from '../js/build.js';
 import { setMaterials } from '../../../fieldguide/japan.js';
-import { plotScenery as cityBlockScenery } from '../js/block.js';
 import { ZONES as CITY_ZONES } from '../js/zones.js';
 import { lotPower } from '../../../townflow/power.js';
 import { PYLON_REACH, SUB_REACH } from '../js/power.js';
@@ -136,9 +135,8 @@ function makeRomanSheet(CITY) {
       drawBuilding: (ctx, p, o) => (zoneOf(p.key) === 'industry' ? drawCollegium : drawBasilica)(ctx, p, { ...o, crowned: earned(o?.lot?.allTimeMs) >= 4 }),
       drawPlotShadow: (ctx, p, o) => { hqShadow(ctx, p, zoneOf(p.key) === 'industry'); B.shadows(ctx, p); },
       drawSign,
-      plotScenery: (p, lot) => plotScenery(p, lot, { cityPlot: cityBlockScenery }),
+      plotScenery,
     },
-    landscaping: undefined,
   };
   delete ROMAN.features.landscaping;
   ROMAN.features.zoning = { ...CITY.features.zoning, zones: ZONES_ROMAN, power: powerSaysRoman };
@@ -156,6 +154,8 @@ function makeRomanSheet(CITY) {
 
 let SEEN = null;
 const seen = () => SEEN;
+const ROMAN_AMBIENCE = { on: true }; // (Ambience: one for all of Roman, read from its keys in romanOwn, as Asia's is)
+const romanTown = { ambienceOn: () => ROMAN_AMBIENCE.on, seen }; // (townTheme's town: the Ambience toggle and the seen world, so its cues carry the ctx and the w)
 const ORDERS = ['turn', 'hour'];
 
 const englishWords = (w) => ({
@@ -211,7 +211,7 @@ function dressedRoman(sheet, { setting }) {
     landmarks: { landmarksOf: landmarksOf(english), drawAir: celebrate() },
     headquarters: {
       ...base.headquarters,
-      plotScenery: (p, lot) => plotScenery(p, lot, { cityPlot: cityBlockScenery }),
+      plotScenery,
     },
   };
   return {
@@ -226,7 +226,7 @@ function dressedRoman(sheet, { setting }) {
       setPeople(people, police);
       useRoster(eraRoster(sheet.roster));
       useBridges(eraRiver());
-      useSparks(null);
+      useSparks(); // (the shared spark state back to City's defaults: Roman's air is petals, not fireworks)
       useItemArt(artOf(), { streetFootbridges: false });
       reshow();
     },
@@ -235,12 +235,12 @@ function dressedRoman(sheet, { setting }) {
 }
 
 function romanOwn(era, keys) {
-  let on = keys.load('ambience', true) !== false;
+  ROMAN_AMBIENCE.on = keys.load('ambience', true) !== false;
   const kept = keys.load('tunes', null);
   let ORDER = ORDERS.includes(kept) ? kept : 'turn';
   return {
-    get ambience() { return era() === 'roman' ? () => on : undefined; },
-    get setAmbience() { return era() === 'roman' ? (v) => { on = !!v; keys.save('ambience', on); } : undefined; },
+    get ambience() { return era() === 'roman' ? () => ROMAN_AMBIENCE.on : undefined; },
+    get setAmbience() { return era() === 'roman' ? (v) => { ROMAN_AMBIENCE.on = !!v; keys.save('ambience', ROMAN_AMBIENCE.on); } : undefined; },
     get ambienceHint() { return era() === 'roman' ? 'now and then a sound of the town: a cockcrow, the vigiles, a fountain' : undefined; },
     get score() { return era() === 'roman' ? (audio, out) => romanScore(audio, out, { order: () => ORDER, dark: () => darkNow() > 0.5 }) : undefined; },
     get musicOrder() { return era() === 'roman' ? () => ORDER : undefined; },
@@ -255,4 +255,4 @@ function romanOwn(era, keys) {
   };
 }
 
-export { makeRomanSheet, dressedRoman, romanOwn, englishWords, ORDERS, ZONES_ROMAN };
+export { makeRomanSheet, dressedRoman, romanOwn, englishWords, ORDERS, ZONES_ROMAN, romanTown };

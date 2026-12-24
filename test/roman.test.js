@@ -39,10 +39,11 @@ const { SHOWS, showsNow } = await import('../public/themes/city/js/landmarks.js'
 const { KINDS: PEOPLE_KINDS } = await import('../public/themes/city/roman/people3d.js');
 const artMod = await import('../public/themes/city/roman/build.js');
 const { drawRomanArea } = await import('../public/themes/city/roman/area.js');
-const { drawBasilica, drawCollegium, plotScenery } = await import('../public/themes/city/roman/headquarters.js');
+const { drawBasilica, drawCollegium } = await import('../public/themes/city/roman/headquarters.js');
 const { drawDomus, drawTemple } = await import('../public/themes/city/roman/building.js');
-const { drawCenter } = await import('../public/themes/city/roman/scenery.js');
+const { drawCenter, plotScenery } = await import('../public/themes/city/roman/scenery.js');
 const { SHEET: CITY_SHEET, ROMAN } = await import('../public/themes/city.js');
+const { romanTown, romanOwn } = await import('../public/themes/city/roman/sheet.js');
 
 const city = THEMES.city;
 const wearRoman = () => { city.setEra('roman'); setTheme('city'); return city; };
@@ -267,4 +268,15 @@ test('Roman full theme contract when worn', () => {
   assert.ok(key.some((s) => /Brazier/.test(s.rows[0]?.sign || s.rows?.[0]?.sign || '')));
   assert.ok(ROMAN.features.zoning.zones.length >= 6);
   assert.deepEqual(ROMAN.features.zoning.zones.map((z) => z.label), ['Forum', 'Workshops', 'Houses', 'Market', 'Port', 'Public']);
+});
+
+test('the Ambience toggle and the seen world reach Town flow (romanTown)', () => {
+  assert.equal(typeof romanTown.ambienceOn, 'function', 'town: the toggle Town flow reads');
+  assert.equal(typeof romanTown.seen, 'function', 'town: the seen world, for the hour, the dark and the zoom');
+  const saved = new Map([['ambience', false]]);
+  const own = romanOwn(() => 'roman', { load: (k, d) => (saved.has(k) ? saved.get(k) : d), save: (k, v) => saved.set(k, v) });
+  assert.equal(romanTown.ambienceOn(), false, 'the kept key gates playback from the first');
+  own.setAmbience(true);
+  assert.equal(romanTown.ambienceOn(), true, 'the toggle writes through to what Town flow reads');
+  assert.equal(saved.get('ambience'), true, 'and is kept');
 });

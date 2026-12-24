@@ -1,9 +1,7 @@
 // Roman's band (R59): Morning in the Forum (day: kithara and aulos over tympanum and cymbals, Dorian on E, 100 bpm)
 // and Lamps on the Palatine (night: solo kithara with syrinx between phrases, Hypolydian on F, 60 bpm), synthesised on
 // Roman's instruments, written for the theme.
-import { kithara, aulos, tympanum, cymbal, crotalum, hydraulis } from './instruments.js';
-
-const shift = (list, semis) => list.map(([beat, midi, dur, voice, vel]) => [beat, midi == null ? null : midi + semis, dur, voice, vel]);
+import { kithara, aulos, tympanum, cymbal, crotalum, bell, hydraulis } from './instruments.js';
 
 // Morning in the Forum: E Dorian: E F# G A B C# D
 const DAY = {
@@ -12,12 +10,12 @@ const DAY = {
     // kithara arpeggio across the four bars
     ...[[0, [52, 59, 64, 59]], [4, [55, 62, 67, 62]], [8, [50, 57, 62, 57]], [12, [57, 64, 69, 64]]].flatMap(([b, chord]) =>
       chord.flatMap((m, i) => [0, 1, 2].map((k) => [b + k * 0.5 + i * 0.125, m, 0.42, 'kithara', k ? 0.55 : 0.85]))),
-    ...shift([
+    ...[
       [0, 64, 0.5, 'aulos'], [0.5, 66, 0.5, 'aulos'], [1, 67, 1, 'aulos'], [2, 69, 0.5, 'aulos'], [2.5, 67, 0.5, 'aulos'], [3, 66, 0.5, 'aulos'], [3.5, 64, 0.5, 'aulos'],
       [4, 67, 0.5, 'aulos'], [4.5, 69, 0.5, 'aulos'], [5, 71, 1, 'aulos'], [6, 69, 0.5, 'aulos'], [6.5, 67, 0.5, 'aulos'], [7, 66, 1, 'aulos'],
       [8, 62, 0.5, 'aulos'], [8.5, 64, 0.5, 'aulos'], [9, 66, 1, 'aulos'], [10, 67, 0.5, 'aulos'], [10.5, 69, 0.5, 'aulos'], [11, 66, 1, 'aulos'],
       [12, 69, 0.5, 'aulos'], [12.5, 67, 0.5, 'aulos'], [13, 66, 0.5, 'aulos'], [13.5, 64, 0.5, 'aulos'], [14, 62, 1, 'aulos'], [15, 64, 0.5, 'aulos'], [15.5, 66, 0.5, 'aulos'],
-    ], 0),
+    ],
     // tympanum and cymbals
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap((b) => [
       [b, b % 4 === 0 ? 1 : 0.55, 0.16, 'tympanum', 1],
@@ -99,7 +97,7 @@ function score(audio, out, { order = () => 'turn', dark = () => false } = {}) {
       else if (voice === 'tympanum') tympanum(a, at, vel, bus);
       else if (voice === 'cymbal') cymbal(a, at, vel, bus, 1.4);
       else if (voice === 'crotalum') crotalum(a, at, vel, bus);
-      else if (voice === 'bell') { import('./instruments.js').then((m) => m.bell(a, at, 1320, vel * 0.5, bus, 1.2)); }
+      else if (voice === 'bell') bell(a, at, 1320, vel * 0.5, bus, 1.2);
       else if (voice === 'hydraulis') hydraulis(a, at, midi, dur * spb, vel, bus);
       i++;
     }

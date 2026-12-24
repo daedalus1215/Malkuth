@@ -205,6 +205,7 @@ try {
     if (only && !only.has(name)) continue;
     stub.zone(null);
     stub.area(false);
+    stub.supply(false);
     const log = await cueLog(browser, stub.port, query, isolated);
     const file = path.join(BASE, logName);
     fs.writeFileSync(path.join(OUT, logName), log);

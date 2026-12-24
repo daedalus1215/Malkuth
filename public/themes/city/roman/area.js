@@ -54,7 +54,7 @@ function centre(ctx, a, o) {
   ctx.strokeStyle = dim(T('gold'));
   ctx.lineWidth = 1.2;
   for (const k of [10, 22]) {
-    const [px, py] = [bx - 10 + (k > 20 ? 0 : 0), top + 5 + k];
+    const [px, py] = [bx - 10, top + 5 + k];
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 20, py); ctx.stroke();
   }
   // a bronze eagle on the crossbar

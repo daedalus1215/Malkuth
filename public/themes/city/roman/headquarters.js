@@ -7,9 +7,6 @@ import { box, inkPoly, stroke } from '../../../fieldguide/ink.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
 import { mat, roof, walls, base as stoneBase } from '../../../fieldguide/japan.js';
 import { HQ } from '../js/tower.js';
-import { earned } from './landmarks.js';
-import { tree, fountain } from './scenery.js';
-import { lotPower } from '../../../townflow/power.js';
 
 const T = (n) => dim(mat(n));
 const lit = () => darkness() > 0.3;
@@ -146,19 +143,4 @@ function hqShadow(ctx, p, industrial) {
   castShadow(ctx, x, y, w, d, industrial ? 40 : 62, 0.26 * (1 - darkness() * 0.75));
 }
 
-function plotScenery(p, lot, { cityPlot, agentShadows } = {}) {
-  const out = (cityPlot ? cityPlot(p, lot) || [] : [])
-    .filter((s) => !['car', 'lorry', 'bays', 'lamp', 'statue', 'arch', 'garden'].includes(s.kind))
-    .map((s) => (s.kind === 'tree' ? { ...s, draw: (ctx, t) => { const [gx, gy] = s.at || [p.ox + 0.5, p.oy + 0.5]; tree(ctx, gx, gy, 0.9); } } : s));
-  const n = earned(lot?.allTimeMs);
-  out.push(...landmarkScenery(p, n));
-  if (lotPower(p.key).on) {
-    const [gx, gy] = [p.ox + HQ[0] + HQ[2] + 0.35, p.oy + HQ[1] + HQ[3] - 0.35];
-    out.push({ kind: 'fountain', d: gx + gy, draw: (ctx, t) => fountain(ctx, gx, gy, t || 0) });
-  }
-  return out;
-}
-
-import { landmarkScenery } from './landmarks.js';
-
-export { drawBasilica, drawCollegium, hqShadow, plotScenery, quadriga };
+export { drawBasilica, drawCollegium, hqShadow, quadriga };

@@ -4,11 +4,11 @@
 import { SANS, iso, hash, ellipse, poly, rr, glow, alpha, castShadow, softShadow, faceCols, quadOnY } from '../../../draw.js';
 import { box, inkPoly, stroke } from '../../../fieldguide/ink.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
-import { mat, roof, walls, base as stoneBase, frame, scaffold, lattice } from '../../../fieldguide/japan.js';
+import { mat, roof, walls, base as stoneBase, scaffold, lattice } from '../../../fieldguide/japan.js';
 import { lookRules } from '../../../townflow/looks.js';
 import { siteOf, chosenLook, chooseLook } from '../../../townflow/stores.js';
 import { stepOf } from '../../../townflow/ladder.js';
-import { LADDER, storeysFor } from '../js/tower.js';
+import { storeysFor } from '../js/tower.js';
 import { FOOT, AT } from '../js/sites.js';
 import { STATE, HARNESS, BUSY } from '../js/palette.js';
 import { darkness as darkNow } from '../../../fieldguide/dim.js';
@@ -235,10 +235,6 @@ function brazier(ctx, px, py, vs, t, seed) {
 }
 
 // ---------- the small temple (aedes) ----------
-function heightTemple(tokens) {
-  const { n } = stepOf(TEMPLE_LADDER, tokens);
-  return 10 + n * 12;
-}
 function drawTemple(ctx, x, y, o) {
   const { tokens = 0, band = '#8f3a2b', t = 0, seed = 0 } = o;
   const { n, next } = stepOf(TEMPLE_LADDER, tokens);

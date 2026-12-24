@@ -174,16 +174,15 @@ function drawResponder() {
 }
 
 const STREET = 0.5;
-const PATHS = { waiting: 1 };
 function eraRoster(city) {
   const thin = (n) => n * STREET;
   return {
     car: { ...city.car, quiet: thin(city.car.quiet), perBusy: thin(city.car.perBusy), most: thin(city.car.most), speed: 0.55, lit: true, draw: drawWalker() },
-    walker: { ...city.walker, ...PATHS, crossing: 'zebra', lit: true, draw: drawPathWalker },
+    walker: { ...city.walker, crossing: 'zebra', lit: true, draw: drawPathWalker },
     lorry: { ...city.lorry, lit: true, draw: drawOxCart() },
     bus: { ...city.bus, lit: false, draw: drawRaeda() },
     call: { ...city.call, rush: 1.6, lit: true, draw: drawResponder(), get blocks() { return { fire: 'lane', police: policeHow() === 'unit' ? 'street' : 'lane' }; } },
   };
 }
 
-export { eraRoster, walker, walkedOf, drawPathWalker, STREET, PATHS };
+export { eraRoster, walker, walkedOf, drawPathWalker, STREET };

@@ -45,7 +45,7 @@ import { drawWorksOffice, drawWorksOfficeShadow, isWorks } from './city/js/works
 import { adoptItems, syncItems, tickets, catalog, cantBuild, siteAt, placeItem, turnItem, removeItem, itemInfo,
   turns, showItems, underItem, builtItems, drawGhost, hear, layItems, laysItem, removeItems, walkwayOf, groundItem, cellInfo, zoneCell, KINDS,
   hiddenItems, removeHidden, useItemArt, reshow, addKinds } from './city/js/build.js';
-import { makeRomanSheet, dressedRoman, romanOwn } from './city/roman/sheet.js';
+import { makeRomanSheet, dressedRoman, romanOwn, romanTown } from './city/roman/sheet.js';
 import { ownKinds as romanOwnKinds } from './city/roman/build.js';
 import { drawTrack, trackV } from './city/js/rail.js';
 import { plotScenery } from './city/js/block.js';
@@ -222,6 +222,7 @@ export default eraTheme({
   defaultEra: 'modern',
   dress: (sheet, era) => (sheet.id === 'city.roman' ? dressedRoman(sheet, era) : sheet),
   register: (era) => { if (era === 'roman') addKinds(romanOwnKinds()); },
+  town: romanTown, // (Ambience: the toggle and the seen world, so its cues carry the hour, the dark and the zoom)
   own: ({ era, keys }) => romanOwn(era, keys),
 });
 export { SHEET, ROMAN };

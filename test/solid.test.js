@@ -140,8 +140,9 @@ const inside = (p, dir) => !path.relative(dir, p).startsWith('..');
 const PURE = ['solid-math.js', 'bake-math.js', 'figures-math.js'].map((f) => path.join(solid, f));
 /** The shared renderer: anything in public/solid/ but its pure sums (three.js, solid.js, bake.js). */
 const isRenderer = ({ at }) => !!at && inside(at, solid) && !PURE.includes(at);
-// Japan's modelled people are baked through the shared renderer: the one module that may import it, and only ever
-// loaded when asked for (people.js's import()), so drawn Japan, City and Park never load three.js.
+// Japan's and City's Roman modelled people are baked through the shared renderer: the modules that may import it, and
+// only ever loaded when asked for (people.js's import()), so drawn Japan and Park never load three.js — and City only
+// does in its Roman era, with People modelled or unlined.
 const PEOPLE3D = new Set([path.join(root, 'public/themes/japan/people3d.js'), path.join(root, 'public/themes/city/roman/people3d.js')]);
 const PEOPLE3D_LOADERS = new Map([[path.join(root, 'public/themes/japan/people3d.js'), 'public/themes/japan/people.js'], [path.join(root, 'public/themes/city/roman/people3d.js'), 'public/themes/city/roman/people.js']]);
 const app = () => [...files(path.join(root, 'public')), ...files(path.join(root, 'lib')), ...files(path.join(root, 'test')), path.join(root, 'server.js')];

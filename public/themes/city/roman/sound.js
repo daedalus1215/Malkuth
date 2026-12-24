@@ -95,7 +95,7 @@ const ROMAN = {
     const r = rng(d.seed || 23);
     const out = amb(a, d, K.oar);
     lap(a, t0, 2.6, 0.8, out, r);
-    creak(a, t0 + 0.35, 0.6, 0.05, out, r, { f: 500, rate: [19, 12], q: 9 });
+    creak(a, t0 + 0.35, 0.6, 0.05, out, r, { f: 500, rate: [19, 12] });
   }),
 };
 
