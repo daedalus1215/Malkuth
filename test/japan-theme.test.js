@@ -17,8 +17,8 @@ const { railKept } = await import('../public/townflow/rail.js');
 const { supplyKept } = await import('../public/townflow/power.js');
 const { stepOf } = await import('../public/townflow/ladder.js');
 const { pieces } = await import('../public/world/pieces.js');
-const { rgb } = await import('../public/draw.js');
-const { setDarkness, darkness } = await import('../public/fieldguide/dim.js');
+const { rgb, faceCols } = await import('../public/draw.js');
+const { setDarkness, darkness, dim } = await import('../public/fieldguide/dim.js');
 const japan = THEMES.asia;
 
 test('Edo unless it says; the eras in time order with their dates; in the picker, after City', () => {
@@ -194,14 +194,18 @@ test('music: the era\'s score (no recordings), its tunes in turn unless set by t
   japan.setMusicOrder('turn');
 });
 
-// A canvas that draws nothing, keeping what it was asked to fill and write.
+// A canvas that draws nothing, keeping what it was asked to fill, stroke and write (and the paths of fills and strokes).
 const recorder = () => {
-  const fills = [], texts = [];
-  const t = { globalAlpha: 1, fills, texts };
+  const fills = [], texts = [], shapes = [], strokes = [];
+  let path = [];
+  const t = { globalAlpha: 1, fills, texts, shapes, strokes };
   return new Proxy(t, {
     get: (o, k) => {
       if (k in o) return o[k];
-      if (k === 'fill') return () => fills.push(o.fillStyle);
+      if (k === 'beginPath') return () => { path = []; };
+      if (k === 'moveTo' || k === 'lineTo') return (x, y) => path.push([x, y]);
+      if (k === 'fill') return () => { fills.push(o.fillStyle); shapes.push({ style: o.fillStyle, pts: [...path] }); };
+      if (k === 'stroke') return () => strokes.push({ style: o.strokeStyle, pts: [...path] });
       if (k === 'fillText') return (...a) => texts.push(a);
       if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
       return () => {};
@@ -240,6 +244,44 @@ test('subagents: each era draws its own counterpart, never City\'s van, in its c
       assert.notDeepEqual(fills, city, `${era}: its own drawing`);
     }
     assert.notDeepEqual(eraFills.edo, eraFills.sengoku, 'Edo\'s kago with bearers, Sengoku\'s packhorse with panniers');
+  } finally {
+    if (wasPeople === undefined) delete globalThis.__japanPeople; else globalThis.__japanPeople = wasPeople;
+    setDarkness(wasDark);
+    japan.setEra(wasEra);
+    setTheme('city');
+  }
+});
+
+test('subagents: drawn bearers wear hachimaki too, and the packhorse shows its tail and head clear of its cloth', () => {
+  const wasPeople = globalThis.__japanPeople, wasDark = darkness(), wasEra = japan.era();
+  globalThis.__japanPeople = 'drawn';
+  setDarkness(0);
+  const sameCol = (a, b) => colourKey(a) === colourKey(b);
+  const inPalette = (style, cols) => Object.values(cols).some((c) => sameCol(c, style));
+  try {
+    const parent = '#a8332a', o = { minion: true, band: '#f4f1ea', parentBand: parent, scale: 0.5, seed: 1.5 };
+    japan.setEra('edo');
+    setTheme('japan');
+    const edo = recorder();
+    getTheme().drawAgent(edo, 0, 0, o);
+    // modelled bearers get 'band' in people3d ('#efeae0'); drawn ones wear the same white on each brow
+    assert.equal(edo.fills.filter((f) => sameCol(f, '#efeae0')).length, 2, 'both drawn bearers wear a hachimaki');
+
+    japan.setEra('sengoku');
+    setTheme('japan');
+    const sengoku = recorder();
+    getTheme().drawAgent(sengoku, 0, 0, o);
+    // tail: at least one dark stroke reaches out past the body's rear-left silhouette (not painted over by the body)
+    const hide = faceCols(dim('#6b4a30'));
+    const bodyPts = sengoku.shapes.filter((s) => s.pts.length > 0 && inPalette(s.style, hide)).flatMap((s) => s.pts);
+    const bodyMinX = Math.min(...bodyPts.map(([px]) => px));
+    const dark = dim('#4a3020');
+    assert.ok(sengoku.strokes.some((s) => sameCol(s.style, dark) && s.pts.some(([px]) => px < bodyMinX - 1)), 'tail projects outside the body silhouette');
+    // head and neck: drawn after the pack cloth, so the cloth never paints over them
+    const cloth = faceCols(dim(parent)), head = faceCols(dim('#63432b'));
+    const lastCloth = sengoku.shapes.reduce((last, s, i) => (inPalette(s.style, cloth) ? i : last), -1);
+    const headIdx = sengoku.shapes.flatMap((s, i) => (inPalette(s.style, head) ? [i] : []));
+    assert.ok(lastCloth >= 0 && headIdx.length > 0 && headIdx.every((i) => i > lastCloth), 'head and neck drawn after the pack cloth');
   } finally {
     if (wasPeople === undefined) delete globalThis.__japanPeople; else globalThis.__japanPeople = wasPeople;
     setDarkness(wasDark);

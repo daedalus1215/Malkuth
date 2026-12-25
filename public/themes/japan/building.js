@@ -3,7 +3,7 @@
 // counterpart (Edo's kago with bearers, Sengoku's packhorse with panniers), in their chat's colour; their shadows on the
 // ward; and Change look and Change crown by the era's look rules (kept under its own sheet); and its group's nobori.
 // Where each stands is Town flow's placement, as City's.
-import { iso, castShadow, softShadow, faceCols } from '../../draw.js';
+import { iso, castShadow, softShadow, faceCols, rr } from '../../draw.js';
 import { darkness, dim } from '../../fieldguide/dim.js';
 import { inkPoly, box } from '../../fieldguide/ink.js';
 import { mat } from '../../fieldguide/japan.js';
@@ -24,7 +24,11 @@ function drawKagoMinion(ctx, x, y, o, band) {
   ctx.scale(s, s);
   softShadow(ctx, 2, 2, 16, 6, 0.28 * (1 - darkness() * 0.5));
   // bearers standing one at each end, in its chat's kimono and a hachimaki (one seed: the pair is dressed alike)
-  for (const dx of [-0.36, 0.36]) walker(ctx, dx, 0, { dir: 'E', seed: o.seed || 0, era: 'edo', pose: 'stand', top: band, cap: 'band' });
+  for (const dx of [-0.36, 0.36]) {
+    const w = walker(ctx, dx, 0, { dir: 'E', seed: o.seed || 0, era: 'edo', pose: 'stand', top: band, cap: 'band' });
+    // walker only gives its cap to modelled people: on the drawn stand-in, a hachimaki at the hairline in the same white
+    if (!w.modelled) rr(ctx, w.px - 2, w.py - 12.4, 4, 1.2, 0.4, dim('#efeae0'));
+  }
   box(ctx, -0.15, -0.1, 0.3, 0.2, 5.5, faceCols(dim(band)), 3.5); // (its box, hung under the pole)
   box(ctx, -0.17, -0.12, 0.34, 0.24, 1, faceCols(dim(mat('darkwood'))), 9); // (its little roof)
   ctx.strokeStyle = dim(mat('darkwood')); // (the pole along its roof, shoulder to shoulder)
@@ -43,27 +47,40 @@ function drawPackhorseMinion(ctx, x, y, o, band) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  softShadow(ctx, 2, 2, 14, 5, 0.28 * (1 - darkness() * 0.5));
-  const hide = faceCols(dim('#6b4a30')), head = faceCols(dim('#5a3c26')), straw = faceCols(dim('#b08a58'));
-  ctx.strokeStyle = dim('#4a3020'); // (its tail, off the back of the body)
-  ctx.lineWidth = 1.2;
+  softShadow(ctx, 0, 0, 16, 6, 0.28 * (1 - darkness() * 0.5));
+  const hide = faceCols(dim('#6b4a30')), head = faceCols(dim('#63432b')), straw = faceCols(dim('#d8c48a'), 1, 0.92, 0.85);
+  const dark = dim('#4a3020');
+  const leg = (u, v) => { // one leg down to the ground (z = 0)
+    ctx.beginPath();
+    ctx.moveTo(...iso(u, v, 5));
+    ctx.lineTo(...iso(u, v, 0));
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = dark;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  };
+  // tail off the rump, reaching well past the body's left silhouette
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(...iso(-0.24, 0, 9));
-  ctx.lineTo(...iso(-0.31, 0.02, 4.5));
+  ctx.moveTo(...iso(-0.22, 0.02, 7.8));
+  ctx.lineTo(...iso(-0.36, 0.06, 3));
   ctx.stroke();
-  for (const [u, v] of [[-0.2, -0.07], [0.16, -0.07], [-0.2, 0.07], [0.16, 0.07]]) { // (its four legs)
-    const [lx, ly] = iso(u, v);
-    ctx.fillStyle = dim('#4a3020');
-    ctx.fillRect(lx - 0.7, ly - 4.5, 1.4, 4.5);
-  }
-  box(ctx, -0.24, -0.11, 0.46, 0.22, 5, hide, 4); // (its body)
-  box(ctx, -0.11, -0.2, 0.18, 0.09, 4, straw, 5.5); // (far pannier: a small basket beside its flank)
-  box(ctx, -0.11, 0.11, 0.18, 0.09, 4, straw, 5.5); // (near pannier)
-  box(ctx, 0.18, -0.065, 0.13, 0.13, 6.5, head, 7); // (its neck and head, up above the packs)
-  box(ctx, 0.19, -0.055, 0.03, 0.03, 1.8, head, 13.5); // (its ears)
-  box(ctx, 0.25, 0.01, 0.03, 0.03, 1.8, head, 13.5);
-  box(ctx, -0.13, -0.14, 0.22, 0.28, 1.2, faceCols(dim(band)), 9); // (its saddle cloth, in its chat's colour)
+  leg(-0.18, -0.06); leg(0.16, -0.06); // (far legs, behind its body)
+  box(ctx, -0.05, -0.15, 0.16, 0.06, 3, straw, 5.4); // (far pannier, at its far flank: its top peeks over its back)
+  box(ctx, -0.22, -0.08, 0.44, 0.16, 4.4, hide, 3.8); // (its body along x, z 3.8..8.2, legs standing below it)
+  box(ctx, -0.13, -0.1, 0.2, 0.2, 0.6, faceCols(dim(band)), 8.2); // (its pack cloth, a thin sheet in its chat's colour on its back)
+  box(ctx, -0.05, 0.09, 0.16, 0.06, 3, straw, 5.4); // (near pannier, a straw basket on its near flank between its legs)
+  leg(-0.18, 0.06); leg(0.16, 0.06); // (near legs, outside the pannier down to the ground)
+  box(ctx, 0.18, -0.045, 0.1, 0.09, 5.4, head, 7.2); // (its neck, rising from its shoulder up to z = 12.6)
+  box(ctx, 0.25, -0.05, 0.12, 0.1, 2.6, head, 10.8); // (its head, ahead of its neck and above the pack cloth, to z = 13.4)
+  ctx.strokeStyle = dark; // (two ears pricked on top of its skull)
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(...iso(0.26, -0.03, 13.2)); ctx.lineTo(...iso(0.26, -0.03, 14.8));
+  ctx.moveTo(...iso(0.26, 0.025, 13.2)); ctx.lineTo(...iso(0.26, 0.025, 14.8));
+  ctx.stroke();
   ctx.restore();
 }
 
