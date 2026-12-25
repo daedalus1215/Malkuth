@@ -17,15 +17,16 @@ import { walker } from './traffic.js';
 // ---------- the subagents' own counterpart in each era, in their chat's colour ----------
 
 /** Edo's subagent: a kago hung from its carrying pole between two bearers, its box and their kimono in its chat's colour. */
-function drawKagoMinion(ctx, x, y, o, band) {
+function drawKagoMinion(ctx, x, y, o, band, era) {
   const s = (o.scale || 0.5) / 0.5; // (the world's half size, as it grows in)
+  const dress = era === 'sengoku' ? 'sengoku' : 'edo'; // (the bearers' kimono: Edo's, unless another era says otherwise)
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   softShadow(ctx, 2, 2, 16, 6, 0.28 * (1 - darkness() * 0.5));
   // bearers standing one at each end, in its chat's kimono and a hachimaki (one seed: the pair is dressed alike)
   for (const dx of [-0.36, 0.36]) {
-    const w = walker(ctx, dx, 0, { dir: 'E', seed: o.seed || 0, era: 'edo', pose: 'stand', top: band, cap: 'band' });
+    const w = walker(ctx, dx, 0, { dir: 'E', seed: o.seed || 0, era: dress, pose: 'stand', top: band, cap: 'band' });
     // walker only gives its cap to modelled people: on the drawn stand-in, a hachimaki at the hairline in the same white
     if (!w.modelled) rr(ctx, w.px - 2, w.py - 12.4, 4, 1.2, 0.4, dim('#efeae0'));
   }
@@ -118,7 +119,7 @@ function eraBuilding(sheet, { draw, heightAt }) {
     drawAgent(ctx, x, y, o) {
       if (o.minion) { // (its agent's subagents: the era's own, in its chat's colour; never City's van)
         const band = o.parentBand || o.band || sheet.defaultBand;
-        return era === 'sengoku' ? drawPackhorseMinion(ctx, x, y, o, band) : drawKagoMinion(ctx, x, y, o, band);
+        return era === 'sengoku' ? drawPackhorseMinion(ctx, x, y, o, band) : drawKagoMinion(ctx, x, y, o, band, era);
       }
       if (!o.agent) return;
       const a = o.agent;
