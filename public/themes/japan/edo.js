@@ -94,7 +94,7 @@ const EDO = {
 };
 
 // its own drawing, where it has it (the rest still City's, as placeholders)
-const B = eraBuilding(EDO, CITY.features, { draw: drawMachiya, heightAt });
+const B = eraBuilding(EDO, { draw: drawMachiya, heightAt });
 EDO.agentShadows = B.shadows; // (for the ward's shadows, under its keep's)
 EDO.features = {
   ...CITY.features,

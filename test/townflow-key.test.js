@@ -44,6 +44,34 @@ test('map key: each sheet lists its own signals, in the flow\'s sections and ord
   assert.ok(seen['japan.edo'].includes('The sumo ring\'s cheer'));
 });
 
+test('map key: subagents are each era\'s own, never City\'s white vans', () => {
+  const rowsOf = () => getTheme().mapKey().flatMap((s) => s.rows);
+  const subagentRow = () => rowsOf().find((r) => /subagent/.test(r.says));
+  const expected = {
+    edo: 'Kago and bearers at a townhouse\'s door',
+    sengoku: 'Packhorse at a yagura\'s door',
+  };
+  try {
+    for (const [era, want] of Object.entries(expected)) {
+      THEMES.asia.setEra(era);
+      setTheme('japan');
+      const row = subagentRow();
+      assert.equal(row.sign, want, `${era}: its own sign`);
+      assert.match(row.sign, /kago|packhorse/i);
+      assert.match(row.says, /in its chat\'s colour/, `${era}: in its chat\'s colour`);
+      assert.doesNotMatch(row.sign + row.says, /van/i, `${era}: never City\'s van`);
+      assert.notEqual(row.sign, CITY_KEY.subagents.sign);
+    }
+    setTheme('city');
+    const city = subagentRow();
+    assert.equal(city.sign, CITY_KEY.subagents.sign, 'City still has its white vans');
+    assert.match(city.sign, /vans/i);
+  } finally {
+    THEMES.asia.setEra('edo');
+    setTheme('city');
+  }
+});
+
 test('map key: each agent state a row in the sheet\'s colour and label, in the flow\'s order', () => {
   THEMES.asia.setEra('edo');
   setTheme('japan');

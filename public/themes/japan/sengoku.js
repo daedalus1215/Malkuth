@@ -83,7 +83,7 @@ const SENGOKU = {
 };
 
 // its own drawing, where it has it (the rest still City's, as placeholders)
-const B = eraBuilding(SENGOKU, CITY.features, { draw: drawYagura, heightAt });
+const B = eraBuilding(SENGOKU, { draw: drawYagura, heightAt });
 SENGOKU.agentShadows = B.shadows; // (for the ward's shadows, under its keep's)
 SENGOKU.features = {
   ...CITY.features,

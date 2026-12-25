@@ -63,7 +63,8 @@ const pieces = {
       const [ox, oy] = MINION_OFF[i];
       const [fx, fy] = e.pos || [e.gx + 0.5, e.gy + 0.5];
       const [mx, my] = iso(fx + ox, fy + oy);
-      drawSprite(ctx, mx, my, { harness: a.harness, vs: 'tool', facing: 'front', t: this.t * 1.4, seed: e.seed + i * 2.1, scale: 0.5 * pop, band: theme.minionBand, minion: true });
+      // band is the theme's minion band (City's white); parentBand is the parent chat's own colour, for sheets that dress subagents in it
+      drawSprite(ctx, mx, my, { harness: a.harness, vs: 'tool', facing: 'front', t: this.t * 1.4, seed: e.seed + i * 2.1, scale: 0.5 * pop, band: theme.minionBand, parentBand: modelColor(a.model), minion: true });
       if (e.gone == null) this.hits.push({ id: e.id, x0: mx - 14, y0: my - 20, x1: mx + 14, y1: my + 8 }); // (a click on one: its agent)
     });
     if (!own && (a.subagents || []).length > MINION_OFF.length) {
