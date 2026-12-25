@@ -10,12 +10,15 @@ process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-japa
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} rect() {} };
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
-const { setTheme } = await import('../public/world.js');
+const { setTheme, getTheme, modelColor } = await import('../public/world.js');
 const { THEMES } = await import('../public/themes/index.js');
 const { worn } = await import('../public/townflow/index.js');
 const { railKept } = await import('../public/townflow/rail.js');
 const { supplyKept } = await import('../public/townflow/power.js');
 const { stepOf } = await import('../public/townflow/ladder.js');
+const { pieces } = await import('../public/world/pieces.js');
+const { rgb } = await import('../public/draw.js');
+const { setDarkness, darkness } = await import('../public/fieldguide/dim.js');
 const japan = THEMES.asia;
 
 test('Edo unless it says; the eras in time order with their dates; in the picker, after City', () => {
@@ -189,4 +192,87 @@ test('music: the era\'s score (no recordings), its tunes in turn unless set by t
   assert.equal(japan.musicOrder(), 'hour');
   assert.equal(JSON.parse(kept.get('malkuth.asia.tunes')), 'hour', 'kept');
   japan.setMusicOrder('turn');
+});
+
+// A canvas that draws nothing, keeping what it was asked to fill and write.
+const recorder = () => {
+  const fills = [], texts = [];
+  const t = { globalAlpha: 1, fills, texts };
+  return new Proxy(t, {
+    get: (o, k) => {
+      if (k in o) return o[k];
+      if (k === 'fill') return () => fills.push(o.fillStyle);
+      if (k === 'fillText') return (...a) => texts.push(a);
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+      return () => {};
+    },
+    set: (o, k, v) => ((o[k] = v), true),
+  });
+};
+const colourKey = (c) => {
+  if (typeof c !== 'string') return null;
+  if (c[0] === '#') return rgb(c).join(',');
+  const m = c.match(/[\d.]+/g);
+  return m ? m.slice(0, 3).map(Number).join(',') : null;
+};
+const hasColour = (fills, hex) => fills.some((f) => colourKey(f) === rgb(hex).join(','));
+
+test('subagents: each era draws its own counterpart, never City\'s van, in its chat\'s colour', () => {
+  const wasPeople = globalThis.__japanPeople, wasDark = darkness(), wasEra = japan.era();
+  globalThis.__japanPeople = 'drawn'; // (the flat figure in unit tests: no WebGL)
+  setDarkness(0);
+  try {
+    const white = '#f4f1ea', parent = '#a8332a';
+    const o = { minion: true, band: white, parentBand: parent, seed: 1.5, scale: 0.5, harness: 'claude', t: 2 };
+    const fillsOf = (theme) => { const c = recorder(); theme.drawAgent(c, 40, 60, o); return c.fills; };
+    setTheme('city');
+    const city = fillsOf(THEMES.city);
+    assert.ok(hasColour(city, '#7fa6c2'), 'City: its van\'s windscreen');
+    const eraFills = {};
+    for (const era of ['edo', 'sengoku']) {
+      japan.setEra(era);
+      setTheme('japan');
+      const fills = fillsOf(getTheme());
+      eraFills[era] = fills;
+      assert.ok(hasColour(fills, parent), `${era}: in its chat\'s colour`);
+      assert.ok(!hasColour(fills, white), `${era}: not the white van band`);
+      assert.ok(!hasColour(fills, '#7fa6c2'), `${era}: never City\'s van`);
+      assert.notDeepEqual(fills, city, `${era}: its own drawing`);
+    }
+    assert.notDeepEqual(eraFills.edo, eraFills.sengoku, 'Edo\'s kago with bearers, Sengoku\'s packhorse with panniers');
+  } finally {
+    if (wasPeople === undefined) delete globalThis.__japanPeople; else globalThis.__japanPeople = wasPeople;
+    setDarkness(wasDark);
+    japan.setEra(wasEra);
+    setTheme('city');
+  }
+});
+
+test('subagents: drawn beside their agent in its chat\'s colour, and +N past three, by the world\'s rules', () => {
+  const wasPeople = globalThis.__japanPeople, wasDark = darkness(), wasEra = japan.era();
+  globalThis.__japanPeople = 'drawn';
+  setDarkness(0);
+  try {
+    for (const era of ['edo', 'sengoku']) {
+      japan.setEra(era);
+      setTheme('japan');
+      const parent = modelColor('claude'); // (the parent chat's band, by the world's rule)
+      const c = recorder();
+      const w = {
+        t: 0, hits: [], selected: null, hovered: null, group: null,
+        feet: () => [200, 300], gait: () => ({ facing: 'front' }), kinOf: () => null,
+      };
+      const e = { id: 'a', gx: 3, gy: 4, seed: 1.5, born: -1, a: { harness: 'claude', model: 'claude', vs: 'tool', subagents: [{}, {}, {}, {}, {}] } };
+      pieces.drawAgent.call(w, c, e);
+      assert.ok(hasColour(c.fills, parent), `${era}: its minions wear the parent chat\'s band`);
+      assert.ok(!hasColour(c.fills, '#f4f1ea'), `${era}: not the world\'s white minion band`);
+      assert.ok(c.texts.some(([s]) => s === '+2'), `${era}: +N past three`);
+      assert.equal(w.hits.filter((h) => h.id === 'a').length, 4, `${era}: three minions and the agent are clickable`);
+    }
+  } finally {
+    if (wasPeople === undefined) delete globalThis.__japanPeople; else globalThis.__japanPeople = wasPeople;
+    setDarkness(wasDark);
+    japan.setEra(wasEra);
+    setTheme('city');
+  }
 });
