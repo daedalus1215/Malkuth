@@ -136,16 +136,26 @@ async function forkOne(rec, openTerminal, before) {
 }
 
 /** Roll the same session back before a message. Its id, row, group and pins stay; only its history (and optionally files) move. */
-async function rollbackOne(rec, { before, files = false } = {}, from = panel) {
+async function rollbackOne(rec, { before, files = false, openTerminal = true } = {}, from = panel) {
   const name = rec.title || rec.name || 'it';
   from.toast(`Rolling back ${name}…`);
-  const r = await postJson('/api/sessions/rollback', { id: rec.id, before, files }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+  const r = await postJson('/api/sessions/rollback', { id: rec.id, before, files, openTerminal }).catch(() => ({ ok: false, error: 'Server unreachable' }));
   if (!r.ok) {
     from.toast(r.error || 'Could not roll it back', true);
     return r;
   }
   toast(`Rolled back ${name} to before that message${files ? ' · chat and files' : ' · conversation only'}`);
   if (r.resumeError) from.toast(`Rolled back, but bringing ${name} back up failed: ${r.resumeError}`, true);
+  else if (r.session) {
+    // A chat that was running comes back up under the same id: say where, and watch for it showing up.
+    toast(`${name} is back up · tmux session "${r.session}"`);
+    store.pending = { session: r.session };
+    setTimeout(() => {
+      if (store.pending?.session !== r.session) return;
+      store.pending = null;
+      toast(`"${r.session}" hasn't shown up yet. It may still be loading, or it exited right away.`, true);
+    }, 30000);
+  }
   if (store.selected === rec.id) panel.wake();
   if (store.rtab === 'history') loadHistory();
   return r;

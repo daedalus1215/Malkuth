@@ -1385,7 +1385,10 @@ const server = http.createServer(async (req, res) => {
         if (!rec) throw new Error('Session not found');
         // A live grok CLI session appends to the transcript the rollback rewrites: refuse a bad cut first, then
         // stop the process, so the cut lands on a file nothing is writing. (IDE chats are refused in the plan.)
-        if (rec.harness === 'grok' && rec.kind === 'cli' && rec.pid && running(rec.pid, procStart.get(rec.pid))) {
+        // The same check decides what comes back: a chat that was running is brought up on the cut history; one
+        // that ended on its own in the meantime stays ended, like any other dormant chat.
+        const wasRunning = rec.harness === 'grok' && rec.kind === 'cli' && rec.pid && running(rec.pid, procStart.get(rec.pid));
+        if (wasRunning) {
           await sessions.rollbackPlan(rec, { before: body.before || null, files: body.files === true });
           const pane = await paneFor(rec.pid, true);
           const w = windows.get(rec.pid);
@@ -1395,10 +1398,13 @@ const server = http.createServer(async (req, res) => {
             // It exited on its own between the check and the stop: nothing to stop, carry on with the cut.
             if (running(rec.pid, procStart.get(rec.pid))) throw e;
           }
+          scan();
         }
         const result = await sessions.rollback(rec, {
           before: body.before || null, files: body.files === true, openTerminal: body.openTerminal !== false,
+          revive: !!wasRunning,
         });
+        if (result.session) for (const ms of [700, 2000, 5000]) setTimeout(refreshWindows, ms); // the window it came back up in
         sendJson(res, 200, { ok: true, ...result });
       } catch (e) {
         sendJson(res, e.code === 409 ? 409 : 400, { ok: false, error: errMsg(e) });

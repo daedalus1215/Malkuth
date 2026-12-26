@@ -190,3 +190,10 @@ test('grok: a chat that was running is brought back up, and a failed restart is 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('grok: a chat that ended on its own stays ended: revive false cuts without bringing it back up', async () => {
+  fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const result = await sessions.rollback(grokRec({ pid: 424242 }), { before: String(grokOffsets[3]), revive: false });
+  assert.deepEqual(result, { key: `grok:${grokSid}`, sessionId: grokSid, before: String(grokOffsets[3]) }, 'the cut landed, nothing was restarted');
+  assert.equal(fs.readFileSync(grokFile, 'utf8').split('\n').filter(Boolean).length, 3, 'the cut landed');
+});

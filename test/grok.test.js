@@ -129,6 +129,31 @@ test('a feed event names its message by the turn\'s byte offset, not its own lin
   }
 });
 
+test('a textless user line does not move the turn\'s cut point', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-turnat-'));
+  try {
+    const rows = [
+      { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+      { role: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { path: '/w/a.txt' } }] } },
+      { role: 'user', message: { content: [] } }, // no text: not a prompt, and it must not re-anchor the turn
+      { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+    ];
+    const offsets = [];
+    let pos = 0;
+    for (const r of rows) {
+      offsets.push(pos);
+      pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1;
+    }
+    const file = path.join(dir, 'x.jsonl');
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const evs = openTranscript(file).feed.since(0);
+    assert.deepEqual(evs.map((e) => e.kind), ['user', 'tool', 'assistant'], 'the textless line pushes nothing');
+    assert.equal(evs[2].msg, String(offsets[0]), 'the turn\'s assistant message still cuts at the turn\'s prompt');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('resolveCut: a message is named by the byte offset of its line', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-cut-'));
   try {
