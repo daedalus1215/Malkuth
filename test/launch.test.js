@@ -233,6 +233,20 @@ test('ompCatalogModels: a failure is not cached, so the next dialog open retries
   } finally { fo.restore(); }
 });
 
+test('ompCatalogModels: an empty answer is cached too, so the next dialog open does not spawn omp', async () => {
+  const fo = fakeOmp();
+  const fresh = await import('../lib/launch.js?omp-catalog-empty');
+  try {
+    fo.reply({ models: [] });
+    assert.deepEqual(await fresh.ompCatalogModels(), []);
+    fo.reply({ models: [{ provider: 'openai', id: 'gpt', selector: 'openai/gpt' }] });
+    assert.deepEqual(await fresh.ompCatalogModels(), [], 'the five-minute cache answers, empty and all');
+    assert.equal(fo.calls().length, 1);
+    assert.deepEqual(await fresh.ompCatalogModels({ ttlMs: 0 }), ['openai/gpt']);
+    assert.equal(fo.calls().length, 2);
+  } finally { fo.restore(); }
+});
+
 test('profiles: none named means no picker, and Hermes starts bare as it always has', () => {
   fs.rmSync(path.join(HROOT, 'profiles'), { recursive: true });
   assert.deepEqual(hermes.profiles(), { names: [], models: {}, active: null });
