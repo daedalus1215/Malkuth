@@ -3,7 +3,7 @@
 // convolver cost more than the whole band) and a compressor; and the scheduler that plays an era's tunes, the app's
 // theme.score, as the park's band organ is.
 import { TUNES } from './tunes.js';
-import { hz, amp, body, pluckString, blow, taiko, shime, tsuzumi, kane, horagai, STR } from './instruments.js';
+import { hz, amp, body, pluckString, blow, taiko, shime, tsuzumi, kane, horagai, brass, clarinet, violin, snare, bassdrum, STR } from './instruments.js';
 
 const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function midi(name) {
@@ -11,7 +11,12 @@ function midi(name) {
   if (!m) throw new Error(`not a note: ${name}`);
   return 12 * (Number(m[3]) + 1) + LETTER[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
 }
-const KIND = { shamisen: 'string', koto: 'string', biwa: 'string', shakuhachi: 'flute', shinobue: 'flute', nohkan: 'flute', horagai: 'horn', odaiko: 'drum', nagado: 'drum', shime: 'drum', kane: 'drum', tsuzumi: 'drum' };
+const KIND = {
+  shamisen: 'string', koto: 'string', biwa: 'string',
+  shakuhachi: 'flute', shinobue: 'flute', nohkan: 'flute',
+  horagai: 'horn', cornet: 'brass', clarinet: 'reed', violin: 'bow',
+  odaiko: 'drum', nagado: 'drum', shime: 'drum', kane: 'drum', tsuzumi: 'drum', snare: 'drum', bassdrum: 'drum',
+};
 // each drum's letters: what's struck, how hard
 const HITS = {
   odaiko: { D: ['don', 1], d: ['don', 0.5], k: ['ka', 0.6] },
@@ -19,6 +24,8 @@ const HITS = {
   shime: { T: ['ten', 1], t: ['ten', 0.55], k: ['ten', 0.32] },
   kane: { C: ['chan', 1], c: ['chiki', 0.7] },
   tsuzumi: { P: ['pon', 1], p: ['pon', 0.5], T: ['ta', 1], t: ['ta', 0.5] },
+  snare: { S: ['tap', 0.9], s: ['tap', 0.48], R: ['roll', 0.85] },
+  bassdrum: { B: ['boom', 0.95], b: ['boom', 0.55], C: ['cym', 1] },
 };
 const dur = (s) => (s == null ? 1 : Number(s));
 /**
@@ -84,8 +91,16 @@ function arrange(tune) {
 }
 
 // each instrument's level in the band, and how much of it goes to the hall
-const LEVEL = { shinobue: 0.13, nohkan: 0.11, shakuhachi: 0.17, koto: 0.9, shamisen: 0.45, biwa: 0.98, horagai: 0.095, odaiko: 0.75, nagado: 0.5, shime: 0.9, kane: 0.88, tsuzumi: 0.5 };
-const SEND = { shinobue: 0.7, nohkan: 0.6, shakuhachi: 1, koto: 0.8, shamisen: 0.5, biwa: 0.8, horagai: 0.9, odaiko: 0.6, nagado: 0.4, shime: 0.3, kane: 0.4, tsuzumi: 0.6 };
+const LEVEL = {
+  shinobue: 0.13, nohkan: 0.11, shakuhachi: 0.17, koto: 0.9, shamisen: 0.45, biwa: 0.98, horagai: 0.095,
+  cornet: 0.18, clarinet: 0.14, violin: 0.22,
+  odaiko: 0.75, nagado: 0.5, shime: 0.9, kane: 0.88, tsuzumi: 0.5, snare: 0.48, bassdrum: 0.68,
+};
+const SEND = {
+  shinobue: 0.7, nohkan: 0.6, shakuhachi: 1, koto: 0.8, shamisen: 0.5, biwa: 0.8, horagai: 0.9,
+  cornet: 0.65, clarinet: 0.6, violin: 0.95,
+  odaiko: 0.6, nagado: 0.4, shime: 0.3, kane: 0.4, tsuzumi: 0.6, snare: 0.35, bassdrum: 0.45,
+};
 const MIX = 0.9;
 
 /**
@@ -197,12 +212,17 @@ function playEvent(b, tune, e, t0, spb) {
       break;
     }
     case 'horn': horagai(a, t, hz(e.notes[0]), Math.max(0.3, secs - 0.1), vel, out, { fall: e.fall }); break;
+    case 'brass': brass(a, t, e.notes[0], secs, vel, e.inst, out, e); break;
+    case 'reed': clarinet(a, t, e.notes[0], secs, vel, out, e); break;
+    case 'bow': violin(a, t, e.notes[0], secs, vel, out, e); break;
     case 'drum':
       if (e.inst === 'odaiko') taiko(a, t, vel, out, { f0: 62, hit: e.hit === 'ka' ? 'ka' : 'don' });
       else if (e.inst === 'nagado') taiko(a, t, vel, out, { f0: 105, damp: 0.55, hit: e.hit === 'ka' ? 'ka' : 'don' });
       else if (e.inst === 'shime') shime(a, t, vel, out);
       else if (e.inst === 'kane') kane(a, t, vel, out, e.hit === 'chan');
       else if (e.inst === 'tsuzumi') tsuzumi(a, t, vel, out, { hit: e.hit });
+      else if (e.inst === 'snare') snare(a, t, vel, out, e.hit);
+      else if (e.inst === 'bassdrum') bassdrum(a, t, vel, out, e.hit);
       break;
     default: break;
   }
