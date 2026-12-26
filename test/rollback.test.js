@@ -1,4 +1,5 @@
-// Same-session opencode rollback through a fake background service, including stage/commit cleanup on failure.
+// Same-session rollbacks: opencode through a fake background service (including stage/commit cleanup on
+// failure), and grok and omp transcripts cut in place.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +12,10 @@ fs.mkdirSync(CWD, { recursive: true });
 process.env.HOME = tmp;
 process.env.XDG_DATA_HOME = path.join(tmp, 'data');
 process.env.XDG_STATE_HOME = path.join(tmp, 'state');
+const BIN = path.join(tmp, 'bin');
+fs.mkdirSync(BIN, { recursive: true });
+fs.writeFileSync(path.join(BIN, 'omp'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+process.env.PATH = `${BIN}:${process.env.PATH || ''}`;
 
 const { fakeOpencode } = await import('./fake-opencode.js');
 const oc = fakeOpencode();
@@ -196,4 +201,99 @@ test('grok: a chat that ended on its own stays ended: revive false cuts without 
   const result = await sessions.rollback(grokRec({ pid: 424242 }), { before: String(grokOffsets[3]), revive: false });
   assert.deepEqual(result, { key: `grok:${grokSid}`, sessionId: grokSid, before: String(grokOffsets[3]) }, 'the cut landed, nothing was restarted');
   assert.equal(fs.readFileSync(grokFile, 'utf8').split('\n').filter(Boolean).length, 3, 'the cut landed');
+});
+
+// omp: its own rewind branches into a new session, so a rollback rewrites the session file in place up to the
+// chosen message — same id, same file — and reopens it with --resume.
+const ompStamp = '2026-01-02T03-04-05-678Z';
+const ompParentId = 'aabbccdd-1122-3344-5566-778899aabbcc';
+const ompSid = `${ompStamp}_${ompParentId}`;
+const ompFile = path.join(tmp, '.omp/agent/sessions/-work-web', `${ompSid}.jsonl`);
+const ompRows = [
+  { type: 'title', v: 1, title: 'Old chat' },
+  { type: 'session', version: 3, id: ompParentId, timestamp: '2026-01-02T03:04:05.678Z', cwd: CWD },
+  { type: 'message', id: 'm1', parentId: null, message: { role: 'user', content: [{ type: 'text', text: 'keep me' }] } },
+  { type: 'message', id: 'm2', parentId: 'm1', message: { role: 'assistant', content: [{ type: 'text', text: 'keep me too' }] } },
+  { type: 'message', id: 'm3', parentId: 'm2', message: { role: 'user', content: [{ type: 'text', text: 'drop me' }] } },
+  { type: 'message', id: 'm4', parentId: 'm3', message: { role: 'assistant', content: [{ type: 'text', text: 'drop me too' }] } },
+];
+const writeOmp = (rows = ompRows) => {
+  fs.mkdirSync(path.dirname(ompFile), { recursive: true });
+  fs.writeFileSync(ompFile, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  return rows;
+};
+const ompRec = (extra) => ({
+  harness: 'omp', key: `omp:${ompSid}`, sessionId: ompSid, transcript: ompFile, cwd: CWD, homeCwd: CWD,
+  profile: 'attic', title: 'Old chat', ...extra,
+});
+
+test('rollbackPlan: omp validates the cut in its session file; files are refused', async () => {
+  writeOmp();
+  assert.deepEqual(await sessions.rollbackPlan(ompRec(), { before: 'm3' }), {
+    key: `omp:${ompSid}`, sessionId: ompSid, before: 'm3', file: ompFile,
+  });
+  await assert.rejects(sessions.rollbackPlan(ompRec(), { before: 'm3', files: true }), /can't restore files/);
+  await assert.rejects(sessions.rollbackPlan(ompRec({ sessionId: null, key: 'omp:' }), { before: 'm3' }), /no session to roll back/);
+  await assert.rejects(sessions.rollbackPlan(ompRec(), {}), /Choose a message/);
+  await assert.rejects(
+    sessions.rollbackPlan(ompRec(), { before: 'nope' }),
+    /isn't in its transcript/,
+    'a stale cut is refused before anything is stopped or rewritten',
+  );
+  await assert.rejects(
+    sessions.rollbackPlan(ompRec(), { before: ompParentId }),
+    /before its session header/,
+    'the session header itself is not a cut point',
+  );
+  await assert.rejects(
+    sessions.rollbackPlan(ompRec({ transcript: path.join(tmp, 'gone.jsonl'), sessionId: 'missing' }), { before: 'm1' }),
+    /transcript is gone/,
+  );
+  // the same session found by its id when the record doesn't carry the path
+  assert.equal((await sessions.rollbackPlan({ harness: 'omp', sessionId: ompSid, cwd: CWD }, { before: 'm3' })).file, ompFile);
+});
+
+test('omp: rolling back cuts the session file in place and keeps its id and name', async () => {
+  writeOmp();
+  const result = await sessions.rollback(ompRec({ pid: 424242 }), { before: 'm3', revive: false });
+  assert.deepEqual(result, { key: `omp:${ompSid}`, sessionId: ompSid, before: 'm3' });
+  const kept = ompRows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(ompFile, 'utf8'), kept, 'the message and its tail are gone, the head whole');
+  assert.deepEqual(fs.readdirSync(path.dirname(ompFile)), [`${ompSid}.jsonl`], 'the cut lands in the same file: no new session beside it');
+});
+
+test('omp: the cut keeps every earlier entry, a branch before the cut with them', async () => {
+  // a file that branched before the cut: the sibling entry stays, as every earlier line does
+  const rows = writeOmp([
+    { type: 'session', version: 3, id: ompParentId, timestamp: '2026-01-02T03:04:05.678Z', cwd: CWD },
+    { type: 'message', id: 'm1', parentId: ompParentId, message: { role: 'user', content: [{ type: 'text', text: 'first' }] } },
+    { type: 'message', id: 'm2', parentId: 'm1', message: { role: 'assistant', content: [{ type: 'text', text: 'the old answer' }] } },
+    { type: 'message', id: 'm3', parentId: ompParentId, message: { role: 'user', content: [{ type: 'text', text: 'asked again' }] } },
+    { type: 'message', id: 'm4', parentId: 'm3', message: { role: 'assistant', content: [{ type: 'text', text: 'drop me' }] } },
+  ]);
+  const result = await sessions.rollback(ompRec(), { before: 'm3', revive: false });
+  assert.equal(result.before, 'm3');
+  assert.equal(fs.readFileSync(ompFile, 'utf8'), rows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n',
+    'everything before the cut stays, the sibling branch with it');
+});
+
+test('omp: the cut session resumes from the same file with --resume, not --restore', () => {
+  assert.deepEqual(sessions.resumePlan(ompRec(), { carry: false }), {
+    argv: [path.join(BIN, 'omp'), `--resume=${ompFile}`, '--profile=attic'], cwd: CWD,
+  });
+  assert.equal(sessions.resumePlan(ompRec()).argv[1], `--restore=${ompFile}`, 'a plain resume still carries on');
+});
+
+test('omp: a chat that was running is brought back up, and a failed restart is reported, not thrown', async () => {
+  writeOmp();
+  const prev = process.env.PATH;
+  process.env.PATH = ''; // no omp on PATH: the restart fails, and the rollback still happened
+  try {
+    const result = await sessions.rollback(ompRec({ pid: 424242 }), { before: 'm3' });
+    assert.equal(result.sessionId, ompSid);
+    assert.match(result.resumeError, /not on malkuth's PATH/);
+    assert.equal(fs.readFileSync(ompFile, 'utf8').split('\n').filter(Boolean).length, 4, 'the cut landed');
+  } finally {
+    process.env.PATH = prev;
+  }
 });

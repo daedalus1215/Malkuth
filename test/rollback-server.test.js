@@ -52,8 +52,31 @@ const grokRec = {
   tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(), kind: 'cli',
 };
 fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+const ompStamp = '2026-01-02T03-04-05-678Z';
+const ompParentId = 'fedcba98-7654-3210-abcd-ef0123456789';
+const ompSid = `${ompStamp}_${ompParentId}`;
+const ompKey = `omp:${ompSid}`;
+const ompFile = path.join(HOME, '.omp/agent/sessions/-work-web', `${ompSid}.jsonl`);
+const ompRows = [
+  { type: 'title', v: 1, title: 'Old chat' },
+  { type: 'session', version: 3, id: ompParentId, timestamp: '2026-01-02T03:04:05.678Z', cwd: CWD },
+  { type: 'message', id: 'm1', parentId: null, message: { role: 'user', content: [{ type: 'text', text: 'keep me' }] } },
+  { type: 'message', id: 'm2', parentId: 'm1', message: { role: 'assistant', content: [{ type: 'text', text: 'keep me too' }] } },
+  { type: 'message', id: 'm3', parentId: 'm2', message: { role: 'user', content: [{ type: 'text', text: 'drop me' }] } },
+  { type: 'message', id: 'm4', parentId: 'm3', message: { role: 'assistant', content: [{ type: 'text', text: 'drop me too' }] } },
+];
+fs.mkdirSync(path.dirname(ompFile), { recursive: true });
+fs.writeFileSync(ompFile, ompRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+const ompRec = {
+  key: ompKey, harness: 'omp', sessionId: ompSid, transcript: ompFile, cwd: CWD, homeCwd: null,
+  project: 'web', name: 'Old chat', title: 'Old chat', model: null, provider: null, profile: null,
+  branch: null, lastPrompt: 'drop me', lastActivityAt: Date.now(), startedAt: Date.now() - 1000,
+  tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(),
+};
+
 fs.writeFileSync(path.join(STATE, 'malkuth', 'memory.json'), JSON.stringify({
-  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec },
+  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec, [ompKey]: ompRec },
   rested: {}, groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key, grokKey] }],
   names: { [key]: { name: 'Current chat', at: Date.now() } },
 }));
@@ -233,6 +256,119 @@ test('server: a live grok CLI chat is stopped before its transcript is cut, and 
   const kept = rows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
   assert.equal(fs.readFileSync(transcript, 'utf8'), kept, 'the cut landed on the running chat\'s transcript');
   const st = readStat(live.pid);
+  assert.ok(!st || st.state === 'Z', 'the process was stopped before the cut');
+});
+
+test('server: omp rollback cuts the session file in place; file restore and stale cuts are refused', async (t) => {
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root,
+    env: { ...process.env, PATH: process.env.PATH, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '' },
+    stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `sleep:${ompKey}`, before: 'm3' });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.deepEqual(cut.body, { ok: true, key: ompKey, sessionId: ompSid, before: 'm3' });
+  const kept = ompRows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(ompFile, 'utf8'), kept, 'the message and its tail are gone from the session file');
+
+  const files = await request(port, '/api/sessions/rollback', { id: `sleep:${ompKey}`, before: 'm3', files: true });
+  assert.equal(files.status, 400);
+  assert.match(files.body.error, /can't restore files/);
+
+  const stale = await request(port, '/api/sessions/rollback', { id: `sleep:${ompKey}`, before: 'nope' });
+  assert.equal(stale.status, 400);
+  assert.match(stale.body.error, /isn't in its transcript/);
+
+  const none = await request(port, '/api/sessions/rollback', { id: `sleep:${ompKey}` });
+  assert.equal(none.status, 400);
+  assert.match(none.body.error, /Choose a message/);
+});
+
+test('server: a live omp chat is stopped before its session file is cut, and comes back up on the cut history', async (t) => {
+  // This test's resume needs a real tmux: the file-wide fake refuses to start sessions.
+  oc.restore();
+  const projectDir = path.join(HOME, 'omp-e2e-live'); // under HOME, so the scanner slugs it like omp does
+  fs.mkdirSync(projectDir, { recursive: true });
+  const stamp = '2026-01-02T09-00-00-000Z';
+  const parentId = '11223344-5566-7788-9900-aabbccddeeff';
+  const sid = `${stamp}_${parentId}`;
+  const transcript = path.join(HOME, '.omp/agent/sessions/-omp-e2e-live', `${sid}.jsonl`);
+  fs.mkdirSync(path.dirname(transcript), { recursive: true });
+  const rows = [
+    { type: 'title', v: 1, title: 'omp e2e chat' },
+    { type: 'session', version: 3, id: parentId, timestamp: '2026-01-02T09:00:00.000Z', cwd: projectDir },
+    { type: 'message', id: 'm1', parentId: null, message: { role: 'user', content: [{ type: 'text', text: 'first' }] } },
+    { type: 'message', id: 'm2', parentId: 'm1', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } },
+    { type: 'message', id: 'm3', parentId: 'm2', message: { role: 'user', content: [{ type: 'text', text: 'second' }] } },
+  ];
+  fs.writeFileSync(transcript, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+  // The fake omp the cut chat is brought back up with: a stand-in that stays up like a TUI would.
+  const binDir = path.join(tmp, 'omp-e2e-bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(path.join(binDir, 'omp'), '#!/bin/sh\nsleep 60\n', { mode: 0o755 });
+
+  // A stand-in for a running omp: sleep, under a name the scanner reads as omp's. It is orphaned on purpose — a
+  // shell starts it and exits at once — so the scanner never reads it as nested under another agent: this test
+  // may well be running inside one, and pi's scan skips a process whose ancestry is an omp or pi of its own.
+  const livePidFile = path.join(tmp, 'omp-e2e-live.pid');
+  const starter = spawn('/bin/sh', ['-c', `exec -a omp sleep 300 & echo $! > '${livePidFile}'`], { cwd: projectDir, stdio: 'ignore' });
+  await new Promise((resolve) => starter.on('exit', resolve));
+  const livePid = Number(fs.readFileSync(livePidFile, 'utf8').trim());
+  assert.ok(livePid > 1, 'the stand-in is running');
+  t.after(() => { try { process.kill(livePid, 'SIGKILL'); } catch { /* already gone */ } });
+
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root,
+    env: {
+      ...process.env, PATH: `${binDir}:${process.env.PATH}`, HOME, XDG_STATE_HOME: STATE,
+      XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '',
+    },
+    stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  // The scanner has to find the stand-in as a live omp chat before a rollback can stop it.
+  let seen = null;
+  for (let i = 0; i < 100 && !seen; i++) {
+    try {
+      const j = await request(port, '/api/agents');
+      seen = (j.body.agents || []).find((a) => a.id === `omp:${livePid}`) || null;
+    } catch { /* not up yet */ }
+    if (!seen) await sleep(100);
+  }
+  assert.ok(seen, 'the scanner found the live omp chat');
+  assert.equal(seen.sessionId, sid, 'the running process claimed the session file');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `omp:${livePid}`, before: 'm3', openTerminal: false });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.equal(cut.body.key, `omp:${sid}`);
+  assert.equal(cut.body.sessionId, sid);
+  assert.equal(cut.body.resumeError, undefined, 'the chat was running: it comes back up');
+  assert.ok(cut.body.session, 'a tmux session was made for it');
+  t.after(() => { try { execFileSync('tmux', ['kill-session', '-t', `=${cut.body.session}`], { stdio: 'ignore' }); } catch { /* already gone */ } });
+
+  const kept = rows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(transcript, 'utf8'), kept, "the cut landed on the running chat's session file");
+  const st = readStat(livePid);
   assert.ok(!st || st.state === 'Z', 'the process was stopped before the cut');
 });
 
