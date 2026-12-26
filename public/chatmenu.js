@@ -48,8 +48,8 @@ export function forkWhy(a, s) {
   return null;
 }
 
-/** Why this chat can't roll back in place, or null when opencode, grok or omp can be asked. `kind`: the feed's
- *  'live' or 'asleep' — a live chat's transcript may not exist yet, which isn't the same as gone. */
+/** Why this chat can't roll back in place, or null when opencode, grok, omp or claude can be asked. `kind`: the
+ *  feed's 'live' or 'asleep' — a live chat's transcript may not exist yet, which isn't the same as gone. */
 export function rollbackWhy(a, msg, kind) {
   if (!msg) return 'That message has no place to cut at';
   const key = a.key || '';
@@ -61,18 +61,19 @@ export function rollbackWhy(a, msg, kind) {
     if (a.kind === 'ide') return 'Cursor keeps that chat in memory: a rollback here could be overwritten';
     return null;
   }
-  if (harness === 'omp') {
+  if (harness === 'omp' || harness === 'claude') {
     if (!sessionId) return 'It has no session to roll back';
     if (a.forkGone || !a.transcript) return kind === 'live' ? 'It has no transcript yet' : 'Its transcript is gone';
     return null;
   }
-  if (harness !== 'opencode') return 'Only opencode, grok and omp chats can roll back in place';
+  if (harness !== 'opencode') return 'Only opencode, grok, omp and claude chats can roll back in place';
   if (!sessionId) return 'It has no session to roll back';
   if (a.busy) return 'It is busy: wait for opencode to finish';
   return null;
 }
 
-/** Why the chat + files rollback can't run even when the conversation one can: only opencode's service restores files. */
+/** Why the chat + files rollback can't run even when the conversation one can: opencode's service and claude's
+ *  --rewind-files restore files; grok and omp can't. */
 export function filesRollbackWhy(a) {
   const key = a.key || '';
   const i = key.indexOf(':');
