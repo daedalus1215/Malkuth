@@ -18,7 +18,7 @@ export function openFeedMenu(self, msg, x, y, rollbackError = null) {
   menu = document.createElement('div');
   menu.id = 'feed-menu';
   menu.setAttribute('role', 'menu');
-  menu.innerHTML = items.map((it) => `<button type="button" role="menuitem" data-id="${it.id}"${it.grey ? ` aria-disabled="true" title="${esc(it.grey)}"` : ''}>`
+  menu.innerHTML = items.map((it) => `<button type="button" role="menuitem" data-id="${it.id}"${it.danger ? ' class="danger"' : ''}${it.grey ? ` aria-disabled="true" title="${esc(it.grey)}"` : ''}>`
     + `<span>${esc(it.label)}</span><small>${esc(it.grey || it.about)}</small></button>`).join('');
   document.body.appendChild(menu);
   const r = menu.getBoundingClientRect();
