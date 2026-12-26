@@ -98,13 +98,14 @@ const claudeRec = {
 };
 writeClaudeTranscript();
 
-// A stand-in claude for the server's PATH: it logs its arguments; a files restore exits at once, a resumed
-// session runs (the resume runs from an absolute bin path, so the stand-in is found whatever the pane's PATH).
+// A stand-in claude for the server's PATH: it logs its arguments; a files restore exits at once when the
+// checkpointing env var is set — as the real CLI requires — a resumed session runs (the resume runs from an
+// absolute bin path, so the stand-in is found whatever the pane's PATH).
 const claudeBin = path.join(tmp, 'claude-e2e-bin', 'claude');
 const claudeCalls = path.join(tmp, 'claude-e2e-calls.log');
 fs.mkdirSync(path.dirname(claudeBin), { recursive: true });
 fs.writeFileSync(claudeBin,
-  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\ncase " $* " in\n  *" --rewind-files "*) exit 0;;\nesac\nsleep 60\n',
+  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\ncase " $* " in\n  *" --rewind-files "*) [ "${CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING:-}" = true ] || exit 4; exit 0;;\nesac\nsleep 60\n',
   { mode: 0o755 });
 const serverEnv = () => ({
   ...process.env, PATH: `${path.dirname(claudeBin)}:${process.env.PATH}`, HOME,
@@ -429,7 +430,7 @@ test('server: claude rollback cuts the transcript in place; files run --rewind-f
   assert.equal(files.status, 200, JSON.stringify(files.body));
   assert.deepEqual(files.body, { ok: true, key: claudeKey, sessionId: claudeSid, before: 'm2' });
   assert.deepEqual(fs.readFileSync(claudeCalls, 'utf8').trim().split('\n'),
-    [`--resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
+    [`-p --resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
   assert.equal(fs.readFileSync(claudeFile, 'utf8'), kept, 'the chosen message and its tail are gone, the head byte for byte');
 
   writeClaudeTranscript();

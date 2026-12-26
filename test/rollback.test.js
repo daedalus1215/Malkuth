@@ -16,10 +16,11 @@ const BIN = path.join(tmp, 'bin');
 fs.mkdirSync(BIN, { recursive: true });
 fs.writeFileSync(path.join(BIN, 'omp'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
 
-// A stand-in claude: it logs its arguments (a files restore runs it for real), and fails on demand.
+// A stand-in claude: it logs its arguments (a files restore runs it for real), and fails on demand. It holds the
+// rewind to claude's documented contract: --rewind-files only works with the checkpointing env var set.
 const claudeLog = path.join(tmp, 'claude-calls.log');
 fs.writeFileSync(path.join(BIN, 'claude'),
-  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\n[ -f "$MALKUTH_FAKE_CLAUDE_FAIL" ] && exit 3\nexit 0\n',
+  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\n[ -f "$MALKUTH_FAKE_CLAUDE_FAIL" ] && exit 3\ncase " $* " in\n  *" --rewind-files "*) [ "${CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING:-}" = true ] || exit 4;;\nesac\nexit 0\n',
   { mode: 0o755 });
 process.env.PATH = `${BIN}:${process.env.PATH || ''}`;
 process.env.MALKUTH_FAKE_CLAUDE_LOG = claudeLog;
@@ -393,7 +394,7 @@ test('claude: chat + files runs --rewind-files before the cut, and a failed rest
   const result = await sessions.rollback(claudeRec(), { before: 'm2', files: true });
   assert.deepEqual(result, { key: `claude:${claudeSid}`, sessionId: claudeSid, before: 'm2' });
   assert.deepEqual(fs.readFileSync(claudeLog, 'utf8').trim().split('\n'),
-    [`--resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
+    [`-p --resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
   assert.equal(fs.readFileSync(claudeFile, 'utf8').split('\n').filter(Boolean).length, 4, 'and the transcript was still cut');
 
   writeClaude();
