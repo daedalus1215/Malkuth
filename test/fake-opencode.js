@@ -27,7 +27,8 @@ const body = args[0] === 'api' ? replies[args[1] + ' ' + args[2]] : undefined;
 if (body == null) { process.stderr.write('fake opencode: nothing for ' + args.slice(0, 3).join(' ') + '\\n'); process.exit(1); }
 if (body.__error) {
   process.stdout.write(JSON.stringify(body.__error.body) + '\\n');
-  process.stderr.write('HTTP ' + body.__error.status + ' Conflict\\n');
+  const phrase = { 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict', 500: 'Internal Server Error' }[body.__error.status];
+  process.stderr.write('HTTP ' + body.__error.status + (phrase ? ' ' + phrase : '') + '\\n');
   process.exit(1);
 }
 process.stdout.write(JSON.stringify(body) + '\\n');
