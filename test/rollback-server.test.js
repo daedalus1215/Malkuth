@@ -28,9 +28,32 @@ const rec = {
   tokensUsed: 10, state: 'idle', activity: 'Ready for a task', seenAt: Date.now(),
 };
 fs.mkdirSync(path.join(STATE, 'malkuth'), { recursive: true });
-fs.writeFileSync(path.join(STATE, 'malkuth/memory.json'), JSON.stringify({
-  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec }, rested: {},
-  groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key] }], names: { [key]: { name: 'Current chat', at: Date.now() } },
+
+const grokSid = 'dddd1111-2222-4444-8888-eeeeeeeeeeee';
+const grokKey = `grok:${grokSid}`;
+const grokFile = path.join(tmp, 'grok-e2e.jsonl');
+const grokRows = [
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+  { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+  { type: 'turn_ended', status: 'success' },
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nsecond\n</user_query>' }] } },
+];
+const grokOffsets = [];
+{
+  let pos = 0;
+  for (const r of grokRows) { grokOffsets.push(pos); pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1; }
+}
+const grokRec = {
+  key: grokKey, harness: 'grok', sessionId: grokSid, transcript: grokFile, cwd: CWD, homeCwd: null,
+  project: 'web', name: 'Grok chat', title: 'Grok chat', model: null, provider: 'cursor', profile: null,
+  branch: null, lastPrompt: 'second', lastActivityAt: Date.now(), startedAt: Date.now() - 1000,
+  tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(), kind: 'cli',
+};
+fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+fs.writeFileSync(path.join(STATE, 'malkuth', 'memory.json'), JSON.stringify({
+  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec },
+  rested: {}, groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key, grokKey] }],
+  names: { [key]: { name: 'Current chat', at: Date.now() } },
 }));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -99,6 +122,41 @@ test('server: rollback keeps the current session and forwards both file modes to
   assert.equal(refused.status, 409);
   assert.equal(refused.body.ok, false);
   assert.equal(refused.body.error, 'Session is busy: ses_current');
+});
+
+test('server: grok rollback cuts the transcript in place; file restore and stale cuts are refused', async (t) => {
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root,
+    env: { ...process.env, PATH: process.env.PATH, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '' },
+    stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3]) });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.deepEqual(cut.body, { ok: true, key: grokKey, sessionId: grokSid, before: String(grokOffsets[3]) });
+  const kept = grokRows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(grokFile, 'utf8'), kept, 'the cut turn and its tail are gone from the transcript');
+
+  const files = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3]), files: true });
+  assert.equal(files.status, 400);
+  assert.match(files.body.error, /can't restore files/);
+
+  const stale = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3] + 1) });
+  assert.equal(stale.status, 400);
+  assert.match(stale.body.error, /isn't in its transcript/);
+
+  const none = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}` });
+  assert.equal(none.status, 400);
+  assert.match(none.body.error, /Choose a message/);
 });
 
 test.after(() => { oc.restore(); fs.rmSync(tmp, { recursive: true, force: true }); });

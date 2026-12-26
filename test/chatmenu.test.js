@@ -83,7 +83,7 @@ test('forking from a past session: what can fork, what is greyed with the reason
   assert.equal(item(at({ sessionId: null, key: 'claude:', transcript: '/t/1.jsonl' }), 'fork').grey, 'It has no session to fork');
 });
 
-test('a feed message\'s menu: fork it, or roll this opencode chat back with or without files', () => {
+test('a feed message\'s menu: fork it, or roll this opencode or grok chat back with or without files', () => {
   const live = { id: 'claude:1', key: 'claude:s1', harness: 'claude', sessionId: 's1', transcript: '/t/1.jsonl', cwd: '/w' };
   const items = feedItems(live, 'live', 'm1');
   assert.deepEqual(items.map((x) => x.id), ['fork', 'before', 'rollback', 'rollbackFiles']);
@@ -91,7 +91,7 @@ test('a feed message\'s menu: fork it, or roll this opencode chat back with or w
   assert.equal(items[1].label, 'Before that message');
   assert.equal(items[0].grey, null);
   assert.equal(items[1].grey, null, 'a message with a place to cut at');
-  assert.equal(item(items, 'rollback').grey, 'Only opencode chats can roll back in place');
+  assert.equal(item(items, 'rollback').grey, 'Only opencode and grok chats can roll back in place');
   const none = feedItems(live, 'live', null);
   assert.equal(none[1].grey, 'That message has no place to cut at');
   assert.equal(item(none, 'rollback').grey, 'That message has no place to cut at');
@@ -112,6 +112,20 @@ test('a feed message\'s menu: fork it, or roll this opencode chat back with or w
   const refused = feedItems(oc, 'live', 'm1', 'Session is busy: s1');
   assert.equal(item(refused, 'rollback').grey, 'Session is busy: s1');
   assert.equal(item(refused, 'rollbackFiles').grey, 'Session is busy: s1');
+
+  const gx = { id: 'grok:1', key: 'grok:s1', harness: 'grok', sessionId: 's1', cwd: '/w', kind: 'cli' };
+  const grokItems = feedItems(gx, 'live', '1234');
+  assert.equal(item(grokItems, 'rollback').grey, null, 'a running grok chat rolls back: its transcript is cut in place');
+  assert.equal(item(grokItems, 'rollback').about, 'this chat · conversation only');
+  assert.equal(item(grokItems, 'rollbackFiles').grey, "Grok's CLI can't restore files");
+  const ide = feedItems({ ...gx, kind: 'ide' }, 'live', '1234');
+  assert.equal(item(ide, 'rollback').grey, 'Cursor keeps that chat in memory: a rollback here could be overwritten');
+  assert.equal(item(ide, 'rollbackFiles').grey, 'Cursor keeps that chat in memory: a rollback here could be overwritten');
+  assert.equal(item(feedItems({ ...gx, sessionId: null, key: 'grok:' }, 'live', '1234'), 'rollback').grey, 'It has no session to roll back');
+  assert.equal(item(feedItems(gx, 'live', null), 'rollback').grey, 'That message has no place to cut at');
+  const gRefused = feedItems(gx, 'live', '1234', 'The agent refused it');
+  assert.equal(item(gRefused, 'rollback').grey, 'The agent refused it');
+  assert.equal(item(gRefused, 'rollbackFiles').grey, 'The agent refused it');
 });
 
 test('a group\'s header greys what needs running chats', () => {

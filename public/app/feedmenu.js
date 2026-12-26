@@ -36,7 +36,7 @@ export function openFeedMenu(self, msg, x, y, rollbackError = null) {
         : 'That message and everything after it will be permanently removed from the conversation. Files stay as they are.';
       if (!confirm(`Roll back ${name} to before that message? ${warning} Its session id stays the same.`)) return;
       const r = await rollbackOne(a, { before: msg, files }, self);
-      if (!r.ok && !menu) openFeedMenu(self, msg, x, y, r.error || 'opencode refused the rollback');
+      if (!r.ok && !menu) openFeedMenu(self, msg, x, y, r.error || 'the agent refused the rollback');
       return;
     }
     forkOne(a, localStorage.getItem('malkuth.resumeTerminal') !== '0', id === 'before' ? msg : null);

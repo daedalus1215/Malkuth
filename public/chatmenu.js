@@ -48,16 +48,30 @@ export function forkWhy(a, s) {
   return null;
 }
 
-/** Why this chat can't roll back in place, or null when opencode can be asked. */
+/** Why this chat can't roll back in place, or null when opencode or grok can be asked. */
 export function rollbackWhy(a, msg) {
   if (!msg) return 'That message has no place to cut at';
   const key = a.key || '';
   const i = key.indexOf(':');
   const harness = a.harness || (i > 0 ? key.slice(0, i) : null);
   const sessionId = a.sessionId || (i > 0 ? key.slice(i + 1) : null);
-  if (harness !== 'opencode') return 'Only opencode chats can roll back in place';
+  if (harness === 'grok') {
+    if (!sessionId) return 'It has no session to roll back';
+    if (a.kind === 'ide') return 'Cursor keeps that chat in memory: a rollback here could be overwritten';
+    return null;
+  }
+  if (harness !== 'opencode') return 'Only opencode and grok chats can roll back in place';
   if (!sessionId) return 'It has no session to roll back';
   if (a.busy) return 'It is busy: wait for opencode to finish';
+  return null;
+}
+
+/** Why the chat + files rollback can't run even when the conversation one can: only opencode's service restores files. */
+export function filesRollbackWhy(a) {
+  const key = a.key || '';
+  const i = key.indexOf(':');
+  const harness = a.harness || (i > 0 ? key.slice(0, i) : null);
+  if (harness === 'grok') return 'Grok\'s CLI can\'t restore files';
   return null;
 }
 
@@ -69,11 +83,12 @@ export function rollbackWhy(a, msg) {
 export function feedItems(a, kind, msg, rollbackError = null) {
   const why = forkWhy(a, { kind });
   const rollback = rollbackError || rollbackWhy(a, msg);
+  const rollbackFiles = rollbackError || rollback || filesRollbackWhy(a);
   return [
     { id: 'fork', label: 'Fork it', about: 'the whole chat', grey: why },
     { id: 'before', label: 'Before that message', about: 'the chat up to here', grey: msg ? why : 'That message has no place to cut at' },
     { id: 'rollback', label: 'Roll back to before that message', about: 'this chat · conversation only', grey: rollback, danger: true },
-    { id: 'rollbackFiles', label: 'Roll back chat + files to before that message', about: 'this chat · restores file changes', grey: rollback, danger: true },
+    { id: 'rollbackFiles', label: 'Roll back chat + files to before that message', about: 'this chat · restores file changes', grey: rollbackFiles, danger: true },
   ];
 }
 

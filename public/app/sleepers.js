@@ -145,6 +145,7 @@ async function rollbackOne(rec, { before, files = false } = {}, from = panel) {
     return r;
   }
   toast(`Rolled back ${name} to before that message${files ? ' · chat and files' : ' · conversation only'}`);
+  if (r.resumeError) from.toast(`Rolled back, but bringing ${name} back up failed: ${r.resumeError}`, true);
   if (store.selected === rec.id) panel.wake();
   if (store.rtab === 'history') loadHistory();
   return r;
