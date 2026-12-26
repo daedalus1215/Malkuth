@@ -48,15 +48,32 @@ export function forkWhy(a, s) {
   return null;
 }
 
+/** Why this chat can't roll back in place, or null when opencode can be asked. */
+export function rollbackWhy(a, msg) {
+  if (!msg) return 'That message has no place to cut at';
+  const key = a.key || '';
+  const i = key.indexOf(':');
+  const harness = a.harness || (i > 0 ? key.slice(0, i) : null);
+  const sessionId = a.sessionId || (i > 0 ? key.slice(i + 1) : null);
+  if (harness !== 'opencode') return 'Only opencode chats can roll back in place';
+  if (!sessionId) return 'It has no session to roll back';
+  if (a.busy) return 'It is busy: wait for opencode to finish';
+  return null;
+}
+
 /**
- * A feed message's menu items (§5.9): the whole chat, or the chat up to that message. `msg` is the message's
- * locator, or null when it has none (the cut is then greyed, with the reason).
+ * A feed message's menu items (§5.9): fork the whole chat or the chat up to that message, or roll this same chat
+ * back. `msg` is the message's locator, or null when it has none. `rollbackError` greys a rollback just refused by
+ * the service when its menu is shown again; closing and reopening it afresh allows a retry.
  */
-export function feedItems(a, kind, msg) {
+export function feedItems(a, kind, msg, rollbackError = null) {
   const why = forkWhy(a, { kind });
+  const rollback = rollbackError || rollbackWhy(a, msg);
   return [
     { id: 'fork', label: 'Fork it', about: 'the whole chat', grey: why },
     { id: 'before', label: 'Before that message', about: 'the chat up to here', grey: msg ? why : 'That message has no place to cut at' },
+    { id: 'rollback', label: 'Roll back to before that message', about: 'this chat · conversation only', grey: rollback, danger: true },
+    { id: 'rollbackFiles', label: 'Roll back chat + files to before that message', about: 'this chat · restores file changes', grey: rollback, danger: true },
   ];
 }
 

@@ -14,7 +14,7 @@ The **chat list** and everything that hangs off it, in one effort:
 - **Prompt history**: the message box's ↑ and ↓, a browse-and-search popover opened from the box, a chat's prompts following it across `/clear`, and the row's last-prompt line.
 - The **Shortcut sheet** brought up to date with the gestures above.
 
-The gestures that exist today are listed in `public/keys.js`; the menu gathers them and never replaces them. Right-clicking a building opens the chat menu; a hall, a landmark and empty ground keep the lot's menu. The lot menu and the Build menu keep every item they have ([#55](https://github.com/daedalus1215/Malkuth/issues/55)). The chat feed is not part of this effort ([#42](https://github.com/daedalus1215/Malkuth/issues/42)), save for the one action §5.9 gives it: a right-click on a message forks the chat up to that message.
+The gestures that exist today are listed in `public/keys.js`; the menu gathers them and never replaces them. Right-clicking a building opens the chat menu; a hall, a landmark and empty ground keep the lot's menu. The lot menu and the Build menu keep every item they have ([#55](https://github.com/daedalus1215/Malkuth/issues/55)). The chat feed is not part of this effort ([#42](https://github.com/daedalus1215/Malkuth/issues/42)), save for the actions §5.9 gives it: a right-click on a message forks the chat up to that message, or rolls an opencode chat back to it.
 
 The prototypes named in this spec are throwaway, on their own branches, never merged: `prototype/chat-menu` ([#49](https://github.com/daedalus1215/Malkuth/issues/49)), `prototype/prompt-history` ([#50](https://github.com/daedalus1215/Malkuth/issues/50)), `prototype/building-drag` ([#51](https://github.com/daedalus1215/Malkuth/issues/51)).
 
@@ -222,14 +222,16 @@ The title says ***n* picked out**.
 - **The list follows the chat you pick.** Selecting a chat anywhere — the map, the keys, the console, a pinned chat coming to the fore, a row of either list — scrolls the Agents list the least it takes to bring that chat's row into view. It only scrolls: it never opens a folded section, switches the list's tab or moves the rail to another box, so a chat whose row the list isn't showing is left alone.
 - **It follows the chat the keys go to as well.** Clicking into a pinned chat, or `,` / `.`, brings that chat's row into view, and that row wears a **bold accent edge** — the ring its window wears — so it reads as the chat the keys go to even when it isn't the selected one (the selection keeps its own tint).
 
-### 5.9 Forking a chat
+### 5.9 Forking and rolling back a chat
 
 **A fork is a new chat that carries the old one's history.** The parent is left alone: its transcript, its id and its history are as they were, and the fork opens as a chat of its own, in the parent's folder (`homeCwd || cwd`), not in the parent's group.
 
+**A rollback rewrites the current opencode chat instead.** Its session id, row, title, group and pins stay as they were. *Roll back to before that message* drops the chosen message and its tail from the conversation only; *Roll back chat + files to before that message* also restores files that tail changed. Both ask for confirmation, then stage and commit opencode's own revert boundary. They are greyed with the reason when the message has no locator, the session is missing or busy, another harness is in use, or the service has just refused the action.
+
 - **From the chat menu**, *Fork it* is on a live row and on a past one (§5.3, §5.4). A running chat forks as well as a past one.
-- **From the feed**, a right-click on a message opens its own menu: *Fork it* (the whole chat) and *Before that message* (the chat up to that message). The second keeps everything **before** that message and drops the message itself and everything after it. It is greyed when the message has no place to cut at.
+- **From the feed**, a right-click on a message opens its own menu: *Fork it* (the whole chat), *Before that message* (a fork of the chat up to that message), and the two rollback actions. Every cut keeps everything **before** that message and drops the message itself and everything after it. Cut and rollback items are greyed when the message has no place to cut at.
 - **Each harness forks its own way** (`lib/sessions.js` `forkPlan`): opencode asks its service to fork the session (`POST /api/session/<id>/fork`, with the message when there is one); Claude forks its own session (`claude --resume <id> --fork-session`), and for a cut the transcript is copied up to the message into a new session of its own, the parent's file untouched; omp and pi get a new session file beside the parent's, the parent linked in its header, and for a cut only the entries before the message are copied.
-- **Hermes can't fork**: the item is greyed, with the reason in its tooltip.
+- **Hermes can't fork**: the item is greyed, with the reason in its tooltip. Only opencode can roll back in place (`lib/sessions.js` `rollbackPlan`): its service stages `POST /api/session/<id>/revert/stage` with `files` false or true, then commits it; a failed commit is cleared where possible. Live and dormant Malkuth trackers start a fresh feed epoch after the rewrite.
 
 ## 6. Groups of chats: presence on the map
 
@@ -509,7 +511,7 @@ Every menu item is a verb and "it". The chat menu's title block, group submenu a
 | Take it down | Demolish its tower | Demolish its machiya / yagura | Demolish its tower / works | Take the ride down |
 | Group flag | pennant | *nobori* banner | pennant on the tower | on the ride |
 
-- **Menu items, fixed words:** *Write to it*, *Its terminal*, *Focus its terminal*, *Stop it*, *Pin it* / *Unpin it*, *Mark it unread*, *Rename it*, *Put it in a group*, *Move it to a group*, *Take it out of \<group>*, *Copy its last prompt*, *Copy its session id*, *A terminal in its folder*, *Open its folder*, *New agent in its folder*, *A new group…*; past: *Resume it*, *Resume it here, in its terminal*, *Fork it*, *Put it to rest · its \<building> stays standing*; group header and pick-out items as in §5.5 and §5.6. The feed's own menu (§5.9): *Fork it*, *Before that message*.
+- **Menu items, fixed words:** *Write to it*, *Its terminal*, *Focus its terminal*, *Stop it*, *Pin it* / *Unpin it*, *Mark it unread*, *Rename it*, *Put it in a group*, *Move it to a group*, *Take it out of \<group>*, *Copy its last prompt*, *Copy its session id*, *A terminal in its folder*, *Open its folder*, *New agent in its folder*, *A new group…*; past: *Resume it*, *Resume it here, in its terminal*, *Fork it*, *Put it to rest · its \<building> stays standing*; group header and pick-out items as in §5.5 and §5.6. The feed's own menu (§5.9): *Fork it*, *Before that message*, *Roll back to before that message*, *Roll back chat + files to before that message*.
 - **History outcome sections:** Running, Asked you, Was waiting on you, Error, Stopped mid-task, Interrupted, Finished.
 - **Pointer label while lifted over a building:** *Joins \<group>*, *A new group of the two*. **Toast after a drop:** *Alpha joined Review pass* (a member joining a group), *A new group of the two*, with **Undo**; the empty-list text and counts are unchanged.
 - **Sheet words** for *lot*, *hall* and *agent* in the list's section headers and the lot menu are the showing sheet's, as the town specs set them; the section header for a project axis is named as the lot's hall is.
@@ -518,7 +520,7 @@ Every menu item is a verb and "it". The chat menu's title block, group submenu a
 
 **Out of scope** ([#42](https://github.com/daedalus1215/Malkuth/issues/42), [#45](https://github.com/daedalus1215/Malkuth/issues/45), [#47](https://github.com/daedalus1215/Malkuth/issues/47)):
 
-- The **feed** (the chat's transcript view): its own effort, save for the fork §5.9 gives it.
+- The **feed** (the chat's transcript view): its own effort, save for the fork and rollback §5.9 gives it.
 - **Nested groups**: not worth their folding rules.
 - An **order you set by dragging rows** within the list: it fights the state-then-recency sort.
 - **Moving a building onto another project's lot by dragging**: a lot is a folder, so a chat's lot changes only by the lot menu's *Join onto…*, and its building stays on its own lot's ground.
