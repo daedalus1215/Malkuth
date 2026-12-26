@@ -57,6 +57,72 @@ const SENGOKU = {
   suburbs: { sign: 'Foot-soldiers\' rows spreading', says: 'One more cell of houses for every 5 hours of all-time agent time, each built up bit by bit, a temple here and there.' },
 };
 
-const MAP_KEY = { edo: EDO, sengoku: SENGOKU };
+const MEIJI = {
+  ...EDO,
+  state: {
+    sign: 'Gas lamp on a bracket off a shophouse\'s roof',
+    card: 'Its gas lamp',
+    says: 'Its agent\'s state, a bracketed gas lantern in the colours below: lit while it works or wants you, blinking when it calls for you. A pagoda wears no gas lamp: it shows only that its agent is at work, its next tier in scaffolding.',
+  },
+  states: LIT_STATES,
+  flag: {
+    sign: 'Nobori banner by a shophouse',
+    says: 'Its chat is in a group: every chat in the group flies its colour. Point at the shophouse, or select it, for the group\'s name on its tag.',
+  },
+  subagents: {
+    sign: 'Rickshaw at a shophouse\'s door',
+    says: 'Its agent\'s subagents, three at most, then +N: a jinrikisha and puller with its hood in its chat\'s band colour. Click one for its agent.',
+  },
+  growing: {
+    sign: 'Bamboo scaffolding and brick hods going up',
+    unit: 'step',
+    card: 'bamboo scaffolding and brick hods',
+    says: 'Its agent is at work and its shophouse has steps still to go: bamboo scaffolding with brick hods on the next bay or brick warehouse. It grows with its agent\'s tokens, from a timber machiya to a three-bay brick shophouse with a corner cupola tower and two brick warehouses.',
+  },
+  works: null,
+  traffic: {
+    sign: 'Rickshaws, horse omnibuses and horse wagons',
+    says: 'In the macadam street, jinrikisha pullers, peddlers and the odd packhorse: more the more agents are at work, and the more land there is. A two-horse omnibus for each omnibus stand or railway station you\'ve built facing a street; a horse wagon calling at each goods yard. Click one: how many, and why.',
+  },
+  fire: {
+    sign: 'Fire brigade with its matoi and steam pump',
+    says: 'An agent ablaze (in error): the firemen run in with a hand-hauled steam pump, plant the matoi by its shophouse and pump steam till it clears. Click them for their agent.',
+  },
+  police: {
+    sign: 'Patrolman at a shop front',
+    says: 'An agent calling for you: a Western-uniformed junsa patrolman with sabre and lantern (or a squad across the road, as the Police setting has it) waits till you answer. Click him for his agent.',
+  },
+  walkers: {
+    sign: 'Townspeople in kimono, suits and bowlers on the paths',
+    says: 'Kimono mixed with Western suits, bowler hats, bat-wing umbrellas and students\' caps, walking the brick pavements and crossing in a gap in the traffic. Two wait at an omnibus stand, four at a railway station.',
+  },
+  carpark: null,
+  trains: {
+    sign: 'Narrow-gauge steam trains and keeper\'s crossings',
+    says: 'A line of six or more squares of narrow-gauge track runs a small British-built steam tank engine with wooden wagons, more wagons as more agents work; at each street crossing a keeper\'s bar comes down.',
+  },
+  boats: {
+    sign: 'River steamers, barges and evening yanebune',
+    says: 'Small Sumida paddle steamers puffing steam alongside poled cargo barges: one, and one more for every two agents at work, eight at most; roofed yanebune in the evening.',
+  },
+  lit: {
+    sign: 'Gaslit streets and electric bulbs after dark',
+    says: 'Gas lamps light the main ways from dusk, and awake shophouses glow. A ward fed by the electric grid shines brighter with electric bulbs in its windows and an arc lamp at its door.',
+  },
+  celebration: {
+    sign: 'Full-colour fireworks over a ward',
+    says: 'Reds, greens, blues and gold from imported Meiji pyrotechnics: the ward has just earned a landmark, at 10, 25, 60 and 120 hours of agent time on its project (with the page open as it does).',
+  },
+  cheer: {
+    sign: 'The Kokugikan sumo hall\'s cheer',
+    says: 'Its crowd under the great dome rises and cheers when an agent finishes or a ward earns a landmark. (A coffee house\'s figures are the agents at work.)',
+  },
+  suburbs: {
+    sign: 'Nagaya rows and mill dormitories spreading',
+    says: 'One more cell of nagaya rows, mill workers\' dormitories, telegraph poles and the odd mission church spire for every 5 hours of all-time agent time.',
+  },
+};
+
+const MAP_KEY = { edo: EDO, sengoku: SENGOKU, meiji: MEIJI };
 
 export { MAP_KEY };
