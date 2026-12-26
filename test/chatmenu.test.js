@@ -83,7 +83,7 @@ test('forking from a past session: what can fork, what is greyed with the reason
   assert.equal(item(at({ sessionId: null, key: 'claude:', transcript: '/t/1.jsonl' }), 'fork').grey, 'It has no session to fork');
 });
 
-test('a feed message\'s menu: fork it, or roll this opencode or grok chat back with or without files', () => {
+test('a feed message\'s menu: fork it, or roll this opencode, grok or claude chat back with or without files', () => {
   const live = { id: 'claude:1', key: 'claude:s1', harness: 'claude', sessionId: 's1', transcript: '/t/1.jsonl', cwd: '/w' };
   const items = feedItems(live, 'live', 'm1');
   assert.deepEqual(items.map((x) => x.id), ['fork', 'before', 'rollback', 'rollbackFiles']);
@@ -91,13 +91,19 @@ test('a feed message\'s menu: fork it, or roll this opencode or grok chat back w
   assert.equal(items[1].label, 'Before that message');
   assert.equal(items[0].grey, null);
   assert.equal(items[1].grey, null, 'a message with a place to cut at');
-  assert.equal(item(items, 'rollback').grey, 'Only opencode and grok chats can roll back in place');
+  assert.equal(item(items, 'rollback').grey, null, 'a live claude chat rolls back: its transcript is cut in place');
+  assert.equal(item(items, 'rollbackFiles').grey, null, 'claude restores files with its own --rewind-files');
   const none = feedItems(live, 'live', null);
   assert.equal(none[1].grey, 'That message has no place to cut at');
   assert.equal(item(none, 'rollback').grey, 'That message has no place to cut at');
   assert.equal(feedItems({ ...live, harness: 'hermes', transcript: null }, 'live', 'm1')[0].grey, 'Hermes can\'t fork');
+  assert.equal(item(feedItems({ ...live, harness: 'hermes' }, 'live', 'm1'), 'rollback').grey, 'Only opencode, grok and claude chats can roll back in place');
   assert.equal(feedItems({ ...live, transcript: null }, 'live', 'm1')[0].grey, 'It has no transcript yet');
   assert.equal(feedItems({ ...live, transcript: null }, 'asleep', 'm1')[0].grey, 'Its transcript is gone');
+  assert.equal(item(feedItems({ ...live, transcript: null }, 'live', 'm1'), 'rollback').grey, 'It has no transcript yet');
+  assert.equal(item(feedItems({ ...live, transcript: null }, 'asleep', 'm1'), 'rollback').grey, 'Its transcript is gone');
+  assert.equal(item(feedItems({ ...live, forkGone: true }, 'asleep', 'm1'), 'rollback').grey, 'Its transcript is gone');
+  assert.equal(item(feedItems({ ...live, sessionId: null, key: 'claude:' }, 'live', 'm1'), 'rollback').grey, 'It has no session to roll back');
 
   const oc = { id: 'opencode:1', key: 'opencode:s1', harness: 'opencode', sessionId: 's1', cwd: '/w', busy: false };
   const can = feedItems(oc, 'live', 'm1');

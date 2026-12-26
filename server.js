@@ -1383,11 +1383,12 @@ const server = http.createServer(async (req, res) => {
         const body = await readJson(req);
         const rec = sessionRecord(body.id);
         if (!rec) throw new Error('Session not found');
-        // A live grok CLI session appends to the transcript the rollback rewrites: refuse a bad cut first, then
-        // stop the process, so the cut lands on a file nothing is writing. (IDE chats are refused in the plan.)
-        // The same check decides what comes back: a chat that was running is brought up on the cut history; one
-        // that ended on its own in the meantime stays ended, like any other dormant chat.
-        const wasRunning = rec.harness === 'grok' && rec.kind === 'cli' && rec.pid && running(rec.pid, procStart.get(rec.pid));
+        // A live claude or grok CLI session appends to the transcript the rollback rewrites: refuse a bad cut
+        // first, then stop the process, so the cut lands on a file nothing is writing. (Cursor's IDE chats are
+        // refused in the plan.) The same check decides what comes back: a chat that was running is brought up on
+        // the cut history; one that ended on its own in the meantime stays ended, like any other dormant chat.
+        const wasRunning = (rec.harness === 'claude' || (rec.harness === 'grok' && rec.kind === 'cli'))
+          && rec.pid && running(rec.pid, procStart.get(rec.pid));
         if (wasRunning) {
           await sessions.rollbackPlan(rec, { before: body.before || null, files: body.files === true });
           const pane = await paneFor(rec.pid, true);

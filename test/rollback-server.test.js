@@ -52,9 +52,47 @@ const grokRec = {
   tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(), kind: 'cli',
 };
 fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+const claudeSid = 'ffff2222-3333-4777-8aaa-cccccccccccc';
+const claudeKey = `claude:${claudeSid}`;
+const claudeDir = path.join(HOME, '.claude', 'projects', CWD.replace(/[^a-zA-Z0-9]/g, '-'));
+const claudeFile = path.join(claudeDir, `${claudeSid}.jsonl`);
+const claudeRows = [
+  { type: 'user', uuid: 'u1', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: 'keep me' } },
+  { type: 'assistant', uuid: 'a1', sessionId: claudeSid, cwd: CWD, message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: 'turn one' }] } },
+  { type: 'user', uuid: 'u2', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
+  { type: 'user', uuid: 'u3', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: 'roll me back' } },
+  { type: 'assistant', uuid: 'a2', sessionId: claudeSid, cwd: CWD, message: { id: 'm2', role: 'assistant', content: [{ type: 'text', text: 'the tail' }] } },
+];
+const writeClaudeTranscript = () => {
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(claudeFile, claudeRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+};
+const claudeRec = {
+  key: claudeKey, harness: 'claude', sessionId: claudeSid, transcript: claudeFile, cwd: CWD, homeCwd: CWD,
+  project: 'web', name: 'Claude chat', title: 'Claude chat', model: null, provider: null, profile: null,
+  branch: null, lastPrompt: 'roll me back', lastActivityAt: Date.now(), startedAt: Date.now() - 1000,
+  tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(),
+};
+writeClaudeTranscript();
+
+// A stand-in claude for the server's PATH: it logs its arguments; a files restore exits at once, a resumed
+// session runs (the resume runs from an absolute bin path, so the stand-in is found whatever the pane's PATH).
+const claudeBin = path.join(tmp, 'claude-e2e-bin', 'claude');
+const claudeCalls = path.join(tmp, 'claude-e2e-calls.log');
+fs.mkdirSync(path.dirname(claudeBin), { recursive: true });
+fs.writeFileSync(claudeBin,
+  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\ncase " $* " in\n  *" --rewind-files "*) exit 0;;\nesac\nsleep 60\n',
+  { mode: 0o755 });
+const serverEnv = () => ({
+  ...process.env, PATH: `${path.dirname(claudeBin)}:${process.env.PATH}`, HOME,
+  XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '',
+  MALKUTH_FAKE_CLAUDE_LOG: claudeCalls,
+});
+
 fs.writeFileSync(path.join(STATE, 'malkuth', 'memory.json'), JSON.stringify({
-  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec },
-  rested: {}, groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key, grokKey] }],
+  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec, [claudeKey]: claudeRec },
+  rested: {}, groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key, grokKey, claudeKey] }],
   names: { [key]: { name: 'Current chat', at: Date.now() } },
 }));
 
@@ -231,6 +269,105 @@ test('server: a live grok CLI chat is stopped before its transcript is cut, and 
   t.after(() => { try { execFileSync('tmux', ['kill-session', '-t', `=${cut.body.session}`], { stdio: 'ignore' }); } catch { /* already gone */ } });
 
   const kept = rows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(transcript, 'utf8'), kept, 'the cut landed on the running chat\'s transcript');
+  const st = readStat(live.pid);
+  assert.ok(!st || st.state === 'Z', 'the process was stopped before the cut');
+});
+
+test('server: claude rollback cuts the transcript in place; files run --rewind-files first', async (t) => {
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root, env: serverEnv(), stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  const kept = claudeRows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
+
+  const files = await request(port, '/api/sessions/rollback', { id: `sleep:${claudeKey}`, before: 'm2', files: true });
+  assert.equal(files.status, 200, JSON.stringify(files.body));
+  assert.deepEqual(files.body, { ok: true, key: claudeKey, sessionId: claudeSid, before: 'm2' });
+  assert.deepEqual(fs.readFileSync(claudeCalls, 'utf8').trim().split('\n'),
+    [`--resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
+  assert.equal(fs.readFileSync(claudeFile, 'utf8'), kept, 'the chosen message and its tail are gone, the head byte for byte');
+
+  writeClaudeTranscript();
+  fs.rmSync(claudeCalls, { force: true });
+  const conversation = await request(port, '/api/sessions/rollback', { id: `sleep:${claudeKey}`, before: 'm2' });
+  assert.equal(conversation.status, 200, JSON.stringify(conversation.body));
+  assert.deepEqual(conversation.body, { ok: true, key: claudeKey, sessionId: claudeSid, before: 'm2' });
+  assert.equal(fs.readFileSync(claudeFile, 'utf8'), kept, 'the conversation cut lands the same way');
+  assert.ok(!fs.existsSync(claudeCalls), 'a conversation-only rollback never runs claude');
+
+  writeClaudeTranscript();
+  const stale = await request(port, '/api/sessions/rollback', { id: `sleep:${claudeKey}`, before: 'nope' });
+  assert.equal(stale.status, 400);
+  assert.match(stale.body.error, /isn't in its transcript/);
+  const none = await request(port, '/api/sessions/rollback', { id: `sleep:${claudeKey}` });
+  assert.equal(none.status, 400);
+  assert.match(none.body.error, /Choose a message/);
+});
+
+test('server: a live claude chat is stopped before its transcript is cut, and comes back up on the cut history', async (t) => {
+  // This test's resume needs a real tmux: the file-wide fake refuses to start sessions. (The after() restores again.)
+  oc.restore();
+  // A stand-in for a running claude: sleep, under a name the scanner reads as the CLI's, with its session registered.
+  const projectDir = path.join(tmp, 'claude-e2e-live');
+  fs.mkdirSync(projectDir, { recursive: true });
+  const sid = 'aaaa1111-2222-4333-8444-bbbbbbbbbbbb';
+  const transcript = path.join(HOME, '.claude', 'projects', projectDir.replace(/[^a-zA-Z0-9]/g, '-'), `${sid}.jsonl`);
+  fs.mkdirSync(path.dirname(transcript), { recursive: true });
+  const rows = claudeRows.map((r) => ({ ...r, sessionId: sid }));
+  fs.writeFileSync(transcript, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+  const live = spawn('/bin/sleep', ['300'], { argv0: 'claude', cwd: projectDir, stdio: 'ignore' });
+  t.after(() => live.kill('SIGKILL'));
+  const registry = path.join(HOME, '.claude', 'sessions');
+  fs.mkdirSync(registry, { recursive: true });
+  fs.writeFileSync(path.join(registry, `${live.pid}.json`), JSON.stringify({
+    pid: live.pid, sessionId: sid, cwd: projectDir, name: 'e2e rollback', status: 'idle',
+  }));
+
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root, env: serverEnv(), stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  // The scanner has to find the stand-in as a live claude chat before a rollback can stop it.
+  let seen = null;
+  for (let i = 0; i < 100 && !seen; i++) {
+    try {
+      const j = await request(port, '/api/agents');
+      seen = (j.body.agents || []).find((a) => a.id === `claude:${live.pid}`) || null;
+    } catch { /* not up yet */ }
+    if (!seen) await sleep(100);
+  }
+  assert.ok(seen, 'the scanner found the live claude chat');
+  assert.equal(seen.sessionId, sid, 'the running process claimed the transcript');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `claude:${live.pid}`, before: 'm2', openTerminal: false });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.equal(cut.body.key, `claude:${sid}`);
+  assert.equal(cut.body.sessionId, sid);
+  assert.equal(cut.body.resumeError, undefined, 'the chat was running: it comes back up');
+  assert.ok(cut.body.session, 'a tmux session was made for it');
+  t.after(() => { try { execFileSync('tmux', ['kill-session', '-t', `=${cut.body.session}`], { stdio: 'ignore' }); } catch { /* already gone */ } });
+
+  const kept = rows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
   assert.equal(fs.readFileSync(transcript, 'utf8'), kept, 'the cut landed on the running chat\'s transcript');
   const st = readStat(live.pid);
   assert.ok(!st || st.state === 'Z', 'the process was stopped before the cut');

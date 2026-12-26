@@ -12,6 +12,16 @@ process.env.HOME = tmp;
 process.env.XDG_DATA_HOME = path.join(tmp, 'data');
 process.env.XDG_STATE_HOME = path.join(tmp, 'state');
 
+// A stand-in claude: it logs its arguments (a files restore runs it for real), and fails on demand.
+const BIN = path.join(tmp, 'bin');
+const claudeLog = path.join(tmp, 'claude-calls.log');
+fs.mkdirSync(BIN, { recursive: true });
+fs.writeFileSync(path.join(BIN, 'claude'),
+  '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$MALKUTH_FAKE_CLAUDE_LOG"\n[ -f "$MALKUTH_FAKE_CLAUDE_FAIL" ] && exit 3\nexit 0\n',
+  { mode: 0o755 });
+process.env.PATH = `${BIN}:${process.env.PATH || ''}`;
+process.env.MALKUTH_FAKE_CLAUDE_LOG = claudeLog;
+
 const { fakeOpencode } = await import('./fake-opencode.js');
 const oc = fakeOpencode();
 const sessions = await import('../lib/sessions.js');
@@ -30,7 +40,7 @@ test('rollbackPlan: only opencode, an idle session and a message cut; files are 
     key: 'opencode:ses_current', sessionId: 'ses_current', before: 'msg_cut', files: false,
   });
   assert.equal((await sessions.rollbackPlan(rec, { before: 'msg_cut', files: true })).files, true);
-  await assert.rejects(sessions.rollbackPlan({ ...rec, harness: 'claude' }, { before: 'msg_cut' }), /Only opencode/);
+  await assert.rejects(sessions.rollbackPlan({ ...rec, harness: 'hermes' }, { before: 'msg_cut' }), /Only opencode/);
   await assert.rejects(sessions.rollbackPlan({ ...rec, sessionId: null, key: 'opencode:' }, { before: 'msg_cut' }), /no session to roll back/);
   await assert.rejects(sessions.rollbackPlan(rec), /Choose a message/);
   await assert.rejects(sessions.rollbackPlan({ ...rec, busy: true }, { before: 'msg_cut' }), /wait for opencode to finish/);
@@ -196,4 +206,108 @@ test('grok: a chat that ended on its own stays ended: revive false cuts without 
   const result = await sessions.rollback(grokRec({ pid: 424242 }), { before: String(grokOffsets[3]), revive: false });
   assert.deepEqual(result, { key: `grok:${grokSid}`, sessionId: grokSid, before: String(grokOffsets[3]) }, 'the cut landed, nothing was restarted');
   assert.equal(fs.readFileSync(grokFile, 'utf8').split('\n').filter(Boolean).length, 3, 'the cut landed');
+});
+
+// Claude: the transcript is cut in place up to the chosen message, under the session's own id.
+const claudeSid = 'bbbb8888-4444-4666-8999-cc00ddeeff00';
+const claudeDir = path.join(tmp, '.claude', 'projects', '-work-web');
+const claudeFile = path.join(claudeDir, `${claudeSid}.jsonl`);
+const claudeRows = [
+  { type: 'user', uuid: 'u1', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: 'keep me' } },
+  { type: 'assistant', uuid: 'a1', sessionId: claudeSid, cwd: CWD, message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: 'turn one' }] } },
+  { type: 'user', uuid: 'u2', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
+  { type: 'user', uuid: 'u3', sessionId: claudeSid, cwd: CWD, message: { role: 'user', content: 'roll me back' } },
+  { type: 'assistant', uuid: 'a2', sessionId: claudeSid, cwd: CWD, message: { id: 'm2', role: 'assistant', content: [{ type: 'text', text: 'the tail' }] } },
+];
+const writeClaude = () => {
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(claudeFile, claudeRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  fs.rmSync(claudeLog, { force: true });
+};
+const claudeRec = (extra) => ({
+  harness: 'claude', key: `claude:${claudeSid}`, sessionId: claudeSid, transcript: claudeFile,
+  cwd: CWD, homeCwd: CWD, title: 'Claude chat', ...extra,
+});
+
+test('rollbackPlan: claude resolves the cut against the transcript; files map to the turn\'s user message', async () => {
+  writeClaude();
+  assert.deepEqual(await sessions.rollbackPlan(claudeRec(), { before: 'm2' }), {
+    key: `claude:${claudeSid}`, sessionId: claudeSid, before: 'm2', file: claudeFile, userMessage: null,
+  });
+  // the files restore names the user message: the cut's own turn's prompt, the cut message itself when it is one,
+  // and the last prompt before a tool result (a tool result is not a prompt)
+  assert.equal((await sessions.rollbackPlan(claudeRec(), { before: 'm2', files: true })).userMessage, 'u3');
+  assert.equal((await sessions.rollbackPlan(claudeRec(), { before: 'u3', files: true })).userMessage, 'u3');
+  assert.equal((await sessions.rollbackPlan(claudeRec(), { before: 'u2', files: true })).userMessage, 'u1');
+  await assert.rejects(sessions.rollbackPlan(claudeRec(), {}), /Choose a message/);
+  await assert.rejects(sessions.rollbackPlan(claudeRec({ sessionId: null, key: 'claude:' }), { before: 'm2' }), /no session to roll back/);
+  await assert.rejects(sessions.rollbackPlan(claudeRec(), { before: 'nope' }), /isn't in its transcript/);
+  await assert.rejects(
+    sessions.rollbackPlan(claudeRec({ transcript: path.join(tmp, 'gone.jsonl'), sessionId: 'dddd0011-2233-4455-8899-aabbccddeeff', key: 'claude:dddd0011-2233-4455-8899-aabbccddeeff' }), { before: 'm2' }),
+    /transcript is gone/,
+  );
+});
+
+test('rollbackPlan: claude files need a user message at or before the cut', async () => {
+  const sid = 'eeee6666-8888-4aaa-8bbb-cc00ddeeff11';
+  const file = path.join(claudeDir, `${sid}.jsonl`);
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ type: 'assistant', uuid: 'x1', sessionId: sid, message: { id: 'mx', role: 'assistant', content: [] } })}\n`);
+  await assert.rejects(
+    sessions.rollbackPlan({ harness: 'claude', key: `claude:${sid}`, sessionId: sid, transcript: file, cwd: CWD, homeCwd: CWD }, { before: 'mx', files: true }),
+    /no message .*restore files/,
+  );
+});
+
+test('claude: rolling back cuts the transcript in place and keeps the session id', async () => {
+  writeClaude();
+  const result = await sessions.rollback(claudeRec(), { before: 'm2' });
+  assert.deepEqual(result, { key: `claude:${claudeSid}`, sessionId: claudeSid, before: 'm2' });
+  const kept = claudeRows.slice(0, 4).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(claudeFile, 'utf8'), kept, 'the chosen message and its tail are gone, the head byte for byte');
+});
+
+test('claude: the cut session resumes under the same id', () => {
+  assert.deepEqual(sessions.resumePlan(claudeRec()), {
+    argv: [path.join(BIN, 'claude'), '--resume', claudeSid], cwd: CWD,
+  });
+  assert.deepEqual(sessions.resumePlan(claudeRec({ model: 'claude-opus-4-5' })).argv,
+    [path.join(BIN, 'claude'), '--resume', claudeSid, '--model', 'claude-opus-4-5']);
+});
+
+test('claude: a chat that was running is brought back up, and a failed restart is reported, not thrown', async () => {
+  writeClaude();
+  const gone = path.join(tmp, 'no-such-folder');
+  const result = await sessions.rollback(claudeRec({ pid: 424242, homeCwd: gone, cwd: gone }), { before: 'm2' });
+  assert.equal(result.sessionId, claudeSid);
+  assert.equal(fs.readFileSync(claudeFile, 'utf8').split('\n').filter(Boolean).length, 4, 'the cut landed');
+  assert.match(result.resumeError, /no longer exists/, 'the restart failed, and the rollback still happened');
+});
+
+test('claude: a chat that ended on its own stays ended: revive false cuts without bringing it back up', async () => {
+  writeClaude();
+  const result = await sessions.rollback(claudeRec({ pid: 424242 }), { before: 'm2', revive: false });
+  assert.deepEqual(result, { key: `claude:${claudeSid}`, sessionId: claudeSid, before: 'm2' }, 'the cut landed, nothing was restarted');
+  assert.equal(fs.readFileSync(claudeFile, 'utf8').split('\n').filter(Boolean).length, 4, 'the cut landed');
+});
+
+test('claude: chat + files runs --rewind-files before the cut, and a failed restore leaves the chat untouched', async () => {
+  writeClaude();
+  const result = await sessions.rollback(claudeRec(), { before: 'm2', files: true });
+  assert.deepEqual(result, { key: `claude:${claudeSid}`, sessionId: claudeSid, before: 'm2' });
+  assert.deepEqual(fs.readFileSync(claudeLog, 'utf8').trim().split('\n'),
+    [`--resume ${claudeSid} --rewind-files u3`], 'claude restored the files in one standalone run, before the cut');
+  assert.equal(fs.readFileSync(claudeFile, 'utf8').split('\n').filter(Boolean).length, 4, 'and the transcript was still cut');
+
+  writeClaude();
+  const failMarker = path.join(tmp, 'rewind-fails');
+  fs.writeFileSync(failMarker, '');
+  process.env.MALKUTH_FAKE_CLAUDE_FAIL = failMarker;
+  const before = fs.readFileSync(claudeFile);
+  try {
+    await assert.rejects(sessions.rollback(claudeRec(), { before: 'm2', files: true }), /could not restore the files/);
+  } finally {
+    delete process.env.MALKUTH_FAKE_CLAUDE_FAIL;
+  }
+  assert.deepEqual(fs.readFileSync(claudeFile), before, 'a failed restore cuts nothing: the chat is untouched to retry');
 });

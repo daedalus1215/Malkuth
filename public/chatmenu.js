@@ -48,8 +48,8 @@ export function forkWhy(a, s) {
   return null;
 }
 
-/** Why this chat can't roll back in place, or null when opencode or grok can be asked. */
-export function rollbackWhy(a, msg) {
+/** Why this chat can't roll back in place, or null when opencode, grok or claude can be asked. */
+export function rollbackWhy(a, msg, kind) {
   if (!msg) return 'That message has no place to cut at';
   const key = a.key || '';
   const i = key.indexOf(':');
@@ -60,13 +60,19 @@ export function rollbackWhy(a, msg) {
     if (a.kind === 'ide') return 'Cursor keeps that chat in memory: a rollback here could be overwritten';
     return null;
   }
-  if (harness !== 'opencode') return 'Only opencode and grok chats can roll back in place';
+  if (harness === 'claude') {
+    if (!sessionId) return 'It has no session to roll back';
+    if (a.forkGone || !a.transcript) return kind === 'live' ? 'It has no transcript yet' : 'Its transcript is gone';
+    return null;
+  }
+  if (harness !== 'opencode') return 'Only opencode, grok and claude chats can roll back in place';
   if (!sessionId) return 'It has no session to roll back';
   if (a.busy) return 'It is busy: wait for opencode to finish';
   return null;
 }
 
-/** Why the chat + files rollback can't run even when the conversation one can: only opencode's service restores files. */
+/** Why the chat + files rollback can't run even when the conversation one can: opencode's service and claude's
+ *  --rewind-files restore files; grok's CLI can't. */
 export function filesRollbackWhy(a) {
   const key = a.key || '';
   const i = key.indexOf(':');
@@ -82,7 +88,7 @@ export function filesRollbackWhy(a) {
  */
 export function feedItems(a, kind, msg, rollbackError = null) {
   const why = forkWhy(a, { kind });
-  const rollback = rollbackError || rollbackWhy(a, msg);
+  const rollback = rollbackError || rollbackWhy(a, msg, kind);
   const rollbackFiles = rollbackError || rollback || filesRollbackWhy(a);
   return [
     { id: 'fork', label: 'Fork it', about: 'the whole chat', grey: why },
