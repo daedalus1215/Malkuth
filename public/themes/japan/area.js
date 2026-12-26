@@ -12,6 +12,25 @@ const P = (pts) => pts.map((p) => iso(...p));
 const night = () => darkness() > 0.3;
 
 function gateEdge(ctx, a, era) {
+  if (era === 'meiji') {
+    // M17: no kido gate (abolished 1872) — cast-iron railing between red-brick corner piers with an enamel hue plaque
+    const gx = a.ox + 9.6, gy = a.oy + 9.6;
+    const col = hslHex(a.hue, 64, 46);
+    box(ctx, gx - 0.14, gy - 0.14, 0.24, 0.24, 11, faceCols(M('brick')), 0);
+    box(ctx, gx - 0.16, gy - 0.16, 0.28, 0.28, 1.5, faceCols(M('mortar')), 11);
+    ctx.strokeStyle = M('iron');
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let u = 0.2; u <= 0.9; u += 0.14) {
+      ctx.moveTo(...iso(gx - u, gy, 0)); ctx.lineTo(...iso(gx - u, gy, 8));
+      ctx.moveTo(...iso(gx, gy - u, 0)); ctx.lineTo(...iso(gx, gy - u, 8));
+    }
+    ctx.moveTo(...iso(gx - 0.95, gy, 7.2)); ctx.lineTo(...iso(gx - 0.14, gy, 7.2));
+    ctx.moveTo(...iso(gx, gy - 0.95, 7.2)); ctx.lineTo(...iso(gx, gy - 0.14, 7.2));
+    ctx.stroke();
+    inkPoly(ctx, P([[gx - 0.1, gy + 0.11, 5.5], [gx + 0.08, gy + 0.11, 5.5], [gx + 0.08, gy + 0.11, 9.2], [gx - 0.1, gy + 0.11, 9.2]]), dim(col), M('mortar'));
+    return;
+  }
   const gx = a.ox + 9.2, gy = a.oy + 9.25;
   const edo = era === 'edo';
   // its timber posts and beam, with the era's little roof
@@ -97,11 +116,59 @@ function centreSengoku(ctx, a, o) {
   return { x0: sx - 52, y0: sy - 64, x1: sx + 52, y1: sy + 38 };
 }
 
+function centreMeiji(ctx, a, o) {
+  // M17: a brick-paved square with a cast-iron railing, a gas lamp, a glass-cased newspaper board, and a nobori/standard
+  const cx = a.ox + 2.5, cy = a.oy + 2.5;
+  const [x0, y0, x1, y1] = [a.ox + 1.3, a.oy + 1.3, a.ox + 3.7, a.oy + 3.7];
+  poly(ctx, [iso(x0 - 0.06, y0 - 0.06), iso(x1 + 0.06, y0 - 0.06), iso(x1 + 0.06, y1 + 0.06), iso(x0 - 0.06, y1 + 0.06)], M('mortar'));
+  poly(ctx, [iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)], M('brick', 0.92));
+  ctx.beginPath();
+  for (const k of [0.2, 0.4, 0.6, 0.8]) {
+    const u = x0 + (x1 - x0) * k, v = y0 + (y1 - y0) * k;
+    ctx.moveTo(...iso(x0, v)); ctx.lineTo(...iso(x1, v));
+    ctx.moveTo(...iso(u, y0)); ctx.lineTo(...iso(u, y1));
+  }
+  stroke(ctx, M('brickDark'), 0.45);
+  // low cast-iron railing along the two back sides of the square
+  ctx.strokeStyle = M('iron');
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (const [ax, ay, bx, by] of [[x0, y0, x1, y0], [x0, y0, x0, y1]]) {
+    ctx.moveTo(...iso(ax, ay, 7)); ctx.lineTo(...iso(bx, by, 7));
+    for (let k = 0; k <= 1.001; k += 0.125) {
+      const ux = ax + (bx - ax) * k, uy = ay + (by - ay) * k;
+      ctx.moveTo(...iso(ux, uy, 0)); ctx.lineTo(...iso(ux, uy, 7.5));
+    }
+  }
+  ctx.stroke();
+  // glass-fronted newspaper board (replacing Edo's kōsatsu)
+  const bx = a.ox + 1.9, by = a.oy + 2.55;
+  for (const u of [-0.3, 0.3]) box(ctx, bx + u - 0.03, by - 0.03, 0.06, 0.06, 18, faceCols(M('iron')), 0);
+  box(ctx, bx - 0.34, by - 0.08, 0.68, 0.14, 10, faceCols(M('darkwood')), 11);
+  inkPoly(ctx, P([[bx - 0.28, by + 0.07, 12], [bx + 0.28, by + 0.07, 12], [bx + 0.28, by + 0.07, 19.8], [bx - 0.28, by + 0.07, 19.8]]), M('paper'), M('iron'));
+  box(ctx, bx - 0.38, by - 0.11, 0.76, 0.2, 1.5, faceCols(M('copper')), 21);
+  // cast-iron gas lamp with group-hue banner arm
+  const [lx, ly] = iso(a.ox + 2.85, a.oy + 2.15, 0);
+  ctx.strokeStyle = M('iron');
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - 38);
+  ctx.moveTo(lx - 4, ly - 31); ctx.lineTo(lx + 4, ly - 31);
+  ctx.stroke();
+  const on = night();
+  poly(ctx, [[lx - 3.2, ly - 38], [lx + 3.2, ly - 38], [lx + 2.4, ly - 44], [lx - 2.4, ly - 44]], on ? mat('lampLight') : M('glass'));
+  poly(ctx, [[lx - 4, ly - 44], [lx, ly - 47.5], [lx + 4, ly - 44]], M('iron'));
+  if (on) glow(ctx, lx, ly - 41, 26, alpha(mat('lampLight'), 0.55 * darkness()));
+  nobori(ctx, a.ox + 3.3, a.oy + 3.25, 50, hslHex(a.hue, 64, 46), o.t || 0, 1);
+  const [sx, sy] = iso(cx, cy);
+  return { x0: sx - 52, y0: sy - 74, x1: sx + 48, y1: sy + 36 };
+}
+
 function drawAreaFor(era) {
   const sign = signOf(era);
   return (ctx, a, o) => {
     if (o.part === 'edge') { gateEdge(ctx, a, era); return undefined; }
-    if (o.part === 'centre') return era === 'edo' ? centreEdo(ctx, a, o) : centreSengoku(ctx, a, o);
+    if (o.part === 'centre') return era === 'meiji' ? centreMeiji(ctx, a, o) : era === 'edo' ? centreEdo(ctx, a, o) : centreSengoku(ctx, a, o);
     if (o.part === 'sign') return sign(ctx, { ox: a.ox, oy: a.oy }, { label: o.label, time: o.time });
     return undefined;
   };
