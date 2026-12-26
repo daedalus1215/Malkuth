@@ -26,8 +26,10 @@ const COLOURS = {
   // the ashigaru
   'jp.armour': '#4a3a2e', 'jp.lace': '#8a3a2a', 'jp.sleeve': '#5a4636', 'jp.hakama': '#3e4a3a', 'jp.straw': '#c4a75a',
   'jp.hat': '#26231f', 'jp.band': '#efeae0', 'jp.basket': '#a8863e', team: '#ffffff', 'jp.shaft': '#5a3a22', 'jp.steel': '#c9ced6', 'jp.banner': '#c8422c', 'jp.pole': '#8a6a40',
+  // Meiji: patrolman (junsa), Western suits, bowlers, bat-wing umbrellas and students
+  'jp.navy': '#1e283b', 'jp.boot': '#1c1b1f', 'jp.brass': '#e0b646', 'jp.shirt': '#f4f1ea', 'jp.umbrella': '#282630',
 };
-export const KINDS = { doshin: true, ashigaru: true, walker: true, peddler: true, fireman: true, okappiki: true };
+export const KINDS = { doshin: true, ashigaru: true, walker: true, peddler: true, fireman: true, okappiki: true, junsa: true, gentleman: true, student: true };
 
 const PHASES = 12;
 /**
@@ -99,6 +101,7 @@ const skeletonOf = (pose, phase) => (pose === 'walk' ? gait(BUILD, clockOf(pose,
 
 /** Puts figure kind, posed (pose, phase frame), into bake frame f, in rig units (K 1). */
 function putFigure(S, f, kind, pose, phase, inked = true, cap = '') {
+  if (kind === 'junsa' || kind === 'gentleman' || kind === 'student') return putMeijiFigure(S, f, kind, pose, phase, inked, cap);
   if (kind !== 'doshin' && kind !== 'ashigaru') return putTownsperson(S, f, kind, pose, phase, inked, cap);
   const G = S.G, X = S.__jpShapes || (S.__jpShapes = shapes(S));
   const r = skeletonOf(pose, phase);
@@ -258,7 +261,10 @@ function putTownsperson(S, f, kind, pose, phase, inked, cap) {
   for (const sg of [-1, 1]) put(G.sphere, 'jp.eye', at(hat(1.0, sg * 0.42, 0.15), HA, [0.18, 0.18, 0.2]), false);
   put(G.sphere, 'jp.hair', at(hat(-0.5, 0, -0.05), HA, [0.8, 1.08, 1.05]), false);
   if (cap === 'kasa') put(G.taper(0.05, 14), 'jp.straw', seg(hat(0, 0, 0.5), hat(0, 0, 1.9), hf, 2.1, 2.1));
-  else {
+  else if (cap === 'bowler') { // (kimono with a Western bowler hat — classic Meiji street contrast)
+    put(G.cyl, 'jp.boot', seg(hat(0, 0, 0.72), hat(0, 0, 0.92), hf, 1.65, 1.65));
+    put(G.sphere, 'jp.boot', at(hat(0, 0, 1.35), HA, [1.22, 1.15, 0.95]));
+  } else {
     put(G.box, 'jp.hair', at(hat(0.05, 0, 1.2), HA, [1.4, 0.32, 0.32]), false);
     if (cap === 'band' || fire || okappiki) put(G.ring, 'jp.band', at(hat(0.05, 0, 0.72), [hf, hs, UP], [1.0, 0.95, 5]), false); // (round the brow, above the eyes)
   }
@@ -296,6 +302,102 @@ function putTownsperson(S, f, kind, pose, phase, inked, cap) {
       put(G.cyl, 'jp.pole', seg(low, top, FWD, 0.06, 0.06), false);
       put(G.taper(1.25, 12), 'jp.basket', seg(add(low, [0, 0, -1.6]), low, FWD, 1.2, 1.2));
     }
+  }
+  if (cap === 'umbrella') { // open bat-wing Western umbrella carried overhead
+    const uTop = add(head, [0.2, 0.3, 3.4]);
+    put(G.cyl, 'jp.pole', seg(handR, uTop, UP, 0.11, 0.11), false);
+    put(G.taper(0.08, 12), 'jp.umbrella', seg(add(uTop, [0, 0, -1.3]), uTop, FWD, 3.0, 3.0));
+  }
+}
+
+/**
+ * Meiji 3D figures (M22, M39, M40):
+ *   junsa: patrolman in dark navy Western uniform, brass buttons, peaked cap, and steel sabre at his left hip;
+ *   gentleman: Western tailored suit ('team' tinted), white shirt front, leather shoes, bowler hat (and optional bat-wing umbrella);
+ *   student: dark navy high-collar student tunic over pleated hakama, white-banded peaked student cap.
+ */
+function putMeijiFigure(S, f, kind, pose, phase, inked, cap) {
+  const G = S.G, X = S.__jpShapes || (S.__jpShapes = shapes(S));
+  const r = skeletonOf(pose, phase);
+  const put = (g, m, M, ink = true) => f.put(g, m, M, inked && ink);
+  const { pelvis, chest, hips, knees, feet, shL, shR, twist } = r;
+  let { handL, handR } = r;
+  const fwdT = [Math.cos(twist), Math.sin(twist), 0], side = [-Math.sin(twist), Math.cos(twist), 0], left = mul(side, -1);
+  const body = [fwdT, side, UP];
+  const junsa = kind === 'junsa', student = kind === 'student', suit = kind === 'gentleman';
+  const coatMat = suit ? 'team' : 'jp.navy';
+  if (cap === 'umbrella') handR = add(shR, [1.2, 0.35, -1.2]);
+  else if (junsa && cap === 'lantern') handL = add(shL, [2.4, -0.35, -2.1]);
+  const elL = ikArm(shL, handL, -1), elR = ikArm(shR, handR, 1);
+
+  // legs & footwear
+  for (let i = 0; i < 2; i++) {
+    const ank = add(feet[i], [0, 0, 0.55]);
+    const legMat = student ? 'jp.hakama' : coatMat;
+    put(X.thigh, legMat, seg(hips[i], knees[i], FWD));
+    put(X.shin, legMat, seg(knees[i], ank, FWD));
+    put(G.sphere, 'jp.boot', at(add(feet[i], [0.4, 0, 0.38]), [FWD, SIDE, UP], [1.2, 0.65, 0.48]));
+  }
+
+  // coat / tunic / student hakama
+  const hemTop = add(pelvis, [0, 0, 0.6]);
+  if (student) {
+    put(X.skirt, 'jp.hakama', seg(hemTop, [pelvis[0] - 0.1, pelvis[1], pelvis[2] - 3.2], FWD, 1.04, 0.96 + 0.36 * r.spread));
+  } else {
+    put(X.skirt, coatMat, seg(hemTop, [pelvis[0] - 0.1, pelvis[1], pelvis[2] - 1.35], FWD, 1.05, 0.92 + 0.16 * r.spread));
+  }
+  put(X.torso, coatMat, seg(add(pelvis, [0, 0, -0.3]), chest, fwdT, 1.03, 0.82));
+
+  if (suit) { // white shirt front V at the jacket's lapels
+    put(G.box, 'jp.shirt', at(add(chest, add(mul(fwdT, 1.56), [0, 0, -1.35])), body, [0.22, 0.78, 1.9]), false);
+  } else { // brass button row down the tunic front (junsa & student)
+    for (const dz of [-0.8, -1.8, -2.8]) {
+      put(G.sphere, 'jp.brass', at(add(chest, add(mul(fwdT, 1.68), [0, 0, dz])), body, [0.16, 0.24, 0.24]), false);
+    }
+  }
+
+  if (junsa) {
+    // belt & steel sabre in scabbard at his left hip
+    put(G.ring, 'jp.boot', at(add(pelvis, [0, 0, 0.65]), [[0.85, 0, 0], SIDE, UP], [1.72, 1.72, 4.5]), false);
+    const base = add(add(pelvis, mul(left, 1.45)), add(mul(fwdT, 0.55), [0, 0, 0.5]));
+    const back = norm(add(add(mul(fwdT, -0.82), mul(left, 0.22)), [0, 0, -0.52]));
+    put(G.cyl, 'jp.brass', seg(base, add(base, mul(fwdT, 1.2)), UP, 0.28, 0.28), false);
+    put(G.cyl, 'jp.steel', seg(base, add(base, mul(back, 6.2)), UP, 0.24, 0.2));
+    if (cap === 'lantern') {
+      put(G.cyl, 'jp.iron', seg(handL, add(handL, add(mul(fwdT, 0.9), [0, 0, 0.6])), UP, 0.1, 0.1), false);
+    }
+  }
+
+  // neck, head & Meiji headgear (bowler hat or peaked cap)
+  const hy = twist * 0.5, hf = yaw([1, 0, 0], hy), hs = yaw([0, 1, 0], hy), HA = [hf, hs, UP], head = r.head;
+  const hat = (a, b, h) => add(head, add(mul(hf, a), add(mul(hs, b), [0, 0, h])));
+  put(G.cyl, 'jp.skin', seg(add(chest, [0.1, 0, -0.4]), sub(head, [0, 0, 0.6]), FWD, 0.55, 0.55), false);
+  put(G.sphere, 'jp.skin', at(head, HA, [1.15, 1.05, 1.25]));
+  for (const sg of [-1, 1]) put(G.sphere, 'jp.eye', at(hat(1.0, sg * 0.42, 0.15), HA, [0.18, 0.18, 0.2]), false);
+  put(G.sphere, 'jp.hair', at(hat(-0.45, 0, -0.05), HA, [0.82, 1.06, 0.98]), false);
+
+  if (suit) { // bowler hat (yamabō): curled brim + rounded derby crown
+    put(G.cyl, 'jp.boot', seg(hat(0, 0, 0.72), hat(0, 0, 0.92), hf, 1.68, 1.68));
+    put(G.sphere, 'jp.boot', at(hat(0, 0, 1.38), HA, [1.24, 1.16, 0.96]));
+  } else { // peaked cap (junsa police cap with brass star, or student cap with white band)
+    put(G.cyl, 'jp.navy', seg(hat(0, 0, 0.72), hat(0, 0, 1.48), hf, 1.22, 1.38));
+    put(G.box, 'jp.boot', at(hat(0.95, 0, 0.76), HA, [0.9, 1.5, 0.16]), false); // visor
+    if (student) put(G.ring, 'jp.shirt', at(hat(0, 0, 0.9), [hf, hs, UP], [1.24, 1.24, 3.5]), false);
+    else put(G.sphere, 'jp.brass', at(hat(1.24, 0, 1.12), HA, [0.16, 0.32, 0.32]), false);
+  }
+
+  // tailored sleeves & hands
+  for (const [sh, el, hd] of [[shL, elL, handL], [shR, elR, handR]]) {
+    const fd = sub(hd, el), fl = len(fd) || 1, wrist = sub(hd, mul(fd, 0.4 / fl));
+    put(X.upper, coatMat, seg(sh, el, UP));
+    put(X.fore, coatMat, seg(el, wrist, UP));
+    put(G.sphere, 'jp.skin', at(hd, body, [0.5, 0.5, 0.55]), false);
+  }
+
+  if (cap === 'umbrella') { // open bat-wing Western umbrella carried overhead
+    const uTop = add(head, [0.2, 0.3, 3.5]);
+    put(G.cyl, 'jp.pole', seg(handR, uTop, UP, 0.11, 0.11), false);
+    put(G.taper(0.08, 12), 'jp.umbrella', seg(add(uTop, [0, 0, -1.3]), uTop, FWD, 3.05, 3.05));
   }
 }
 /** An elbow between shoulder and hand, as figure.js bends one (pole: out to its side, back and down). */
@@ -340,7 +442,7 @@ function coloursAt(band) {
   return c;
 }
 const LOOKS = new Map();
-const MASS = { doshin: 'jp.haori', ashigaru: 'jp.armour' };
+const MASS = { doshin: 'jp.haori', ashigaru: 'jp.armour', junsa: 'jp.navy', student: 'jp.navy' };
 
 /**
  * Draws a modelled figure of kind at map point (gx, gy): its pose ('walk' | 'stand'), facing (an angle on the map, as
@@ -357,7 +459,7 @@ export function drawModelled(ctx, kind, gx, gy, { pose = 'stand', facing = 0, wa
   frameStart();
   const fi = facingIndex(facing), f = loopAt(walked, off);
   const ph = pose === 'walk' ? Math.floor(f * PHASES) % PHASES : 0;
-  const town = kind !== 'doshin' && kind !== 'ashigaru';
+  const town = kind !== 'doshin' && kind !== 'ashigaru' && kind !== 'junsa' && kind !== 'student';
   const nb = night(), size = Math.round(k * 12);
   const id = `${kind}|${pose}|${ph}|${fi}|${nb}|${inked}|${cap}|${size}`;
   let l = LOOKS.get(id);
