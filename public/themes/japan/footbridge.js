@@ -18,11 +18,47 @@ const frameOf = ([x, y], side) => (side === 1 ? (u, v) => [x + v, y + u] : (u, v
  */
 function footbridge(ctx, era, at, side, j) {
   if (j == null) { const hits = [0, 1, 2, 3].map((k) => footbridge(ctx, era, at, side, k)); return { x0: Math.min(...hits.map((h) => h.x0)), y0: Math.min(...hits.map((h) => h.y0)), x1: Math.max(...hits.map((h) => h.x1)), y1: Math.max(...hits.map((h) => h.y1)) }; }
-  const edo = era === 'edo';
   const P = frameOf(at, side);
-  const zAt = (v) => (edo ? HUMP * Math.sin((Math.PI * v) / 4) : v <= 0.25 || v >= 3.75 ? LOW * Math.min(v, 4 - v) * 4 : LOW);
   const pt = (u, v, z) => iso(...P(u, v), z);
   const line = (a, b) => { ctx.beginPath(); ctx.moveTo(...pt(...a)); ctx.lineTo(...pt(...b)); ctx.stroke(); };
+  if (era === 'meiji') {
+    // M25f: riveted iron lattice footbridge over the river on stone bank abutments
+    const [v0, v1] = [j, j + 1];
+    const zAt = (v) => (v <= 0.4 ? (v / 0.4) * 9 : v >= 3.6 ? ((4 - v) / 0.4) * 9 : 9);
+    const iron = dim(mat('iron')), deckCol = dim('#626870');
+    if (j === 1 || j === 2) {
+      ctx.fillStyle = iron;
+      for (const u of [U0 + 0.03, U1 - 0.03]) { const [px, py] = pt(u, v1, -4); ctx.fillRect(px - 1, py - 13, 2, 13); }
+    } else {
+      const va = j === 0 ? 0.36 : 3.64;
+      poly(ctx, [pt(U0 - 0.04, va, 0), pt(U1 + 0.04, va, 0), pt(U1 + 0.04, va, 9), pt(U0 - 0.04, va, 9)], dim(mat('cutStone')));
+    }
+    const steps = 4;
+    for (let k = 0; k < steps; k++) {
+      const [a, b] = [v0 + k / steps, v0 + (k + 1) / steps];
+      poly(ctx, [pt(U0, a, zAt(a)), pt(U1, a, zAt(a)), pt(U1, b, zAt(b)), pt(U0, b, zAt(b))], deckCol);
+      poly(ctx, [pt(U1, a, zAt(a) - 2.2), pt(U1, b, zAt(b) - 2.2), pt(U1, b, zAt(b)), pt(U1, a, zAt(a))], iron);
+    }
+    for (const u of [U0, U1]) {
+      ctx.strokeStyle = iron;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) { const v = v0 + k / steps; ctx[k ? 'lineTo' : 'moveTo'](...pt(u, v, zAt(v) + 7.5)); }
+      ctx.stroke();
+      ctx.lineWidth = 0.9;
+      for (let k = 0; k < steps; k++) {
+        const [a, b] = [v0 + k / steps, v0 + (k + 1) / steps];
+        line([u, a, zAt(a)], [u, a, zAt(a) + 7.5]);
+        line([u, a, zAt(a)], [u, b, zAt(b) + 7.5]);
+        line([u, b, zAt(b)], [u, a, zAt(a) + 7.5]);
+      }
+      line([u, v1, zAt(v1)], [u, v1, zAt(v1) + 7.5]);
+    }
+    const [x, y] = pt(0.5, j + 0.5, 0);
+    return { x0: x - 32, y0: y - 34, x1: x + 32, y1: y + 16 };
+  }
+  const edo = era === 'edo';
+  const zAt = (v) => (edo ? HUMP * Math.sin((Math.PI * v) / 4) : v <= 0.25 || v >= 3.75 ? LOW * Math.min(v, 4 - v) * 4 : LOW);
   const [v0, v1] = [j, j + 1];
   const wood = dim(mat(edo ? 'timber' : 'board'));
   const dark = dim(mat('darkwood'));
