@@ -1084,6 +1084,29 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --accent: #8a5a18;
 }
 
+/* Asia · Meiji: dark brick-brown glass with brass lines and accent (M63); light variant through City's family rule */
+:root[data-sheet="asia.meiji"] {
+  --bg: #7e4b3d;
+  --glass: rgba(42, 23, 18, 0.9);
+  --glass-strong: rgba(48, 26, 20, 0.96);
+  --line: rgba(216, 172, 76, 0.32);
+  --line-strong: rgba(216, 172, 76, 0.6);
+  --text: #f4ece2;
+  --muted: #c7b4a8;
+  --dim: #968176;
+  --accent: #d8ac4c;
+}
+:root[data-look="light"][data-sheet="asia.meiji"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
+  --glass: rgba(249, 244, 236, 0.94);
+  --glass-strong: rgba(251, 247, 239, 0.97);
+  --text: #2b1b16;
+  --muted: #5f4a43;
+  --dim: #806a62;
+  --line: rgba(156, 106, 36, 0.3);
+  --line-strong: rgba(156, 106, 36, 0.56);
+  --accent: #8f6218;
+}
+
 /* Theme park: the panels stay dark for reading, in a deep fairground navy with candy-stripe red and gold for the lines */
 :root[data-theme="park"] {
   --bg: #6fb6ea;
