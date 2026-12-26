@@ -24,15 +24,18 @@ Questions for the session that settles City's **Western** era under the complete
 - A1: the **1849 Gold Rush / early camp**, rougher and mostly canvas, adobe and mud — less town, more camp.
 - A2: the **1890s closing frontier**, with more brick, barbed wire, windmills and the railroad arriving.
 - Why: the middle of the frontier gives the clearest silhouette (false fronts, boardwalks, horses and stagecoaches) and leaves the railroad and heavy machinery to Industrial.
+- yes
 
 **W2. Label, hint and id. [forced]**
 - `label: 'Western'`, era `{ label: 'Western', dates: 'frontier' }`, sheet id `city.western`, era id `western` (eras.md §4 table, §3.1).
 - Why: settled in #97 and the spec. It is listed between Roman and Modern.
+- yes
 
 **W3. Sheet description. [stamp]**
 - **Recommended:** `"A frontier town that grows with the day's work"`.
 - A1: `"An old-west town that grows with the day's work"`.
 - Why: mirrors Roman's `"A Roman town that grows with the day's work"` and Modern's `"A downtown that rises with the day's work"`.
+- yes
 
 ---
 
@@ -539,3 +542,8 @@ There are eight cues by name: start, done, blocked, error, bus, cheer, fire, pol
 - No cars, planes, electric grid, steel high-rises, skyscrapers, motor fire engines or vans; no railway/electric supply unless W48/W49 keep them.
 - New goldens only.
 - Era-level keys are `malkuth.city.western.<key>` (eras.md §3, §4, §7, §9).
+
+
+
+
+- yes to all
