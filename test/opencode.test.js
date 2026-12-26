@@ -94,6 +94,25 @@ test('the feed carries where a fork would cut: the message id', () => {
   assert.deepEqual(tr.feed.events.map((e) => [e.kind, e.msg]), [['user', 'u1'], ['assistant', 'a1']]);
 });
 
+test('rollback state: snapshots carry actual busy, and a forced rebind starts a new feed epoch', () => {
+  const tr = new OpencodeTracker({ pid: 1, startedAt: 0 });
+  tr.rebind('ses_1');
+  tr.row = { directory: '/tmp', time_busy: 100, time_idle: null, time_updated: 100 };
+  assert.equal(tr.snapshot(20 * 60e3).state, 'idle', 'quiet for a long while still looks idle');
+  assert.equal(tr.snapshot(20 * 60e3).busy, true, 'but opencode still says the session is busy');
+  tr.row.time_idle = 200;
+  assert.equal(tr.snapshot(20 * 60e3).busy, false);
+
+  tr.feed.push({ kind: 'user', text: 'old tail' });
+  tr.cursor = 123;
+  const epoch = tr.feed.epoch;
+  tr.rebind('ses_1', true);
+  assert.notEqual(tr.feed.epoch, epoch);
+  assert.equal(tr.feed.events.length, 0);
+  assert.equal(tr.cursor, 0);
+  assert.equal(tr.sid, 'ses_1', 'a rewritten history keeps the same session id');
+});
+
 test('model-switched: a note in the feed, once, naming the model and the one it replaced', () => {
   const tr = new OpencodeTracker({ pid: 1, startedAt: 0 });
   const row = {

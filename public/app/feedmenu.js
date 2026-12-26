@@ -1,20 +1,20 @@
 // A feed message's menu (docs/specs/chat-list.md §5.9): a right-click on a message in a chat's feed. It forks the
-// chat — the whole of it, or the history up to that message. The parent is left alone either way.
+// chat, or rolls this same chat back before that message (with or without restoring the files its tail changed).
 import { esc } from '../panel.js';
 import { feedItems } from '../chatmenu.js';
-import { forkOne } from './sleepers.js';
+import { forkOne, rollbackOne } from './sleepers.js';
 
 let menu = null;
 
 /**
- * The menu on a message of a chat's feed: `Fork it` (the whole chat) and `Before that message` (the chat up to
- * that message). `msg` is the message's locator, or null when it has none (the second item is then greyed).
+ * The menu on a message of a chat's feed. `msg` is the message's locator, or null when it has none. A rollback
+ * refusal is shown greyed in this rendering of the menu; a fresh right-click tries the service afresh.
  */
-export function openFeedMenu(self, msg, x, y) {
+export function openFeedMenu(self, msg, x, y, rollbackError = null) {
   const a = self.agent;
   if (!a) return;
   closeFeedMenu();
-  const items = feedItems(a, a.asleep ? 'asleep' : 'live', msg);
+  const items = feedItems(a, a.asleep ? 'asleep' : 'live', msg, rollbackError);
   menu = document.createElement('div');
   menu.id = 'feed-menu';
   menu.setAttribute('role', 'menu');
@@ -25,9 +25,20 @@ export function openFeedMenu(self, msg, x, y) {
   menu.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
   menu.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
   const buttons = [...menu.querySelectorAll('button')];
-  const run = (id) => {
+  const run = async (id) => {
     if (items.find((it) => it.id === id)?.grey) return;
     closeFeedMenu();
+    if (id === 'rollback' || id === 'rollbackFiles') {
+      const files = id === 'rollbackFiles';
+      const name = a.title || a.name || 'this chat';
+      const warning = files
+        ? 'That message and everything after it will be permanently removed, and files they changed will be restored in the working tree.'
+        : 'That message and everything after it will be permanently removed from the conversation. Files stay as they are.';
+      if (!confirm(`Roll back ${name} to before that message? ${warning} Its session id stays the same.`)) return;
+      const r = await rollbackOne(a, { before: msg, files }, self);
+      if (!r.ok && !menu) openFeedMenu(self, msg, x, y, r.error || 'opencode refused the rollback');
+      return;
+    }
     forkOne(a, localStorage.getItem('malkuth.resumeTerminal') !== '0', id === 'before' ? msg : null);
   };
   menu.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) run(b.dataset.id); });

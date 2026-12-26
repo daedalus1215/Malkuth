@@ -518,11 +518,11 @@ const recordFor = (key) => {
 };
 
 /**
- * The session a fork is made from: a running one (its own transcript, folder and model, which the remembered record
- * of the same key doesn't carry) or one malkuth remembers. `id` may be a chat's id (`harness:pid`), its key
+ * The session a fork or rollback acts on: a running one (its own transcript, folder and model, which the remembered
+ * record of the same key doesn't carry) or one malkuth remembers. `id` may be a chat's id (`harness:pid`), its key
  * (`harness:sessionId`), or a sleeper's (`sleep:key`).
  */
-const forkRecord = (id) => {
+const sessionRecord = (id) => {
   const raw = String(id || '');
   const key = raw.replace(/^sleep:/, '');
   const live = agents.find((a) => a.id === raw || a.key === key);
@@ -1368,13 +1368,25 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/sessions/fork' && req.method === 'POST') {
       try {
         const body = await readJson(req);
-        const rec = forkRecord(body.id);
+        const rec = sessionRecord(body.id);
         if (!rec) throw new Error('Session not found');
         const result = await sessions.fork(rec, { openTerminal: body.openTerminal !== false, before: body.before || null });
         for (const ms of [700, 2000, 5000]) setTimeout(refreshWindows, ms);
         sendJson(res, 200, { ok: true, ...result });
       } catch (e) {
         sendJson(res, 400, { ok: false, error: errMsg(e) });
+      }
+      return;
+    }
+    if (p === '/api/sessions/rollback' && req.method === 'POST') {
+      try {
+        const body = await readJson(req);
+        const rec = sessionRecord(body.id);
+        if (!rec) throw new Error('Session not found');
+        const result = await sessions.rollback(rec, { before: body.before || null, files: body.files === true });
+        sendJson(res, 200, { ok: true, ...result });
+      } catch (e) {
+        sendJson(res, e.code === 409 ? 409 : 400, { ok: false, error: errMsg(e) });
       }
       return;
     }
@@ -1538,7 +1550,7 @@ async function outpostRoute(req, res, url) {
     outposts.get(at.host).forward(req, res, '/api/uploads', await readBody(req, 20 * 1024 * 1024));
     return true;
   }
-  const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/fork', '/api/sessions/dismiss', '/api/sessions/demolish'];
+  const BY_ID = ['/api/agents/rename', '/api/sessions/resume', '/api/sessions/fork', '/api/sessions/rollback', '/api/sessions/dismiss', '/api/sessions/demolish'];
   const BY_DIR = ['/api/lots/clear', '/api/terminal', '/api/launch', '/api/files', '/api/issues', '/api/condense'];
   if ((BY_ID.includes(p) || BY_DIR.includes(p)) && req.method === 'POST') {
     const raw = await readBody(req, p === '/api/condense' ? 256 * 1024 : 64 * 1024);

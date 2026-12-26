@@ -122,7 +122,7 @@ async function forkOne(rec, openTerminal, before) {
   const r = await postJson('/api/sessions/fork', { id: rec.id, openTerminal, before: before || null }).catch(() => ({ ok: false, error: 'Server unreachable' }));
   if (!r.ok) {
     panel.toast(r.error || 'Could not fork it', true);
-    return;
+    return r;
   }
   const name = rec.title || rec.name || 'it';
   toast(before ? `Forking ${name} from before that message · tmux session “${r.session}”` : `Forking ${name} · tmux session “${r.session}”`);
@@ -132,6 +132,22 @@ async function forkOne(rec, openTerminal, before) {
     store.pending = null;
     toast(`“${r.session}” hasn't shown up yet. It may still be loading, or it exited right away.`, true);
   }, 30000);
+  return r;
+}
+
+/** Roll the same session back before a message. Its id, row, group and pins stay; only its history (and optionally files) move. */
+async function rollbackOne(rec, { before, files = false } = {}, from = panel) {
+  const name = rec.title || rec.name || 'it';
+  from.toast(`Rolling back ${name}…`);
+  const r = await postJson('/api/sessions/rollback', { id: rec.id, before, files }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+  if (!r.ok) {
+    from.toast(r.error || 'Could not roll it back', true);
+    return r;
+  }
+  toast(`Rolled back ${name} to before that message${files ? ' · chat and files' : ' · conversation only'}`);
+  if (store.selected === rec.id) panel.wake();
+  if (store.rtab === 'history') loadHistory();
+  return r;
 }
 
 async function dismiss(rec) {
@@ -287,4 +303,4 @@ function bindSleepers() {
   });
 }
 
-export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, dismiss, demolish, setRosterTab, bindSleepers };
+export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, rollbackOne, dismiss, demolish, setRosterTab, bindSleepers };
