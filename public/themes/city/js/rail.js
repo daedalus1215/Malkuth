@@ -42,6 +42,8 @@ const PANEL = '#bdb8ad'; // (a crossing's: the concrete the rails are set in, ac
 const STEEL = '#4f565f';
 const SHINE = '#cdd2d9';
 const GAUGE = 0.15; // (each rail, out from the middle of the way)
+let RAIL_STYLE = null; // (an era sheet's track look, e.g. Meiji's narrow gauge; null: City's)
+const useRailArt = (style = null) => { RAIL_STYLE = style; };
 
 /** A ring of map points, closed, into path p. */
 function ringInto(p, pts) {
@@ -50,6 +52,10 @@ function ringInto(p, pts) {
 }
 /** Squares of track, laid: their ballast (on a street, the crossing's panel), sleepers and rails, each kind at once. */
 function laySquares(g, squares, has = hasTrack, fade = 1) {
+  const S = RAIL_STYLE;
+  const gauge = S?.gauge ?? GAUGE;
+  const width = S?.width ?? 0.34;
+  const sleepW = S?.sleeperWidth ?? 0.28;
   const ballast = new Path2D();
   const panels = new Path2D();
   const sleepers = new Path2D();
@@ -59,36 +65,36 @@ function laySquares(g, squares, has = hasTrack, fade = 1) {
     const N = seg.curve ? 8 : 1;
     const side = (off) => Array.from({ length: N + 1 }, (_, i) => offAt(seg, (i / N) * seg.len, off));
     const street = onStreet(x, y);
-    const W = street ? 0.42 : 0.34;
+    const W = street ? (S?.panelWidth ?? 0.42) : width;
     ringInto(street ? panels : ballast, [...side(W), ...side(-W).reverse()]);
     if (!street) {
       for (const t of [1 / 6, 0.5, 5 / 6]) {
         const L = t * seg.len;
-        const [a, b, c, d] = [offAt(seg, L - 0.05, 0.28), offAt(seg, L + 0.05, 0.28), offAt(seg, L + 0.05, -0.28), offAt(seg, L - 0.05, -0.28)];
+        const [a, b, c, d] = [offAt(seg, L - 0.05, sleepW), offAt(seg, L + 0.05, sleepW), offAt(seg, L + 0.05, -sleepW), offAt(seg, L - 0.05, -sleepW)];
         ringInto(sleepers, [a, b, c, d]);
       }
     }
-    for (const off of [GAUGE, -GAUGE]) side(off).forEach(([gx, gy], i) => rails[i ? 'lineTo' : 'moveTo'](...iso(gx, gy)));
+    for (const off of [gauge, -gauge]) side(off).forEach(([gx, gy], i) => rails[i ? 'lineTo' : 'moveTo'](...iso(gx, gy)));
   }
   g.save();
   g.globalAlpha *= fade;
-  g.fillStyle = dim(BALLAST);
+  g.fillStyle = dim(S?.ballast ?? BALLAST);
   g.fill(ballast);
-  g.strokeStyle = dim(BALLAST_EDGE);
+  g.strokeStyle = dim(S?.ballastEdge ?? BALLAST_EDGE);
   g.lineWidth = lineWidth(0.8);
   g.stroke(ballast);
-  g.fillStyle = dim(PANEL);
+  g.fillStyle = dim(S?.panel ?? PANEL);
   g.fill(panels);
   g.strokeStyle = 'rgba(0,0,0,0.18)';
   g.lineWidth = 1;
   g.stroke(panels);
-  g.fillStyle = dim(SLEEPER);
+  g.fillStyle = dim(S?.sleeper ?? SLEEPER);
   g.fill(sleepers);
   g.lineCap = 'round';
-  g.strokeStyle = dim(STEEL);
-  g.lineWidth = 1.7;
+  g.strokeStyle = dim(S?.steel ?? STEEL);
+  g.lineWidth = S?.railWidth ?? 1.7;
   g.stroke(rails);
-  g.strokeStyle = dim(SHINE, 0.8);
+  g.strokeStyle = dim(S?.shine ?? SHINE, 0.8);
   g.lineWidth = 0.6;
   g.stroke(rails);
   g.restore();
@@ -143,4 +149,4 @@ function drawRailGhost(ctx, res, price) {
 }
 
 export { TRACK, DIRS, MIN_TRAIN, sqKey, keySq, across, onStreet, adoptTrack, hasTrack, trackAt, trackKeys, trackV, railKept, keepRailway, RAIL_WORDS, opens, linksOf, partnerOf, spanOf, OVER,
-  squareWhy, railSiteAt, sideTo, segOf, pointOn, offAt, shapeOf, lineOf, lines, lineAt, routeAt, laySquares, drawTrack, drawRailGhost };
+  squareWhy, railSiteAt, sideTo, segOf, pointOn, offAt, shapeOf, lineOf, lines, lineAt, routeAt, laySquares, drawTrack, drawRailGhost, useRailArt };
