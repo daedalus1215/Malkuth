@@ -23,7 +23,11 @@ const japan = THEMES.asia;
 
 test('Edo unless it says; the eras in time order with their dates; in the picker, after City', () => {
   assert.equal(japan.era(), 'edo');
-  assert.deepEqual(japan.eras(), [{ id: 'sengoku', label: 'Sengoku', dates: '1576–1615' }, { id: 'edo', label: 'Edo', dates: '1603–1868' }]);
+  assert.deepEqual(japan.eras(), [
+    { id: 'sengoku', label: 'Sengoku', dates: '1576–1615' },
+    { id: 'edo', label: 'Edo', dates: '1603–1868' },
+    { id: 'meiji', label: 'Meiji', dates: '1868–1912' },
+  ]);
   assert.ok(!japan.hidden, 'in the picker');
   const ids = Object.keys(THEMES); assert.equal(ids.indexOf('asia'), ids.indexOf('city') + 1, 'after City');
   assert.equal(japan.family, 'city');
