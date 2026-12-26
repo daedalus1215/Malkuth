@@ -10,12 +10,14 @@ import { mat } from '../../fieldguide/japan.js';
 const LOOK = {
   edo: { board: '#d9c39a', edge: 'darkwood', ink: '#2a2420', time: '#9c3b28', post: 'timber' },
   sengoku: { board: '#6e5a43', edge: 'darkwood', ink: '#f1eadb', time: '#f2c45a', post: 'darkwood' },
+  meiji: { board: '#f3eee2', edge: 'iron', ink: '#1e2229', time: '#9e3326', post: 'iron' },
 };
 
 /** The era's drawSign: (ctx, p, { label, time }) → its hit box, as City's. */
 const signOf = (era) => (ctx, p, { label, time }) => {
   const L = LOOK[era];
   const edo = era === 'edo';
+  const meiji = era === 'meiji';
   const [x, y] = iso(p.ox + 2.6, p.oy + 4.75);
   ctx.font = `700 12px ${SANS}`;
   const lw = ctx.measureText(label).width;
@@ -25,7 +27,7 @@ const signOf = (era) => (ctx, p, { label, time }) => {
   const [l, r] = [x - w / 2, x + w / 2];
   // its posts, to the ground (Sengoku's run up past the plank, rough-topped)
   ctx.fillStyle = dim(mat(L.post));
-  const top = edo ? 43 : 48;
+  const top = edo || meiji ? 43 : 48;
   ctx.fillRect(l + 8, y - top, 3, top);
   ctx.fillRect(r - 11, y - top, 3, top);
   // the board, its edge
@@ -34,7 +36,13 @@ const signOf = (era) => (ctx, p, { label, time }) => {
   ctx.strokeStyle = dim(mat(L.edge), 0.5);
   ctx.lineWidth = 1.2;
   ctx.strokeRect(l + 0.6, y - 42.4, w - 1.2, 19.8);
-  if (edo) { // (its tiled gable, eaves out past the board, a dark ridge along the top)
+  if (meiji) { // (a giyōfū moulded pediment cap in iron and brass)
+    ctx.fillStyle = dim(mat('iron'), 0.6);
+    ctx.fillRect(l - 3, y - 46, w + 6, 3);
+    poly(ctx, [[l + w * 0.22, y - 46], [x, y - 52], [r - w * 0.22, y - 46]], dim(mat('copper'), 0.6));
+    ctx.fillStyle = dim(mat('brass'), 0.6);
+    ctx.fillRect(x - 2, y - 53.5, 4, 2);
+  } else if (edo) { // (its tiled gable, eaves out past the board, a dark ridge along the top)
     poly(ctx, [[l - 5, y - 43], [r + 5, y - 43], [r - 2, y - 51], [l + 2, y - 51]], dim(mat('tile')));
     ctx.fillStyle = dim(mat('ridge'));
     ctx.fillRect(l + 1, y - 53, w - 2, 2.5);
@@ -57,7 +65,7 @@ const signOf = (era) => (ctx, p, { label, time }) => {
     ctx.fillText(time, tx + lw, y - 31.5);
   }
   ctx.textAlign = 'start';
-  return { x0: l - (edo ? 5 : 0), y0: y - (edo ? 54 : 48), x1: r + (edo ? 5 : 0), y1: y - 20 };
+  return { x0: l - (edo || meiji ? 5 : 0), y0: y - (edo || meiji ? 54 : 48), x1: r + (edo || meiji ? 5 : 0), y1: y - 20 };
 };
 
 export { signOf };
