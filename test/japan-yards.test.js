@@ -75,7 +75,7 @@ test('Japan yards: a zoned ward\'s scenery has its piece where works stand; down
       const yard = s.filter((x) => x.kind === 'yard');
       assert.equal(yard.length, 1, `${era} ${z}: one piece`);
       assert.ok(!s.some((x) => x.kind === 'works'), 'no works');
-      assert.ok(s.some((x) => x.kind === 'kido'), 'its kido as ever');
+      assert.ok(s.some((x) => x.kind === (era === 'meiji' ? 'postbox' : 'kido')), era === 'meiji' ? 'Meiji: postbox and telegraph pole (no kido)' : 'its kido as ever');
       const { ctx, n } = recorder(); yard[0].draw(ctx, 2); assert.ok(n.ink > 4);
     }
     chooseZone(p.key, 'industry');

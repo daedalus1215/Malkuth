@@ -43,13 +43,15 @@ function everyLine(theme, table, extra = []) {
   for (const c of theme.catalog()) assert.equal(c.does, lineOf(table[own(c.kind)]).does, `${c.kind}: the menu's line is the table's`);
 }
 
-test('Edo and Sengoku: a line for each piece in the menu, and for the other era\'s own piece as drawn there', () => {
+test('Edo, Sengoku and Meiji: a line for each piece in the menu, and for the other eras\' own pieces as drawn there', () => {
   fresh();
   wearEra('edo');
-  everyLine(japan, JAPAN.edo, ['noh']);
+  everyLine(japan, JAPAN.edo, ['noh', 'gyunabe']);
   wearEra('sengoku');
   everyLine(japan, JAPAN.sengoku, ['bathhouse']);
-  for (const era of ['edo', 'sengoku']) assert.deepEqual(Object.keys(JAPAN[era]).sort(), Object.keys(PIECES[era]).sort(), `${era}: every piece in build.js`);
+  wearEra('meiji');
+  everyLine(japan, JAPAN.meiji, ['bathhouse', 'noh']);
+  for (const era of ['edo', 'sengoku', 'meiji']) assert.deepEqual(Object.keys(JAPAN[era]).sort(), Object.keys(PIECES[era]).sort(), `${era}: every piece in build.js`);
   setTheme('city');
 });
 

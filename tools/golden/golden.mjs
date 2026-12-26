@@ -66,8 +66,8 @@ const SHOTS = [
   { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.asia.edo.keep': 'base' } },
   // the four new zones, each ward's yard piece (yards.js)
   ...['edo', 'sengoku'].map((era) => ({ name: `japan-${era}-zones`, theme: `japan&era=${era}`, t: at(12), zones: ZONED })),
-  // Areas: City and each of Japan's eras (day, close on its building in the area, and one map view)
-  ...['city', 'city-roman', 'japan-edo', 'japan-sengoku'].flatMap((sheet) => {
+  // Areas: City and each of Japan/Asia's eras (day, close on its building in the area, and one map view)
+  ...['city', 'city-roman', 'japan-edo', 'japan-sengoku', 'asia-meiji'].flatMap((sheet) => {
     const [theme, era] = sheet.split('-');
     const query = era ? `${theme}&era=${era}` : theme;
     return [
@@ -76,6 +76,16 @@ const SHOTS = [
       { name: `${sheet}-area-view`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true, view: 'tokens' },
     ];
   }),
+  // Asia · Meiji (M64): day, dusk and night, its other palettes, close, zones, narrow-gauge railway and electric grid after dark
+  { name: 'asia-meiji-day', theme: 'asia&era=meiji', t: at(12) },
+  { name: 'asia-meiji-dusk', theme: 'asia&era=meiji', t: at(19.25) },
+  { name: 'asia-meiji-night', theme: 'asia&era=meiji', t: at(23) },
+  { name: 'asia-meiji-b', theme: 'asia&era=meiji', t: at(12), kept: { 'malkuth.asia.meiji.palette': 'B' } },
+  { name: 'asia-meiji-c', theme: 'asia&era=meiji', t: at(12), kept: { 'malkuth.asia.meiji.palette': 'C' } },
+  { name: 'asia-meiji-close', theme: 'asia&era=meiji', t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
+  { name: 'asia-meiji-zones', theme: 'asia&era=meiji', t: at(12), zones: ZONED },
+  { name: 'asia-meiji-railway', theme: 'asia&era=meiji', t: at(12), railway: true, extraSteps: 240 },
+  { name: 'asia-meiji-grid', theme: 'asia&era=meiji', t: at(23), supply: true },
 ];
 
 const opt = args();
@@ -123,6 +133,7 @@ async function shoot(browser, port, s) {
     })()`);
   }
   await tab.ev('__golden.step(60)');
+  if (s.extraSteps) await tab.ev(`__golden.step(${Number(s.extraSteps)})`);
   const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   await tab.close();
   return Buffer.from(data, 'base64');
@@ -189,6 +200,7 @@ try {
     stub.zone(s.zones);
     stub.area(s.area);
     stub.supply(s.supply);
+    stub.railway(s.railway);
     const png = await shoot(browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
@@ -201,11 +213,13 @@ try {
   }
   // the cue logs: City's (as it always was: cues), and each of Japan's eras' (spec §5.7: each era's recorded as its baseline)
   for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['city-roman-cues', '?theme=city&era=roman', 'city-roman-cues.log', true],
-    ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'], ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log']]) {
+    ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'], ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log'],
+    ['asia-meiji-cues', '?theme=asia&era=meiji', 'asia-meiji-cues.log']]) {
     if (only && !only.has(name)) continue;
     stub.zone(null);
     stub.area(false);
     stub.supply(false);
+    stub.railway(false);
     const log = await cueLog(browser, stub.port, query, isolated);
     const file = path.join(BASE, logName);
     fs.writeFileSync(path.join(OUT, logName), log);

@@ -119,7 +119,15 @@ function today() {
 
 /** Every event the server's stream opens with, in its order: [[name, data]]. */
 /** What the stream opens with; zones (project → zone, by name) over the fixture's own, for a shot that asks. */
-export function events(zones = null, { area = false, supply = false } = {}) {
+export function events(zones = null, { area = false, supply = false, railway = false } = {}) {
+  const railItems = railway
+    ? Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`item:m-rail-${i}`, item('asia.meiji:narrowgauge', [1 + i, 22])]))
+    : null;
+  const supplyItems = supply ? {
+    'item:r-head': item('nuclear', [26, 20]), 'item:r-p1': item('pylon', [24, 20]), 'item:r-p2': item('pylon', [22, 20]),
+    'item:r-p3': item('pylon', [20, 20]), 'item:r-p4': item('pylon', [18, 20]), 'item:r-p5': item('pylon', [16, 20]),
+  } : null;
+  const extra = railItems || supplyItems ? { ...(supplyItems || {}), ...(railItems || {}) } : null;
   return [
     ['outposts', { here: '', boxes: [] }],
     ['agents', agents()],
@@ -128,10 +136,7 @@ export function events(zones = null, { area = false, supply = false } = {}) {
     ['lots', Object.values(P).map((p) => ({ cwd: p.cwd, project: p.project, lastSeen: NOW - 60e3 }))],
     ['today', today()],
     ['git', {}],
-    ['towns', towns(zones && Object.fromEntries(Object.entries(zones).map(([k, z]) => [P[k].cwd, z])), supply ? {
-      'item:r-head': item('nuclear', [26, 20]), 'item:r-p1': item('pylon', [24, 20]), 'item:r-p2': item('pylon', [22, 20]),
-      'item:r-p3': item('pylon', [20, 20]), 'item:r-p4': item('pylon', [18, 20]), 'item:r-p5': item('pylon', [16, 20]),
-    } : null)],
+    ['towns', towns(zones && Object.fromEntries(Object.entries(zones).map(([k, z]) => [P[k].cwd, z])), extra)],
     ...(area ? [['groups', groups()]] : []),
     ['terminals', {}],
   ];

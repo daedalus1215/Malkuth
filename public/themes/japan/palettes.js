@@ -89,6 +89,67 @@ const PALETTES = {
       light: '#ffb85a', mist: true,
     },
   },
+  meiji: {
+    A: {
+      name: 'Brick and gaslight',
+      about: 'Meiji A. Ginza Brick Town and bunmei kaika: red brick, grey tile, white giyōfū stucco, willow green along macadam streets with brick pavements, earth back lanes, a faint coal-haze day sky, and an amber gaslit night.',
+      ground: {
+        street: ['#8e8b84', '#8a8780', '#928f88'], pavement: ['#a65444', '#a04f40'], lane: ['#b5a486', '#b1a082', '#b9a88a'],
+        rut: '#78746c', laneRut: '#98886c', yard: ['#c9bda4', '#c5b9a0', '#cdc1a8'],
+        lawn: ['#7fa05c', '#7b9c58', '#83a460'], plaza: ['#d4cdc0', '#d0c9bc', '#d8d1c4'], plazaLine: '#b5aea0',
+        paddy: ['#95aeb0', '#90a9ab'], mulberry: ['#5d8748', '#588244'], tea: ['#6d964e', '#68914a'],
+        rows: '#4b7338', bund: ['#a69c76', '#a29872'], rim: '#847056',
+      },
+      tree: ['#4c6e42', '#6a8e58'], trunk: '#584434',
+      remap: {
+        tile: '#585e68', ridge: '#2d3138', plaster: '#eee8dc', stucco: '#f2eee2',
+        brick: '#a84838', brickDark: '#7c3226', mortar: '#e2dcd0', iron: '#343a40',
+        copper: '#4e8a78', brass: '#d4a63e', glass: '#89afc4',
+      },
+      night: [0.34, 0.37, 0.56],
+      sky: { day: ['#8eaec2', '#c3d3da', '#e8e4da'], dusk: ['#2a2e4e', '#845468', '#e4985a'], night: ['#070a16', '#101830', '#202a4e'] },
+      light: '#ffd27d',
+    },
+    B: {
+      name: 'Kaika-e prints',
+      about: 'Meiji B. Kiyochika\'s and Hiroshige III\'s woodblock prints of brick Ginza: sharp aniline red and Prussian blue, crisp white stucco, vivid willow greens, and a deep-blue gaslit night.',
+      ground: {
+        street: ['#9aa4b2', '#959fad', '#9fa9b7'], pavement: ['#c24236', '#bc3d31'], lane: ['#d4bc8c', '#d0b888', '#d8c090'],
+        rut: '#7b8696', laneRut: '#b59c70', yard: ['#dfd0ae', '#dbcca8', '#e3d4b2'],
+        lawn: ['#539e58', '#4e9953', '#58a35d'], plaza: ['#eae2ce', '#e6deca', '#eee6d2'], plazaLine: '#cfc4aa',
+        paddy: ['#5ca6c4', '#56a0be'], mulberry: ['#388248', '#337d43'], tea: ['#49944e', '#448f49'],
+        rows: '#2b6b3a', bund: ['#c2ae76', '#bea972'], rim: '#8f6f4a',
+      },
+      tree: ['#296e46', '#3f915e'], trunk: '#4e3628',
+      remap: {
+        tile: '#364d73', ridge: '#1d2d4a', plaster: '#f6f2e8', stucco: '#faf6ee',
+        brick: '#c4382c', brickDark: '#8f241c', mortar: '#f0eadc', iron: '#22324d',
+        copper: '#3b8c7a', brass: '#e6b438', vermilion: '#d43628', glass: '#6fa4cc',
+      },
+      night: [0.25, 0.33, 0.68],
+      sky: { day: ['#1f4e8c', '#7fb2d9', '#f5ebd6'], dusk: ['#172352', '#a63e5c', '#f59b4c'], night: ['#03081c', '#091742', '#142b66'] },
+      light: '#ffcf6e',
+    },
+    C: {
+      name: "Edo's ground, Meiji's materials",
+      about: 'Meiji C. Edo palette A\'s earth, lawns and paddies kept under Meiji\'s red brick, white stucco, iron and gaslight: the softest transition from Edo.',
+      ground: {
+        street: ['#9d9585', '#999181', '#a19989'], pavement: ['#a65a48', '#a15543'], lane: ['#b9a98b', '#b5a586', '#bcac8f'],
+        rut: '#847c6d', laneRut: '#9e8e72', yard: ['#cdbfa2', '#c9bb9e', '#d1c3a6'],
+        lawn: ['#93a26c', '#8f9e68', '#97a670'], plaza: ['#dcd6c6', '#d8d2c2', '#e0dacb'], plazaLine: '#c4bdab',
+        paddy: ['#9fb2a6', '#9aada1'], mulberry: ['#6f8c56', '#6a8752'], tea: ['#7d9a60', '#78955c'],
+        rows: '#617d4c', bund: ['#a9a079', '#a59c75'], rim: '#8a7558',
+      },
+      tree: ['#4a5e3e', '#62784f'], trunk: '#5b4636',
+      remap: {
+        brick: '#a84838', brickDark: '#7c3226', mortar: '#e2dcd0', stucco: '#f0ece0',
+        iron: '#343a40', copper: '#4e8a78', brass: '#d4a63e', glass: '#89afc4',
+      },
+      night: [0.32, 0.36, 0.6],
+      sky: { day: ['#95b5c9', '#c7d7de', '#edeae0'], dusk: ['#2b3154', '#7e566e', '#e29c68'], night: ['#060a18', '#0e1630', '#1d2750'] },
+      light: '#ffd085',
+    },
+  },
 };
 
 /** Era's palette id ('A', 'B', 'C'), or its first. */

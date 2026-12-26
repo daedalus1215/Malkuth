@@ -16,7 +16,7 @@
 //   Sengoku, civic: a temple and its bell · a shrine · a watchtower · a council hall · a notice board (kōsatsu).
 // Where the eras share a piece (the well's yard, the shrine, the ferry) Sengoku's is in its own materials.
 // What moves (the works' way): smoke and steam, banners and washing in the wind, the ferry's oar, lanterns after dark.
-import { iso, hash, ellipse, poly, glow, alpha, faceCols } from '../../draw.js';
+import { iso, hash, ellipse, poly, glow, alpha, faceCols, quadOnY, quadOnX } from '../../draw.js';
 import { box } from '../../fieldguide/ink.js';
 import { dim, darkness } from '../../fieldguide/dim.js';
 import { ZONES as CITY_ZONES } from '../city/js/zones.js';
@@ -37,6 +37,12 @@ const YARDS = {
     commercial: ['hatago', 'sakaya', 'chashitsu', 'sekisho', 'pedlar'],
     harbor: ['atakebune', 'boatsheds', 'beacon', 'saltpan', 'ferry'],
     civic: ['temple', 'shrine', 'watchtower', 'council', 'kosatsu'],
+  },
+  meiji: {
+    residential: ['nagaya', 'yokan', 'pumpwell', 'pond', 'geshuku'],
+    commercial: ['kankoba', 'shinbun', 'kabuki', 'photostudio', 'bank'],
+    harbor: ['steamship', 'godowns', 'lighthouse', 'customs', 'coalyard'],
+    civic: ['postoffice', 'school', 'koban', 'telegraph', 'shrine'],
   },
 };
 const night = () => darkness() > 0.3;
@@ -480,6 +486,237 @@ function sengokuPiece(ctx, x, y, kind, t) {
   }
 }
 
+// ---------- Meiji (M43: 5 yard pieces per zone) ----------
+
+function meijiGasLamp(ctx, gx, gy, h = 16) {
+  const [px, py] = iso(gx, gy);
+  ctx.fillStyle = M('iron'); ctx.fillRect(px - 0.7, py - h, 1.4, h);
+  poly(ctx, [[px - 2, py - h], [px + 2, py - h], [px + 1.5, py - h - 3.5], [px - 1.5, py - h - 3.5]], night() ? mat('lampLight') : M('glass'));
+  if (night()) glow(ctx, px, py - h - 2, 16, alpha(mat('lampLight'), 0.5 * darkness()));
+}
+
+function meijiPiece(ctx, x, y, kind, t) {
+  const win = night() ? mat('shoji') : M('glass');
+  switch (kind) {
+    // residential: nagaya, yokan, pumpwell, pond, geshuku
+    case 'nagaya': {
+      walls(ctx, x, y, 1.8, 0.62, 0, 11, 'timber', { n: 5, post: 'darkwood' });
+      for (let i = 0; i < 5; i++) lattice(ctx, y + 0.62, x + 0.06 + i * 0.36, x + 0.24 + i * 0.36, 1, 8);
+      roof(ctx, [x, y, x + 1.8, y + 0.62], 11, 6, 0.1, 'tile');
+      const [p0x, p0y] = iso(x + 0.3, y + 1.1), [p1x, p1y] = iso(x + 1.5, y + 1.1);
+      ctx.fillStyle = M('bamboo'); ctx.fillRect(p0x - 0.6, p0y - 16, 1.2, 16); ctx.fillRect(p1x - 0.6, p1y - 16, 1.2, 16);
+      ['#1d4e89', '#f1e7cc', '#d12c38'].forEach((c, i) => cloth(ctx, x + 0.4 + i * 0.36, y + 1.1, 15, 0.3, 7, c, t, i));
+      break;
+    }
+    case 'yokan': { // (a Western clapboard villa, yōkan, attached to a tiled Japanese wing)
+      walls(ctx, x + 0.05, y + 0.3, 0.85, 0.72, 0, 12, 'timber', { n: 3, post: 'darkwood' });
+      lattice(ctx, y + 1.02, x + 0.15, x + 0.75, 1.5, 9);
+      roof(ctx, [x + 0.05, y + 0.3, x + 0.9, y + 1.02], 12, 6, 0.1, 'tile');
+      // pale sage/cream Western yōkan wing with brick chimney & bay window
+      box(ctx, x + 0.88, y + 0.18, 0.88, 0.88, 19, faceCols(dim('#dce6d8')), 0);
+      quadOnY(ctx, y + 1.065, x + 1.05, x + 1.32, 3, 9.5, win);
+      quadOnY(ctx, y + 1.065, x + 1.05, x + 1.55, 11.5, 16.8, win);
+      roof(ctx, [x + 0.88, y + 0.18, x + 1.76, y + 1.06], 19, 8, 0.1, 'copper');
+      box(ctx, x + 1.54, y + 0.24, 0.16, 0.16, 26, faceCols(M('brick')), 0);
+      pine(ctx, x + 0.35, y + 1.4, 0.9);
+      break;
+    }
+    case 'pumpwell': { // (shared stone well fitted with a green cast-iron hand pump)
+      const [cx, cy] = iso(x + 0.85, y + 0.85);
+      ellipse(ctx, cx, cy - 3, 10, 5.5, M('cutStone'));
+      box(ctx, x + 0.62, y + 0.62, 0.46, 0.46, 1.5, faceCols(M('timber')), 3);
+      // cast-iron hand pump column, spout & lever
+      const [px, py] = iso(x + 0.85, y + 0.85, 4.5);
+      ctx.fillStyle = dim('#2f5e48'); ctx.fillRect(px - 1.8, py - 12, 3.6, 12);
+      ellipse(ctx, px, py - 12.5, 2.8, 1.8, dim('#2f5e48'));
+      ctx.strokeStyle = M('iron'); ctx.lineWidth = 1.4;
+      const dip = Math.sin(t * 1.4) * 2.5;
+      ctx.beginPath(); ctx.moveTo(px + 1.5, py - 8); ctx.lineTo(px + 6, py - 6.5); ctx.moveTo(px - 1, py - 12); ctx.lineTo(px - 9, py - 8 + dip); ctx.stroke();
+      for (const [u, v] of [[0.35, 1.25], [1.3, 1.15]]) { const [tx, ty] = iso(x + u, y + v); ellipse(ctx, tx, ty - 2, 4.5, 2.4, M('timber')); ellipse(ctx, tx, ty - 3, 3.5, 1.8, dim('#6d9ab8')); }
+      break;
+    }
+    case 'geshuku': { // (two-storey student boarding house with upper wooden rail balcony and desk lamps)
+      walls(ctx, x + 0.08, y + 0.15, 1.65, 0.88, 0, 11, 'timber', { n: 5, post: 'darkwood' });
+      walls(ctx, x + 0.1, y + 0.18, 1.61, 0.82, 11, 10, 'plaster', { n: 5, post: 'timber' });
+      for (let i = 0; i < 4; i++) {
+        lattice(ctx, y + 1.03, x + 0.18 + i * 0.38, x + 0.42 + i * 0.38, 2, 8.5);
+        lattice(ctx, y + 1.01, x + 0.18 + i * 0.38, x + 0.42 + i * 0.38, 12.5, 19);
+      }
+      ctx.strokeStyle = M('darkwood'); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(...iso(x + 0.1, y + 1.06, 14.5)); ctx.lineTo(...iso(x + 1.71, y + 1.06, 14.5)); ctx.stroke();
+      roof(ctx, [x + 0.08, y + 0.15, x + 1.73, y + 1.03], 21, 7, 0.12, 'tile');
+      meijiGasLamp(ctx, x + 1.55, y + 1.38, 15);
+      break;
+    }
+    // commercial: kankoba, shinbun, kabuki, photostudio, bank
+    case 'kankoba': { // (kankōba indoor arcade bazaar, 1878: brick-and-stucco two-storey front, arched passage & flags)
+      walls(ctx, x + 0.06, y + 0.15, 1.7, 0.98, 0, 19, 'brick', { posts: false });
+      box(ctx, x + 0.04, y + 0.13, 1.74, 1.02, 1.4, faceCols(M('mortar')), 10);
+      quadOnY(ctx, y + 1.135, x + 0.68, x + 1.14, 0, 9.5, night() ? '#ffe6a3' : dim('#2b231e')); // central bazaar arcade opening
+      for (const u of [0.2, 1.28]) {
+        quadOnY(ctx, y + 1.135, x + u, x + u + 0.34, 2.5, 8.5, win);
+        quadOnY(ctx, y + 1.135, x + u, x + u + 0.34, 12, 17, win);
+      }
+      roof(ctx, [x + 0.06, y + 0.15, x + 1.76, y + 1.13], 19, 7.5, 0.12, 'tile');
+      for (const [u, col] of [[0.55, '#d12c38'], [1.27, '#1d4e89']]) nobori(ctx, x + u, y + 1.38, 30, col, t, u * 5);
+      break;
+    }
+    case 'shinbun': { // (newspaper office, shinbun-sha, with hanging gōgai extra bulletins & gas lamp)
+      walls(ctx, x + 0.1, y + 0.2, 1.55, 0.9, 0, 17, 'brick', { posts: false });
+      box(ctx, x + 0.08, y + 0.18, 1.59, 0.94, 1.4, faceCols(M('mortar')), 17);
+      for (const u of [0.22, 0.72, 1.18]) quadOnY(ctx, y + 1.105, x + u, x + u + 0.28, 3, 13, win);
+      roof(ctx, [x + 0.1, y + 0.2, x + 1.65, y + 1.1], 18.4, 7, 0.1, 'tile');
+      // gōgai extra-edition sheets posted on a board out front
+      box(ctx, x + 0.25, y + 1.3, 0.75, 0.1, 11, faceCols(M('darkwood')), 0);
+      for (let i = 0; i < 3; i++) quadOnY(ctx, y + 1.405, x + 0.3 + i * 0.22, x + 0.48 + i * 0.22, 3.5, 9.8, dim('#f6f2e8'));
+      meijiGasLamp(ctx, x + 1.45, y + 1.35, 16);
+      break;
+    }
+    case 'kabuki': { // (kabuki theatre, Shintomi-za 1878: drum tower & banners, now fronted by cast-iron gas lamps!)
+      edoPiece(ctx, x, y, 'kabuki', t);
+      for (const u of [0.35, 1.25]) meijiGasLamp(ctx, x + u, y + 1.55, 15);
+      break;
+    }
+    case 'photostudio': { // (photographer's studio, shashin-kan: clapboard two-storey building with broad glass skylight)
+      walls(ctx, x + 0.15, y + 0.2, 1.5, 0.95, 0, 17, 'stucco', { posts: false });
+      quadOnY(ctx, y + 1.155, x + 0.3, x + 0.75, 2.5, 10, win);
+      quadOnY(ctx, y + 1.155, x + 0.95, x + 1.25, 0, 10, M('darkwood'));
+      const r = roof(ctx, [x + 0.15, y + 0.2, x + 1.65, y + 1.15], 17, 9, 0.1, 'tile');
+      // broad slanted glass skylight across the near roof slope
+      poly(ctx, [iso(x + 0.35, y + 1.12, 17.5), iso(x + 1.45, y + 1.12, 17.5), iso(x + 1.3, y + 0.72, r.zr - 1), iso(x + 0.5, y + 0.72, r.zr - 1)], night() ? '#ffe8a6' : dim('#9ec9e2'));
+      break;
+    }
+    case 'bank': { // (giyōfū bank, ginkō: dressed stone & brick hall with columned stone porch and pediment)
+      walls(ctx, x + 0.12, y + 0.15, 1.6, 0.95, 0, 19, 'cutStone', { posts: false });
+      box(ctx, x + 0.08, y + 0.11, 1.68, 1.03, 1.8, faceCols(M('mortar')), 19);
+      for (const u of [0.24, 1.34]) quadOnY(ctx, y + 1.105, x + u, x + u + 0.24, 4, 15, win);
+      // stone portico columns & pediment
+      for (const u of [0.64, 1.14]) box(ctx, x + u, y + 1.12, 0.09, 0.09, 15, faceCols(M('mortar')), 0);
+      quadOnY(ctx, y + 1.105, x + 0.78, x + 1.06, 0, 12, M('iron'));
+      poly(ctx, [iso(x + 0.58, y + 1.2, 15), iso(x + 1.26, y + 1.2, 15), iso(x + 0.92, y + 1.2, 21)], M('mortar'));
+      roof(ctx, [x + 0.12, y + 0.15, x + 1.72, y + 1.1], 20.8, 6.5, 0.08, 'copper');
+      break;
+    }
+    // harbor: steamship, godowns, lighthouse, customs, coalyard
+    case 'steamship': { // (black-hulled coastal steamship moored at a riveted iron pier, funnel smoking)
+      water(ctx, x, y, x + 0.95, y + 1.8);
+      box(ctx, x + 0.92, y + 0.15, 0.34, 1.5, 2.5, faceCols(M('iron')));
+      // steamship hull, white superstructure & raked red-banded funnel
+      box(ctx, x + 0.22, y + 0.18, 0.46, 1.44, 5.5, faceCols(dim('#232830')));
+      box(ctx, x + 0.27, y + 0.48, 0.36, 0.82, 4.5, faceCols(M('stucco')), 5.5);
+      box(ctx, x + 0.39, y + 0.78, 0.13, 0.13, 12, faceCols(dim('#1d2026')), 10);
+      box(ctx, x + 0.385, y + 0.775, 0.14, 0.14, 2.4, faceCols(dim('#c4382c')), 17);
+      smoke(ctx, ...iso(x + 0.45, y + 0.84, 23), t, 0.95);
+      for (const v of [0.35, 1.15]) box(ctx, x + 1.35, y + v, 0.28, 0.24, 4, faceCols(dim('#c69c68')));
+      break;
+    }
+    case 'godowns': { // (twin red-brick harbour godowns along a dressed-stone quay)
+      water(ctx, x, y, x + 0.52, y + 1.8);
+      box(ctx, x + 0.52, y, 0.14, 1.8, 3.2, faceCols(M('cutStone')));
+      for (let i = 0; i < 2; i++) {
+        const yy = y + 0.06 + i * 0.86;
+        walls(ctx, x + 0.74, yy, 0.86, 0.72, 0, 17, 'brick', { posts: false });
+        box(ctx, x + 0.72, yy - 0.02, 0.9, 0.76, 1.2, faceCols(M('mortar')), 9.5);
+        roof(ctx, [x + 0.74, yy, x + 1.6, yy + 0.72], 17, 7, 0.1, 'tile');
+        box(ctx, x + 1.58, yy + 0.24, 0.05, 0.22, 9, faceCols(M('iron')));
+      }
+      break;
+    }
+    case 'lighthouse': { // (Brunton-style white cylindrical Western lighthouse on a stone base)
+      water(ctx, x, y, x + 0.72, y + 1.8);
+      const top = base(ctx, [x + 0.72, y + 0.48, x + 1.52, y + 1.28], 0, 9, 'cut', 0.08);
+      const [cx, cy] = [(top[0] + top[2]) / 2, (top[1] + top[3]) / 2];
+      // tapering white tower in three stacked rings + iron gallery + glass lantern + red dome
+      for (let i = 0; i < 3; i++) {
+        const w = 0.4 - i * 0.05;
+        box(ctx, cx - w / 2, cy - w / 2, w, w, 9, faceCols(M('stucco')), 9 + i * 9);
+      }
+      box(ctx, cx - 0.22, cy - 0.22, 0.44, 0.44, 1.6, faceCols(M('iron')), 36);
+      box(ctx, cx - 0.16, cy - 0.16, 0.32, 0.32, 7, faceCols(night() ? '#fff3b8' : M('glass')), 37.6);
+      const [dx, dy] = iso(cx, cy, 44.6);
+      poly(ctx, [[dx - 7, dy], [dx, dy - 7], [dx + 7, dy]], dim('#b8362c'));
+      if (night()) glow(ctx, ...iso(cx, cy, 41), 46, alpha('#fff3b8', 0.68 * darkness()));
+      break;
+    }
+    case 'customs': { // (customs house, zeikan: stucco hall with arched veranda, flagstaff & inspection shed)
+      water(ctx, x, y, x + 0.45, y + 1.8);
+      box(ctx, x + 0.45, y, 0.14, 1.8, 3, faceCols(M('cutStone')));
+      walls(ctx, x + 0.72, y + 0.2, 1.02, 0.92, 0, 17, 'stucco', { posts: false });
+      for (const v of [0.34, 0.76]) quadOnX(ctx, x + 1.745, y + v, y + v + 0.2, 3.5, 13, win);
+      roof(ctx, [x + 0.72, y + 0.2, x + 1.74, y + 1.12], 17, 7, 0.1, 'tile');
+      const [fx, fy] = iso(x + 0.78, y + 1.4, 0);
+      ctx.fillStyle = M('iron'); ctx.fillRect(fx - 0.7, fy - 30, 1.4, 30);
+      poly(ctx, [[fx + 0.7, fy - 29], [fx + 10, fy - 27], [fx + 10, fy - 21], [fx + 0.7, fy - 22]], dim('#d12c38'));
+      break;
+    }
+    case 'coalyard': { // (bunker coal yard: black coal heaps, timber coal trestle & coaling barge)
+      water(ctx, x, y, x + 0.5, y + 1.8);
+      boat(ctx, x + 0.25, y + 0.9, 0.95);
+      for (const [u, v, r] of [[0.95, 0.65, 12], [1.45, 0.95, 10], [1.05, 1.35, 9]]) {
+        const [px, py] = iso(x + u, y + v);
+        poly(ctx, [[px - r, py], [px - r * 0.3, py - r * 0.7], [px + r * 0.4, py - r * 0.6], [px + r, py]], dim('#24262b'));
+      }
+      box(ctx, x + 0.6, y + 0.2, 1.1, 0.18, 10, faceCols(M('timber')));
+      break;
+    }
+    // civic: postoffice, school, koban, telegraph, shrine
+    case 'postoffice': { // (Meiji post office, yūbin-kyoku, with round red pillar postbox at its door)
+      walls(ctx, x + 0.15, y + 0.18, 1.5, 0.92, 0, 17, 'brick', { posts: false });
+      box(ctx, x + 0.12, y + 0.15, 1.56, 0.98, 1.4, faceCols(M('mortar')), 17);
+      for (const u of [0.28, 1.24]) quadOnY(ctx, y + 1.105, x + u, x + u + 0.26, 3.5, 13.5, win);
+      quadOnY(ctx, y + 1.105, x + 0.76, x + 1.04, 0, 12, M('darkwood'));
+      roof(ctx, [x + 0.15, y + 0.18, x + 1.65, y + 1.1], 18.4, 7.5, 0.1, 'tile');
+      // round red pillar postbox at the door
+      const [px, py] = iso(x + 1.28, y + 1.36);
+      ctx.fillStyle = dim('#c43028'); ctx.fillRect(px - 2.4, py - 10, 4.8, 9.5);
+      ellipse(ctx, px, py - 10.5, 2.8, 1.8, dim('#d63a30'));
+      break;
+    }
+    case 'school': { // (giyōfū elementary school, shōgakkō: white clapboard, balcony porch & cupola belfry)
+      walls(ctx, x + 0.08, y + 0.15, 1.68, 0.88, 0, 18, 'stucco', { posts: false });
+      for (let i = 0; i < 4; i++) {
+        const u = x + 0.2 + i * 0.39;
+        if (i !== 1 && i !== 2) quadOnY(ctx, y + 1.035, u, u + 0.22, 3, 8.5, win);
+        quadOnY(ctx, y + 1.035, u, u + 0.22, 11, 16, win);
+      }
+      box(ctx, x + 0.72, y + 1.02, 0.42, 0.24, 10, faceCols(M('stucco')), 0);
+      roof(ctx, [x + 0.08, y + 0.15, x + 1.76, y + 1.03], 18, 7, 0.1, 'tile');
+      box(ctx, x + 0.8, y + 0.46, 0.26, 0.26, 7, faceCols(M('stucco')), 22);
+      const [cx, cy] = iso(x + 0.93, y + 0.59, 29);
+      poly(ctx, [[cx - 5.5, cy], [cx, cy - 6.5], [cx + 5.5, cy]], M('copper'));
+      break;
+    }
+    case 'koban': { // (neighborhood red-brick police box, kōban, with peaked roof & glowing red night lamp)
+      walls(ctx, x + 0.52, y + 0.42, 0.82, 0.74, 0, 14, 'brick', { posts: false });
+      quadOnY(ctx, y + 1.165, x + 0.64, x + 0.86, 3.5, 10.5, win);
+      quadOnY(ctx, y + 1.165, x + 0.96, x + 1.2, 0, 10.5, M('darkwood'));
+      roof(ctx, [x + 0.52, y + 0.42, x + 1.34, y + 1.16], 14, 7, 0.1, 'copper');
+      const [lx, ly] = iso(x + 0.93, y + 1.2, 12.5);
+      ellipse(ctx, lx, ly, 2, 2, '#e63b2e');
+      if (night()) glow(ctx, lx, ly, 16, alpha('#ff4a3a', 0.6 * darkness()));
+      // notice board beside the kōban
+      box(ctx, x + 1.5, y + 0.85, 0.34, 0.1, 12, faceCols(M('darkwood')), 0);
+      break;
+    }
+    case 'telegraph': { // (telegraph office, denshin-kyoku: brick building with roof insulator rack & tall pole)
+      walls(ctx, x + 0.15, y + 0.22, 1.35, 0.88, 0, 16, 'brick', { posts: false });
+      for (const u of [0.3, 0.88]) quadOnY(ctx, y + 1.105, x + u, x + u + 0.28, 3.5, 12.5, win);
+      roof(ctx, [x + 0.15, y + 0.22, x + 1.5, y + 1.1], 16, 7, 0.1, 'tile');
+      // roof wire rack and tall multi-arm telegraph pole
+      const [px, py] = iso(x + 1.68, y + 1.05, 0);
+      ctx.strokeStyle = M('pole'); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 38); ctx.stroke();
+      ctx.lineWidth = 1.2;
+      for (const dy of [35, 30, 25]) {
+        ctx.beginPath(); ctx.moveTo(px - 7, py - dy); ctx.lineTo(px + 7, py - dy); ctx.stroke();
+        for (const dx of [-5.5, -2, 2, 5.5]) ellipse(ctx, px + dx, py - dy - 1, 1, 1.2, dim('#eef4f7'));
+      }
+      break;
+    }
+    default: edoPiece(ctx, x, y, kind, t); // ('pond', 'shrine')
+  }
+}
+
 // ---------- the ward's ----------
 
 /** What each zone says on an era's sheet (its card's Zone row, the toast): its yard's pieces, its agents as ever. */
@@ -496,9 +733,20 @@ const WORDS = {
     harbor: ['Its yard is the landing: a war junk, boat sheds, a beacon fire, salt pans or a ferry. Its agents stay yagura', 'its yard is the landing now'],
     civic: ['Its yard is a temple and council ward: a temple and its bell, a shrine, a watchtower, the council hall or the notice board. Its agents stay yagura', 'its yard is a temple ward now'],
   },
+  meiji: {
+    downtown: ['Brick town: its agents are shōka shophouses round the prefectural office, modernising as their tokens grow', 'its ward is brick town again', 'Brick town'],
+    industry: ['Mills: a silk-reeling mill, brick kiln, steam brewery, steam rice mill or red-brick warehouse stands in the yard. Its agents stay shōka', 'its yard has mills now', 'Mills'],
+    residential: ['Its yard is a residential ward: a nagaya row, a Western yōkan villa, a hand-pump well, a pond garden or a student boarding house. Its agents stay shōka', 'its yard is a residential ward now'],
+    commercial: ['Its yard is a commercial ward: a kankōba bazaar, a newspaper office, a gaslit kabuki theatre, a photographer\'s studio or a giyōfū bank. Its agents stay shōka', 'its yard is a commercial ward now'],
+    harbor: ['Its yard is the treaty port: a steamship at an iron pier, brick godowns, a white Western lighthouse, a customs house or a coal yard. Its agents stay shōka', 'its yard is the port now'],
+    civic: ['Its yard is a public ward: a post office with its red postbox, a giyōfū elementary school, a red-brick kōban, a telegraph office or a shrine. Its agents stay shōka', 'its yard is a public ward now'],
+  },
 };
 /** City's zones in era's words, where it has them (the rest City's as they are). */
-const zonesOf = (era) => CITY_ZONES.map((z) => (WORDS[era]?.[z.id] ? { ...z, title: WORDS[era][z.id][0], says: WORDS[era][z.id][1] } : z));
+const zonesOf = (era) => CITY_ZONES.map((z) => {
+  const w = WORDS[era]?.[z.id];
+  return w ? { ...z, ...(w[2] ? { label: w[2] } : {}), title: w[0], says: w[1] } : z;
+});
 
 /** The yard piece ward p shows on era's sheet: { zone, kind } for a zone with pieces, by its seed; or null. */
 function yardOf(p, era, zone) {
@@ -507,7 +755,8 @@ function yardOf(p, era, zone) {
 }
 /** Draws the piece of kind for era at (x, y) on the map (its top corner), t the time. */
 function drawYard(ctx, x, y, kind, era, t = 0) {
-  if (era === 'edo') edoPiece(ctx, x, y, kind, t);
+  if (era === 'meiji') meijiPiece(ctx, x, y, kind, t);
+  else if (era === 'edo') edoPiece(ctx, x, y, kind, t);
   else if (era === 'sengoku') sengokuPiece(ctx, x, y, kind, t);
 }
 

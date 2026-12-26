@@ -3,7 +3,7 @@
 // counterpart (Edo's kago with bearers, Sengoku's packhorse with panniers), in their chat's colour; their shadows on the
 // ward; and Change look and Change crown by the era's look rules (kept under its own sheet); and its group's nobori.
 // Where each stands is Town flow's placement, as City's.
-import { iso, castShadow, softShadow, faceCols, rr } from '../../draw.js';
+import { iso, castShadow, softShadow, faceCols, rr, ellipse } from '../../draw.js';
 import { darkness, dim } from '../../fieldguide/dim.js';
 import { inkPoly, box } from '../../fieldguide/ink.js';
 import { mat } from '../../fieldguide/japan.js';
@@ -11,6 +11,7 @@ import { HARNESS, BUSY } from '../city/js/palette.js';
 import { AT, FOOT } from '../city/js/sites.js';
 import { drawPagoda, LADDER as PAGODA } from './pagoda.js';
 import { stepOf } from '../../townflow/ladder.js';
+import { powered } from '../../townflow/power.js';
 import { eraLooks } from './looks.js';
 import { walker } from './traffic.js';
 
@@ -85,6 +86,43 @@ function drawPackhorseMinion(ctx, x, y, o, band) {
   ctx.restore();
 }
 
+/** Meiji's subagent (M14): a rickshaw (jinrikisha) with spoked wheels, puller in hanten, and hood in its chat's band colour. */
+function drawRickshawMinion(ctx, x, y, o, band) {
+  const s = (o.scale || 0.5) / 0.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  softShadow(ctx, 1, 2, 16, 6, 0.28 * (1 - darkness() * 0.5));
+  const iron = dim(mat('iron')), lacquer = faceCols(dim('#242226')), hood = faceCols(dim(band));
+  // far spoked wheel
+  const [fwx, fwy] = iso(-0.08, -0.14, 4);
+  ellipse(ctx, fwx, fwy, 4.4, 5.2, iron);
+  ellipse(ctx, fwx, fwy, 3.1, 3.8, dim('#cbc4b6'));
+  // lacquered carriage seat & footboard
+  box(ctx, -0.2, -0.11, 0.26, 0.22, 4.2, lacquer, 3.4);
+  // folding hood in the parent chat's band colour, tilted up over the seat
+  box(ctx, -0.22, -0.12, 0.18, 0.24, 5.6, hood, 7.2);
+  // shafts forward to the puller
+  ctx.strokeStyle = dim(mat('darkwood'));
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const v of [-0.09, 0.09]) {
+    ctx.moveTo(...iso(0.05, v, 4.6));
+    ctx.lineTo(...iso(0.36, v, 6.2));
+  }
+  ctx.stroke();
+  // near spoked wheel
+  const [nwx, nwy] = iso(-0.08, 0.14, 4);
+  ellipse(ctx, nwx, nwy, 4.6, 5.4, iron);
+  ellipse(ctx, nwx, nwy, 3.2, 3.9, dim('#d8d0c2'));
+  ellipse(ctx, nwx, nwy, 1.1, 1.2, iron);
+  // puller between the shafts, wearing a hanten trimmed in the chat's colour
+  const w = walker(ctx, 0.34, 0, { dir: 'E', seed: o.seed || 0, era: 'meiji', pose: 'stand', top: '#2b3448', kind: 'fireman', cap: 'band' });
+  if (!w.modelled) rr(ctx, w.px - 2, w.py - 12.4, 4, 1.2, 0.4, dim('#efeae0'));
+  ctx.restore();
+}
+
 /**
  * The building hooks for an era's sheet, over City's (a sheet on City's hooks spreads the rest). own: the era's building:
  * draw(ctx, x, y, o) -> { top }, heightAt(tokens).
@@ -97,17 +135,18 @@ function eraBuilding(sheet, { draw, heightAt }) {
   const lookNow = (e) => L.lookOf(e.id, e.station, plotOf(e), e.a?.key);
   const pagodaTop = (tokens) => 17 * stepOf(PAGODA, tokens).n + 30;
   /** An agent a's building at (x, y), in look K: { top }. */
-  function building(ctx, x, y, a, vs, t, band, K) {
+  function building(ctx, x, y, a, vs, t, band, K, power = false) {
     if (K.kind === 'pagoda') return { top: drawPagoda(ctx, x, y, { tokens: a.tokensUsed, band, busy: BUSY.has(vs), t, seed: K.seed }).y0 };
-    return draw(ctx, x, y, { tokens: a.tokensUsed, kind: K.kind, crown: K.crown, vs, t, band, harness: HARNESS[a.harness] || HARNESS.claude, seed: K.seed });
+    return draw(ctx, x, y, { tokens: a.tokensUsed, kind: K.kind, crown: K.crown, vs, t, band, harness: HARNESS[a.harness] || HARNESS.claude, seed: K.seed, power });
   }
   const heightOf = (a, K) => (K.kind === 'pagoda' ? pagodaTop(a?.tokensUsed) : heightAt(a?.tokensUsed));
   return {
     /** The agent's building, where its station is (the world's drawStation): where it's to be clicked. */
     drawStation(ctx, e, { vs, t, band }) {
       const [x, y] = corner(e);
-      if (e.station != null) L.places.set(e.id, [e.station, plotOf(e)]);
-      const { top } = building(ctx, x, y, e.a || {}, vs, t, band, lookNow(e));
+      const pk = plotOf(e);
+      if (e.station != null) L.places.set(e.id, [e.station, pk]);
+      const { top } = building(ctx, x, y, e.a || {}, vs, t, band, lookNow(e), era === 'meiji' && pk ? powered(pk) : false);
       e.towerTop = top; // (for what floats over it this frame)
       e.works = false; // (a ward's industry is in its yard, never its agents' buildings)
       const [mx, my] = iso(x + FOOT / 2, y + FOOT / 2);
@@ -119,6 +158,7 @@ function eraBuilding(sheet, { draw, heightAt }) {
     drawAgent(ctx, x, y, o) {
       if (o.minion) { // (its agent's subagents: the era's own, in its chat's colour; never City's van)
         const band = o.parentBand || o.band || sheet.defaultBand;
+        if (era === 'meiji') return drawRickshawMinion(ctx, x, y, o, band);
         return era === 'sengoku' ? drawPackhorseMinion(ctx, x, y, o, band) : drawKagoMinion(ctx, x, y, o, band, era);
       }
       if (!o.agent) return;

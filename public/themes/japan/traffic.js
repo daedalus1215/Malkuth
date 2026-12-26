@@ -23,7 +23,12 @@ import { modelledAt, peopleHow, policeHow } from './people.js';
 const H = 12; // (a person's height on the map, as City's café regulars)
 const FACING = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
 const night = () => darkness() > 0.3;
-const KIMONO = { edo: ['#2e4a7a', '#7a5a3a', '#4a4a4c', '#6f9a3a', '#a8332a', '#6a3d7a', '#b9a98b'], sengoku: ['#5a4636', '#3e4a3a', '#7a6a52', '#4a3a2a', '#6a5a46'] };
+const KIMONO = {
+  edo: ['#2e4a7a', '#7a5a3a', '#4a4a4c', '#6f9a3a', '#a8332a', '#6a3d7a', '#b9a98b'],
+  sengoku: ['#5a4636', '#3e4a3a', '#7a6a52', '#4a3a2a', '#6a5a46'],
+  meiji: ['#2b3f6b', '#5a4636', '#3a3d46', '#723446', '#2e5446', '#6b563e', '#26344d'],
+};
+const SUITS = ['#2a2d34', '#3d352e', '#232c3d', '#47433e', '#323a36'];
 
 /** How far one at map point (gx, gy) heading dir has come along its way, in squares (a modelled walk's clock). */
 const walkedOf = (gx, gy, dir) => SIGN[dir] * (ALONG_X[dir] ? gx : gy);
@@ -52,11 +57,88 @@ function localAt(gx, gy, f, p) {
   const c = Math.cos(f), n = Math.sin(f), U = 45.25;
   return iso(gx + (c * p[0] - n * p[1]) / U, gy + (n * p[0] + c * p[1]) / U, p[2]);
 }
-/** What one on foot carries after dark: a chōchin (Edo) or a taimatsu torch (Sengoku), at screen point (px, py). */
-function light(ctx, px, py, era) {
+/** What one on foot carries after dark: a chōchin (Edo), a taimatsu torch (Sengoku), or an occasional lantern under Meiji's gaslight. */
+function light(ctx, px, py, era, seed = 0) {
   if (!night()) return;
+  if (era === 'meiji') {
+    if (hash2(seed, 31) < 0.3) chochin(ctx, px + 3, py - 9, { col: mat('lanternRed'), on: true, k: 0.42 });
+    return;
+  }
   if (era === 'edo') chochin(ctx, px + 3, py - 9, { col: mat('lanternRed'), on: true, k: 0.45 });
   else { glow(ctx, px + 3, py - 12, 14, alpha('#ff9a40', 0.6 * darkness())); ellipse(ctx, px + 3, py - 12, 1.2, 2, '#ffc04a'); }
+}
+
+/** A Meiji townsperson on foot (M39–M40): kimono mixed with Western suits, bowler hats, bat-wing umbrellas and students' caps. */
+function meijiTownsperson(ctx, gx, gy, { dir = 'E', seed = 0, pose = 'walk' } = {}) {
+  const r = hash2(seed, 29);
+  const umb = hash2(seed, 37) < 0.22;
+  if (r < 0.36) { // gentleman in Western suit & bowler hat (some with open bat-wing umbrella)
+    const suit = SUITS[Math.floor(hash2(seed, 7) * SUITS.length)];
+    const w = walker(ctx, gx, gy, { dir, seed, era: 'meiji', pose, top: suit, hat: '#1c1b1f', kind: 'gentleman', cap: umb ? 'umbrella' : '' });
+    if (!w.modelled) {
+      ellipse(ctx, w.px, w.py - 12.6, 2.8, 1.1, dim('#1c1b1f'));
+      ellipse(ctx, w.px, w.py - 13.8, 2, 1.6, dim('#232228'));
+      if (umb) { ctx.fillStyle = dim(mat('darkwood')); ctx.fillRect(w.px + 2, w.py - 16, 0.9, 8); poly(ctx, [[w.px - 4, w.py - 15], [w.px + 2.5, w.py - 19], [w.px + 9, w.py - 15]], dim('#282630')); }
+    }
+    return { ...w, western: true };
+  }
+  if (r < 0.58) { // Meiji schoolboy / student in dark tunic, hakama & white-banded peaked cap
+    const w = walker(ctx, gx, gy, { dir, seed, era: 'meiji', pose, top: '#1e283b', hat: '#1e283b', kind: 'student', cap: '' });
+    if (!w.modelled) {
+      ctx.fillStyle = dim('#1e283b'); ctx.fillRect(w.px - 2.2, w.py - 13.8, 4.4, 2);
+      ctx.fillStyle = dim('#f4f1ea'); ctx.fillRect(w.px - 2.2, w.py - 12.4, 4.4, 0.8);
+    }
+    return { ...w, western: true };
+  }
+  // traditional kimono, some wearing a bowler hat or carrying a bat-wing Western umbrella!
+  const cap = umb ? 'umbrella' : hash2(seed, 41) < 0.25 ? 'bowler' : hash2(seed, 17) < 0.16 ? 'kasa' : '';
+  const w = walker(ctx, gx, gy, { dir, seed, era: 'meiji', pose, kind: 'walker', cap });
+  if (!w.modelled) {
+    if (cap === 'bowler') { ellipse(ctx, w.px, w.py - 12.6, 2.8, 1.1, dim('#1c1b1f')); ellipse(ctx, w.px, w.py - 13.8, 2, 1.6, dim('#232228')); }
+    else if (cap === 'umbrella') { ctx.fillStyle = dim(mat('darkwood')); ctx.fillRect(w.px + 2, w.py - 16, 0.9, 8); poly(ctx, [[w.px - 4, w.py - 15], [w.px + 2.5, w.py - 19], [w.px + 9, w.py - 15]], dim('#282630')); }
+  }
+  return { ...w, western: false };
+}
+
+/** A street rickshaw (jinrikisha, invented 1869) pulled along dir at (gx, gy) (M39). */
+function drawStreetRickshaw(ctx, gx, gy, dir, seed = 0) {
+  const along = ALONG_X[dir];
+  const s = SIGN[dir];
+  const at = (u, v = 0) => (along ? [gx + s * u, gy + v] : [gx + v, gy + s * u]);
+  const [cx, cy] = iso(...at(-0.08));
+  softShadow(ctx, cx + 1, cy + 1, 13, 5, 0.25 * (1 - darkness() * 0.5));
+  const hoodCols = ['#242228', '#6e2230', '#1d3c63', '#3b3632'];
+  const hood = hoodCols[Math.floor(hash2(seed, 19) * hoodCols.length)];
+  const [fw, fd] = along ? [0.26, 0.22] : [0.22, 0.26];
+  // far spoked wheel
+  const [fwx, fwy] = iso(...at(-0.14, -0.14), 3.8);
+  ellipse(ctx, fwx, fwy, 3.8, 4.6, dim(mat('iron')));
+  ellipse(ctx, fwx, fwy, 2.5, 3.2, dim('#cfc8ba'));
+  // carriage seat & hood, with a seated passenger
+  const [bx, by] = at(-0.14);
+  box(ctx, bx - fw / 2, by - fd / 2, fw, fd, 3.8, faceCols(dim('#222024')), 3.2);
+  const [px, py] = iso(...at(-0.12), 5.5);
+  figure(ctx, px, py + 3, { who: `rick:${seed}`, kit: { top: SUITS[Math.floor(hash2(seed, 5) * SUITS.length)] }, height: 9.5, pose: 'sit', facing: FACING[dir], renderer: 'flat' });
+  const [hx, hy] = at(-0.2);
+  const [hw, hd] = along ? [0.16, 0.24] : [0.24, 0.16];
+  box(ctx, hx - hw / 2, hy - hd / 2, hw, hd, 5.2, faceCols(dim(hood)), 6.6);
+  // shafts forward to puller
+  ctx.strokeStyle = dim(mat('darkwood'));
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (const v of [-0.09, 0.09]) { ctx.moveTo(...iso(...at(-0.02, v), 4.4)); ctx.lineTo(...iso(...at(0.32, v), 5.8)); }
+  ctx.stroke();
+  // near spoked wheel
+  const [nwx, nwy] = iso(...at(-0.14, 0.14), 3.8);
+  ellipse(ctx, nwx, nwy, 4, 4.8, dim(mat('iron')));
+  ellipse(ctx, nwx, nwy, 2.6, 3.3, dim('#d8d1c2'));
+  // puller trotting between the shafts
+  walker(ctx, ...at(0.3), { dir, seed: seed + 11, era: 'meiji', pose: 'walk', top: '#243046', kind: 'fireman', cap: 'band' });
+  if (night()) {
+    const [lx, ly] = iso(...at(0.02, 0.14), 6.2);
+    ellipse(ctx, lx, ly, 1.3, 1.6, '#ffe89e');
+    glow(ctx, lx, ly, 10, alpha(mat('lampLight'), 0.45 * darkness()));
+  }
 }
 /** A small packhorse at (gx, gy) heading dir, a load on its back (rider's head only a little above a man's, in Sengoku). */
 function packhorse(ctx, gx, gy, dir, load = '#d8c48a') {
@@ -82,6 +164,28 @@ function packhorse(ctx, gx, gy, dir, load = '#d8c48a') {
 function drawWalker(era) {
   return (ctx, c) => {
     const kind = hash2(c.seed, 11);
+    if (era === 'meiji') {
+      // M39: rickshaws, peddlers, and the odd packhorse
+      if (kind < 0.58) return drawStreetRickshaw(ctx, c.x, c.y, c.dir, c.seed);
+      if (kind > 0.84) {
+        const s = SIGN[c.dir];
+        const [lx, ly] = ALONG_X[c.dir] ? [c.x + s * 0.4, c.y] : [c.x, c.y + s * 0.4];
+        packhorse(ctx, c.x, c.y, c.dir);
+        const w = walker(ctx, lx, ly, { dir: c.dir, seed: c.seed, era });
+        return light(ctx, w.px, w.py, era, c.seed);
+      }
+      const w = walker(ctx, c.x, c.y, { dir: c.dir, seed: c.seed, era, kind: 'peddler', cap: '' });
+      if (!w.modelled) {
+        const along = ALONG_X[c.dir];
+        for (const u of [-0.16, 0.16]) {
+          const [bx, by] = iso(along ? c.x : c.x + u, along ? c.y + u : c.y, 5);
+          ellipse(ctx, bx, by, 2.4, 1.6, dim('#a8863e'));
+        }
+        ctx.strokeStyle = dim(mat('darkwood')); ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(...iso(along ? c.x : c.x - 0.18, along ? c.y - 0.18 : c.y, 10)); ctx.lineTo(...iso(along ? c.x : c.x + 0.18, along ? c.y + 0.18 : c.y, 10)); ctx.stroke();
+      }
+      return light(ctx, w.px, w.py, era, c.seed);
+    }
     if (era === 'edo' ? kind > 0.75 : kind > 0.3) { // (a packhorse, led)
       const s = SIGN[c.dir];
       const [lx, ly] = ALONG_X[c.dir] ? [c.x + s * 0.4, c.y] : [c.x, c.y + s * 0.4];
@@ -105,13 +209,18 @@ function drawWalker(era) {
 }
 /**
  * One on Town flow's paths (walks.js's w, at map point (x, y), heading w.dir): a townsperson in the era's kimono, some
- * under a kasa (walker()), walking, or standing at the street's edge waiting for a gap; fading in and out (w.k); a
- * chōchin or a torch after dark. Seeded apart from the street's (who: their looks).
+ * under a kasa (walker()), or Meiji's mix of kimono, Western suits, bowlers, umbrellas and students.
  */
 function drawPathWalker(era) {
   return (ctx, w, x, y) => {
     const was = ctx.globalAlpha;
     ctx.globalAlpha = was * w.k;
+    if (era === 'meiji') {
+      const p = meijiTownsperson(ctx, x, y, { dir: w.dir, seed: PATH_SEED + w.seed, pose: w.wait ? 'stand' : 'walk' });
+      if (!p.western) light(ctx, p.px, p.py, era, PATH_SEED + w.seed);
+      ctx.globalAlpha = was;
+      return;
+    }
     const p = walker(ctx, x, y, { dir: w.dir, seed: PATH_SEED + w.seed, era, pose: w.wait ? 'stand' : 'walk' });
     light(ctx, p.px, p.py, era);
     ctx.globalAlpha = was;
@@ -119,8 +228,49 @@ function drawPathWalker(era) {
 }
 const PATH_SEED = 7001; // (a path walker's seed, past the street's: its own kimono and kasa)
 
-/** The bus: a kago, a palanquin hung from a pole between two bearers (Sengoku's of plain board). */
+/** Meiji's bus (M39): a two-horse omnibus (noriai basha) with painted coachwork, clerestory roof and driver on the box. */
+function drawOmnibus(ctx, c) {
+  const [bx, by] = busAt(c);
+  const along = ALONG_X[c.dir];
+  const s = SIGN[c.dir];
+  const at = (u, v = 0) => (along ? [bx + s * u, by + v] : [bx + v, by + s * u]);
+  // two horses in harness ahead of the coach
+  for (const [v, hide] of [[-0.12, '#6b4a30'], [0.12, '#543a26']]) {
+    const [hx, hy] = at(0.56, v);
+    const [hw, hd] = along ? [0.38, 0.12] : [0.12, 0.38];
+    box(ctx, hx - hw / 2, hy - hd / 2, hw, hd, 4.2, faceCols(dim(hide)), 3.8);
+    const [nx, ny] = at(0.76, v);
+    box(ctx, nx - 0.05, ny - 0.05, 0.1, 0.1, 3.8, faceCols(dim(hide)), 7.2);
+  }
+  const [cx, cy] = at(-0.12);
+  const [sx, sy] = iso(cx, cy);
+  softShadow(ctx, sx + 2, sy + 2, 18, 7, 0.28 * (1 - darkness() * 0.5));
+  const [w, d] = along ? [0.68, 0.34] : [0.34, 0.68];
+  // four spoked wheels
+  for (const u of [-0.34, 0.1]) for (const v of [-0.18, 0.18]) {
+    const [wx, wy] = iso(...at(u, v), 3.4);
+    ellipse(ctx, wx, wy, 3.2, 4, dim(mat('iron')));
+    ellipse(ctx, wx, wy, 2, 2.5, dim('#c8a25a'));
+  }
+  // lower burgundy coach body, cream window band, and clerestory roof
+  const paint = hash2(c.seed ?? 1, 7) < 0.5 ? '#7c2828' : '#1f3f6e';
+  box(ctx, cx - w / 2, cy - d / 2, w, d, 5.2, faceCols(dim(paint)), 3.5);
+  box(ctx, cx - w * 0.48, cy - d * 0.48, w * 0.96, d * 0.96, 4.6, faceCols(dim(night() ? '#ffe39a' : '#f0eadc')), 8.7);
+  box(ctx, cx - w * 0.5, cy - d * 0.5, w, d, 1.4, faceCols(dim('#3a3e46')), 13.3);
+  const [cw, cd] = along ? [0.46, 0.2] : [0.2, 0.46];
+  box(ctx, cx - cw / 2, cy - cd / 2, cw, cd, 2.2, faceCols(dim(paint)), 14.7);
+  // driver on the front box
+  const [dx, dy] = iso(...at(0.24), 10.5);
+  figure(ctx, dx, dy + 2, { who: `omni:${c.seed}`, kit: { top: '#232834', hat: '#1c1b1f' }, height: 9, pose: 'sit', facing: FACING[c.dir], renderer: 'flat' });
+  if (night()) {
+    const [lx, ly] = iso(...at(0.24, 0.16), 9.5);
+    glow(ctx, lx, ly, 16, alpha(mat('lampLight'), 0.5 * darkness()));
+  }
+}
+
+/** The bus: Meiji's two-horse omnibus, or Edo/Sengoku's kago hung from a pole between two bearers. */
 function drawKago(era) {
+  if (era === 'meiji') return drawOmnibus;
   return (ctx, c) => {
     const [bx, by] = busAt(c);
     const along = ALONG_X[c.dir];
@@ -135,12 +285,29 @@ function drawKago(era) {
     if (era === 'edo' && night()) { const [px, py] = iso(...at(0.5), 0); chochin(ctx, px, py - 13, { on: true, k: 0.45 }); }
   };
 }
-/** The lorry: Edo's daihachi hand cart (or an ox cart), Sengoku's packhorse train with its mago. */
+/** The lorry: Meiji's horse wagon (niba-sha), Edo's daihachi hand cart (or ox cart), Sengoku's packhorse train. */
 function drawCart(era) {
   return (ctx, c) => {
     const s = SIGN[c.dir];
     const along = ALONG_X[c.dir];
-    const at = (u) => (along ? [c.x + s * u, c.y] : [c.x, c.y + s * u]);
+    const at = (u, v = 0) => (along ? [c.x + s * u, c.y + v] : [c.x + v, c.y + s * u]);
+    if (era === 'meiji') { // (M39: niba-sha horse wagon with bales or wooden export crates)
+      packhorse(ctx, ...at(0.48), c.dir, '#5c3e28');
+      const [w, d] = along ? [0.62, 0.32] : [0.32, 0.62];
+      const [x, y] = at(-0.14);
+      for (const u of [-0.34, 0.06]) for (const v of [-0.17, 0.17]) {
+        const [wx, wy] = iso(...at(u, v), 3);
+        ellipse(ctx, wx, wy, 2.8, 3.6, dim(mat('iron')));
+      }
+      box(ctx, x - w / 2, y - d / 2, w, d, 2.2, faceCols(dim('#8a6642')), 4);
+      if (c.hang || c.load || hash2(c.seed ?? 0, 2) < 0.7) {
+        const silk = hash2(c.seed ?? 0, 6) < 0.5;
+        box(ctx, x - w * 0.36, y - d * 0.34, w * 0.72, d * 0.68, 4.6, faceCols(dim(silk ? '#efeae0' : '#c69c68')), 6.2);
+      }
+      const p = walker(ctx, ...at(0.42, 0.18), { dir: c.dir, seed: (c.seed ?? 0) + 3, era: 'meiji', kind: 'fireman', cap: 'band' });
+      if (night()) chochin(ctx, p.px + 3, p.py - 9, { col: mat('lanternRed'), on: true, k: 0.4 });
+      return;
+    }
     if (era === 'sengoku') { // (two or three ponies nose to tail, a mago leading)
       const n = 2 + Math.floor(hash2(c.seed ?? c.n ?? 0, 5) * 2);
       for (let i = 0; i < n; i++) packhorse(ctx, ...at(-0.45 * i), c.dir, i % 2 ? '#c4a75a' : '#d8c48a');
@@ -170,7 +337,35 @@ function drawResponder(era) {
     const at = (u, v = 0) => (along ? [bx + s * u, by + v * c.kerb] : [bx + v * c.kerb, by + s * u]);
     const pose = c.served ? 'stand' : 'walk';
     if (c.kind === 'fire') {
-      if (era === 'edo') { // (the fire brigade: firemen, the standard-bearer's matoi planted, a ladder-bearer by)
+      if (era === 'meiji') { // (M21: town fire brigade in hanten with matoi planted + hand-hauled steam pump puffing!)
+        for (const [u, v, sd] of [[0.38, 0.04, 1], [0.1, 0.14, 2], [-0.42, 0.04, 3]]) {
+          walker(ctx, ...at(u, v), { dir: c.dir, seed: sd, era: 'meiji', pose, top: '#24304a', kind: 'fireman' });
+        }
+        // planted matoi standard (with lantern at night)
+        const [mx, my] = iso(...at(0.54, 0.25));
+        ctx.fillStyle = dim(mat('pole')); ctx.fillRect(mx - 0.7, my - 26, 1.4, 26);
+        ellipse(ctx, mx, my - 27, 4, 3, dim('#efeae0'));
+        for (let i = 0; i < 5; i++) ctx.fillRect(mx - 4 + i * 2, my - 25, 1, 6);
+        if (night() && c.on) chochin(ctx, mx + 5, my - 20, { on: true, k: 0.5 });
+        // hand-hauled steam fire pump on four red spoked wheels, vertical brass boiler puffing steam
+        const [px, py] = at(-0.14, -0.02);
+        const [pw, pd] = along ? [0.46, 0.28] : [0.28, 0.46];
+        for (const u of [-0.3, 0.02]) for (const v of [-0.15, 0.15]) {
+          const [wx, wy] = iso(...at(u, v), 2.8);
+          ellipse(ctx, wx, wy, 2.8, 3.4, dim('#a83228'));
+        }
+        box(ctx, px - pw / 2, py - pd / 2, pw, pd, 3.6, faceCols(dim('#b8342a')), 3);
+        box(ctx, px - 0.1, py - 0.1, 0.2, 0.2, 7.5, faceCols(dim(mat('brass'))), 6.6); // vertical brass steam boiler
+        const [fx, fy] = iso(px, py, 14.1);
+        ctx.fillStyle = dim(mat('iron')); ctx.fillRect(fx - 1.2, fy - 6, 2.4, 6);
+        if (c.on) {
+          for (let i = 0; i < 3; i++) {
+            const r = (t * 1.1 + i / 3) % 1;
+            ellipse(ctx, fx + r * 6, fy - 7 - r * 13, 2 + r * 3.8, 1.5 + r * 2.5, `rgba(236,238,240,${0.58 * (1 - r)})`);
+          }
+          if (night()) glow(ctx, fx, fy + 6, 18, alpha('#ff8a3a', 0.45 * darkness()));
+        }
+      } else if (era === 'edo') { // (the fire brigade: firemen, the standard-bearer's matoi planted, a ladder-bearer by)
         for (const [u, v, sd] of [[0.3, 0, 1], [0, 0.1, 2], [-0.3, 0, 3]]) walker(ctx, ...at(u, v), { dir: c.dir, seed: sd, era, pose, top: '#2e3a5a', kind: 'fireman' });
         const [mx, my] = iso(...at(0.5, 0.25));
         ctx.fillStyle = dim(mat('pole')); ctx.fillRect(mx - 0.7, my - 26, 1.4, 26);
@@ -191,6 +386,22 @@ function drawResponder(era) {
       policeUnit(ctx, c, t, era, at, pose);
       const [cx, cy] = iso(bx, by);
       return { id: c.id, x0: cx - 44, y0: cy - 44, x1: cx + 44, y1: cy + 22 };
+    } else if (era === 'meiji') { // (M22: patrolmen, junsa, in dark Western uniform, peaked cap, sabre & bullseye lantern)
+      const drawJunsa = (u, v, sd, withLamp) => {
+        const [jx, jy] = at(u, v);
+        if (!modelled(ctx, 'junsa', jx, jy, c.dir, pose, { cap: withLamp ? 'lantern' : '' })) {
+          const w = walker(ctx, jx, jy, { dir: c.dir, seed: sd, era: 'meiji', pose, top: '#1e283b', hat: '#1e283b' });
+          ctx.strokeStyle = dim('#c9ced6'); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(w.px - 1, w.py - 5); ctx.lineTo(w.px - 4, w.py - 1); ctx.stroke(); // sabre
+        }
+        if (withLamp && (night() || c.on)) {
+          const [lx, ly] = localAt(jx, jy, FACING[c.dir], [3.6, -2.2, 6.8]);
+          ellipse(ctx, lx, ly, 1.8, 2.2, '#ffe89e');
+          glow(ctx, lx, ly, 14, alpha(mat('lampLight'), 0.52 * (0.4 + 0.6 * darkness())));
+        }
+      };
+      drawJunsa(0.14, 0, 21, true);
+      drawJunsa(-0.16, 0.1, 22, false);
     } else if (era === 'edo') { // (the dōshin with his jitte, his helper with a chōchin)
       modelled(ctx, 'doshin', ...at(0.12), c.dir, pose) || walker(ctx, ...at(0.12), { dir: c.dir, seed: 21, era, pose, top: '#26231f' });
       const h = walker(ctx, ...at(-0.15, 0.1), { dir: c.dir, seed: 22, era, pose, top: '#7a5a3a', kind: 'okappiki' });
@@ -212,7 +423,7 @@ function drawResponder(era) {
 
 // ---------- the police as a unit (Police: unit) ----------
 const LANTERN = [4.4, -2.5, 7.6]; // (where an okappiki holds his goyō lantern out before him, in rig units: forward, side, up)
-const WARM = { edo: '255,214,140', sengoku: '255,150,70' }; // (goyō lanterns' light; torchlight)
+const WARM = { edo: '255,214,140', sengoku: '255,150,70', meiji: '255,218,148' }; // (goyō lanterns' light; torchlight; Meiji police lanterns)
 /** A glow at least px pixels across on the screen, however far out (zoom: the camera's). */
 const atLeast = (r, px, zoom) => Math.max(r, px / Math.max(zoom, 0.05));
 /**
@@ -233,7 +444,32 @@ function policeUnit(ctx, c, t, era, at, pose) {
   const lit = night() || c.on;
   const W = (u, v, o) => walker(ctx, ...at(u, v), { dir: c.dir, era, pose, ...o });
   const crew = []; // ([u, v, draw]: drawn back to front)
-  if (era === 'edo') {
+  if (era === 'meiji') {
+    // M22–M23: a squad of five junsa patrolmen across both lanes with sabres and brass bullseye lanterns
+    [0.3, -0.1, -0.9, -1.3].forEach((v, i) => crew.push([0.08, v, () => {
+      const [jx, jy] = at(0.08, v);
+      if (!modelled(ctx, 'junsa', jx, jy, c.dir, pose, { cap: i % 2 === 0 ? 'lantern' : '' })) {
+        const w = W(0.08, v, { seed: 51 + i, top: '#1e283b', hat: '#1e283b' });
+        ctx.strokeStyle = dim('#c9ced6'); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(w.px - 1, w.py - 5); ctx.lineTo(w.px - 4, w.py - 1); ctx.stroke();
+      }
+      if (i % 2 === 0 && lit) {
+        const [lx, ly] = localAt(jx, jy, FACING[c.dir], [3.6, -2.2, 6.8]);
+        if (night()) lamp(lx, ly, 8, 0.4);
+        ellipse(ctx, lx, ly, 1.8, 2.2, '#ffe89e');
+      }
+    }]));
+    crew.push([0.24, -0.5, () => {
+      const [jx, jy] = at(0.24, -0.5);
+      modelled(ctx, 'junsa', jx, jy, c.dir, pose) || W(0.24, -0.5, { seed: 50, top: '#1e283b', hat: '#1e283b' });
+    }]);
+    crew.push([-0.34, -0.5, () => { // planted cast-iron police gas/oil lantern stand
+      const [px, py] = iso(...at(-0.34, -0.5), 0);
+      ctx.fillStyle = dim(mat('iron')); ctx.fillRect(px - 0.7, py - 28, 1.4, 28);
+      lamp(px, py - 28, 18);
+      poly(ctx, [[px - 2.6, py - 28], [px + 2.6, py - 28], [px + 2, py - 33], [px - 2, py - 33]], '#ffe89e');
+    }]);
+  } else if (era === 'edo') {
     [[0.3, 'sasumata'], [-0.1, 'tsukubo'], [-0.9, 'sodegarami'], [-1.3, 'sasumata']].forEach(([v, tool], i) => crew.push([0.06, v, () => {
       const w = W(0.06, v, { seed: 41 + i, top: ['#5a4636', '#4a4a4c', '#6a5a46', '#3e4a3a'][i], kind: 'okappiki', cap: tool });
       if (!w.modelled) { ctx.strokeStyle = dim(mat('pole')); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(w.px + 2, w.py - 2); ctx.lineTo(w.px + 6, w.py - 22); ctx.stroke(); ctx.fillStyle = dim('#6d737c'); ctx.fillRect(w.px + 3, w.py - 23, 6, 1.4); }
@@ -273,15 +509,15 @@ function policeUnit(ctx, c, t, era, at, pose) {
  */
 const STREET = 0.5;
 // (and at a kago stand, one waiting to a square of its frontage: a kago takes one; two at a post-station office or an inn)
-const PATHS = { edo: { waiting: 1 }, sengoku: { quiet: 4, perBusy: 2, most: 24, waiting: 1 } };
+const PATHS = { edo: { waiting: 1 }, sengoku: { quiet: 4, perBusy: 2, most: 24, waiting: 1 }, meiji: { waiting: 2 } };
 /** The era's roster over City's (its counts and lengths, and so its rules, kept; people on foot slower than cars). */
 function eraRoster(era, city) {
   const thin = (n) => n * STREET;
   return {
-    car: { ...city.car, quiet: thin(city.car.quiet), perBusy: thin(city.car.perBusy), most: thin(city.car.most), speed: 0.55, lit: true, draw: drawWalker(era) },
+    car: { ...city.car, quiet: thin(city.car.quiet), perBusy: thin(city.car.perBusy), most: thin(city.car.most), speed: era === 'meiji' ? 0.65 : 0.55, lit: true, draw: drawWalker(era) },
     walker: { ...city.walker, ...PATHS[era], crossing: 'gap', lit: true, draw: drawPathWalker(era) },
     lorry: { ...city.lorry, lit: true, draw: drawCart(era) },
-    bus: { ...city.bus, lit: era === 'edo', draw: drawKago(era) },
+    bus: { ...city.bus, lit: era !== 'sengoku', draw: drawKago(era) },
     // (Police: unit stands across the whole street, so it holds the oncoming lane too: call.blocks)
     call: { ...city.call, rush: 1.6, lit: true, draw: drawResponder(era), get blocks() { return { fire: 'lane', police: policeHow() === 'unit' ? 'street' : 'lane' }; } },
   };

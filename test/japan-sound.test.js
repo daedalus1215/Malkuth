@@ -54,7 +54,7 @@ function fakeAudio({ rate = 8000 } = {}) {
   return { audio, sources };
 }
 
-for (const era of ['edo', 'sengoku']) {
+for (const era of ['edo', 'sengoku', 'meiji']) {
   test(`${era}: a voice for every cue and every kind of its Ambience, each made here, each waiting as it should`, () => {
     const kinds = [...CUES, ...ambienceOf(era, () => null).map((a) => a.kind)];
     for (const kind of kinds) {
@@ -90,10 +90,14 @@ test('Edo\'s time bell: three warning strokes, then the count for the hour', () 
 });
 
 // each instrument's compass, as the tunes are written for it
-const RANGE = { shinobue: ['C5', 'A6'], nohkan: ['C5', 'A6'], shakuhachi: ['D4', 'A5'], koto: ['D3', 'A5'], biwa: ['E2', 'C4'], horagai: ['A3', 'E4'] };
+const RANGE = {
+  shinobue: ['C5', 'A6'], nohkan: ['C5', 'A6'], shakuhachi: ['D4', 'A5'],
+  koto: ['D3', 'A5'], biwa: ['E2', 'C4'], horagai: ['A3', 'E4'],
+  cornet: ['A4', 'G6'], clarinet: ['E3', 'E6'], violin: ['G3', 'A6'],
+};
 
 test('the score: two tunes an era, one by day and one after dark', () => {
-  for (const era of ['edo', 'sengoku']) {
+  for (const era of ['edo', 'sengoku', 'meiji']) {
     assert.deepEqual(TUNES.filter((t) => t.era === era).map((t) => t.when).sort(), ['day', 'night'], era);
   }
 });

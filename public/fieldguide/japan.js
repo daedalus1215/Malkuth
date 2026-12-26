@@ -41,6 +41,14 @@ const MATERIALS = Object.freeze({
   leafLight: '#62784f',
   trunk: '#5b4636',
   lampLight: '#ffd890', // (the light a lantern throws)
+  brick: '#a84838', // (Meiji red brick: Ginza, Yokohama, Tomioka)
+  brickDark: '#7c3226',
+  mortar: '#e2dcd0', // (stone quoins, lintels and mortar bands)
+  stucco: '#f0ece0', // (giyōfū white stucco and clapboard)
+  iron: '#343a40', // (cast and wrought iron: lamps, railings, bridges, lookouts)
+  copper: '#4e8a78', // (verdigris copper domes)
+  brass: '#d4a63e', // (clock rims, finials, cannon)
+  glass: '#89afc4', // (window panes and photographer's skylights by day)
 });
 let MAT = { ...MATERIALS };
 /** A palette's remap of the materials ({ name: colour }, any of them; the rest as ever). */

@@ -47,7 +47,8 @@ import { adoptItems, syncItems, tickets, catalog, cantBuild, siteAt, placeItem, 
   hiddenItems, removeHidden, useItemArt, reshow, addKinds } from './city/js/build.js';
 import { makeRomanSheet, dressedRoman, romanOwn, romanTown } from './city/roman/sheet.js';
 import { ownKinds as romanOwnKinds } from './city/roman/build.js';
-import { drawTrack, trackV } from './city/js/rail.js';
+import { drawTrack, trackV, useRailArt } from './city/js/rail.js';
+import { useTrainArt } from './city/js/train.js';
 import { plotScenery } from './city/js/block.js';
 import { landmarksOf, drawShows, useSparks } from './city/js/landmarks.js';
 import { see, busyNow, trafficItems, trafficNow, rushing, ROSTER } from './city/js/traffic.js';
@@ -106,6 +107,8 @@ const SHEET = {
     setMaterials(); // (Field guide's materials as named: a palette remaps them)
     useBridges(); // (City's truss bridges and cargo boats: a sheet on City's river puts on its own after)
     useSparks(); // (City's fireworks' colours)
+    useRailArt(); // (City's standard-gauge track)
+    useTrainArt(); // (City's diesel freight trains, sheds and barriers)
     useItemArt(); // (what's built, in City's look)
     reshow(); // (and as City shows it)
   },

@@ -5,13 +5,17 @@
 //     mill, a timber yard. Its estate: a wholesalers' (tonya) quarter: kura in rows, carts in the bays, casks and bales.
 //   Sengoku works: a gun smithy (teppō kaji), a single-chamber kiln (ōgama), a board sake brewery, a waterwheel mill,
 //     post-horse stables (tenma). Its estate: a free market (rakuichi): open stalls, awnings, goods on mats.
-import { iso, hash, hash2, ellipse, poly, glow, alpha, faceCols } from '../../draw.js';
+import { iso, hash, hash2, ellipse, poly, glow, alpha, faceCols, quadOnY, quadOnX } from '../../draw.js';
 import { box } from '../../fieldguide/ink.js';
 import { dim, darkness } from '../../fieldguide/dim.js';
 import { mat, roof, walls, lattice, namakoSkirt } from '../../fieldguide/japan.js';
 import { packhorse } from './traffic.js';
 
-const KINDS = { edo: ['dyers', 'kiln', 'brewery', 'mill', 'timber'], sengoku: ['smithy', 'kiln', 'brewery', 'mill', 'stables'] };
+const KINDS = {
+  edo: ['dyers', 'kiln', 'brewery', 'mill', 'timber'],
+  sengoku: ['smithy', 'kiln', 'brewery', 'mill', 'stables'],
+  meiji: ['silkmill', 'brickkiln', 'brewery', 'ricemill', 'warehouse'],
+};
 const night = () => darkness() > 0.3;
 /** Smoke rising from screen (x, y), drifting (t: the time). */
 function smoke(ctx, x, y, t, k = 1) {
@@ -28,8 +32,75 @@ function wheel(ctx, gx, gy, z, r, t) {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + t * 0.8; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r); ctx.stroke(); }
 }
 
+/** Meiji's five works (M42): silk-reeling mill, Hoffmann brick kiln, steam brewery, steam rice mill, Yokohama red-brick warehouse. */
+function drawMeijiWorks(ctx, x, y, kind, t) {
+  const win = night() ? mat('shoji') : dim(mat('glass'));
+  switch (kind) {
+    case 'silkmill': { // (Tomioka-style brick-and-timber-frame silk-reeling filature with clerestory and smoking boiler stack)
+      walls(ctx, x, y + 0.15, 1.55, 0.9, 0, 14, 'brick', { n: 5, post: 'mortar' });
+      for (let i = 0; i < 4; i++) quadOnY(ctx, y + 1.055, x + 0.1 + i * 0.36, x + 0.32 + i * 0.36, 3, 11.5, win);
+      roof(ctx, [x, y + 0.15, x + 1.55, y + 1.05], 14, 7, 0.1, 'tile');
+      walls(ctx, x + 0.3, y + 0.42, 0.95, 0.36, 18, 4, 'stucco', { posts: false });
+      roof(ctx, [x + 0.3, y + 0.42, x + 1.25, y + 0.78], 22, 3.5, 0.06, 'tile');
+      box(ctx, x + 1.62, y + 0.18, 0.22, 0.22, 34, faceCols(dim(mat('brick'))), 0);
+      box(ctx, x + 1.6, y + 0.16, 0.26, 0.26, 1.6, faceCols(dim(mat('mortar'))), 34);
+      smoke(ctx, ...iso(x + 1.73, y + 0.29, 36), t, 0.95);
+      break;
+    }
+    case 'brickkiln': { // (Hoffmann ring kiln with arched firing chambers and tall tapering brick chimney)
+      walls(ctx, x + 0.05, y + 0.3, 1.5, 0.9, 0, 11, 'brick', { posts: false });
+      roof(ctx, [x + 0.05, y + 0.3, x + 1.55, y + 1.2], 11, 5, 0.08, 'tile');
+      for (let i = 0; i < 4; i++) {
+        const u = x + 0.22 + i * 0.34;
+        quadOnY(ctx, y + 1.205, u, u + 0.18, 0, 6.5, night() ? '#ff8a3a' : dim('#32201a'));
+      }
+      box(ctx, x + 0.68, y + 0.58, 0.26, 0.26, 40, faceCols(dim(mat('brick'))), 0);
+      box(ctx, x + 0.66, y + 0.56, 0.3, 0.3, 1.8, faceCols(dim(mat('mortar'))), 40);
+      smoke(ctx, ...iso(x + 0.81, y + 0.71, 42), t, 1.1);
+      if (night()) glow(ctx, ...iso(x + 0.8, y + 1.22, 3), 20, alpha('#ff8a3a', 0.55 * darkness()));
+      break;
+    }
+    case 'brewery': { // (sake brewery modernised to steam: red-brick boiler house + white kura with sugidama + brick chimney)
+      walls(ctx, x, y, 0.95, 0.95, 0, 18, 'plaster', { posts: false });
+      namakoSkirt(ctx, x, y, 0.95, 0.95, 0, 5.5);
+      roof(ctx, [x, y, x + 0.95, y + 0.95], 18, 8, 0.1, 'tile');
+      walls(ctx, x + 0.98, y + 0.15, 0.72, 0.8, 0, 13, 'brick', { posts: false });
+      roof(ctx, [x + 0.98, y + 0.15, x + 1.7, y + 0.95], 13, 6, 0.08, 'tile');
+      box(ctx, x + 1.48, y + 0.02, 0.2, 0.2, 32, faceCols(dim(mat('brick'))), 0);
+      smoke(ctx, ...iso(x + 1.58, y + 0.12, 33), t, 0.85);
+      const [bx, by] = iso(x + 0.28, y + 1.0, 12);
+      ellipse(ctx, bx, by, 3.8, 3.8, dim('#5f7a3a'));
+      for (const u of [1.1, 1.42]) box(ctx, x + u, y + 1.06, 0.22, 0.22, 5.5, faceCols(dim('#b98f5a')));
+      break;
+    }
+    case 'ricemill': { // (steam rice mill: brick engine shed, timber grain loft, straw rice bales and iron exhaust pipe)
+      walls(ctx, x, y + 0.1, 1.25, 0.95, 0, 15, 'brick', { posts: false });
+      quadOnY(ctx, y + 1.055, x + 0.2, x + 0.55, 4, 11, win);
+      roof(ctx, [x, y + 0.1, x + 1.25, y + 1.05], 15, 8, 0.1, 'tile');
+      box(ctx, x + 1.08, y + 0.02, 0.14, 0.14, 29, faceCols(dim(mat('iron'))), 0);
+      smoke(ctx, ...iso(x + 1.15, y + 0.09, 30), t, 0.75);
+      for (const [u, z] of [[1.35, 0], [1.62, 0], [1.48, 4]]) {
+        box(ctx, x + u, y + 0.55, 0.24, 0.34, 4, faceCols(dim('#d8c48a')), z);
+      }
+      break;
+    }
+    default: { // ('warehouse': Yokohama red-brick bonded warehouse with stone quoins & iron shutters)
+      walls(ctx, x, y + 0.1, 1.55, 0.95, 0, 19, 'brick', { posts: false });
+      box(ctx, x - 0.02, y + 0.08, 1.59, 0.99, 1.3, faceCols(dim(mat('mortar'))), 10);
+      for (const u of [0.22, 0.7, 1.16]) {
+        quadOnY(ctx, y + 1.055, x + u, x + u + 0.22, 0, 8, dim(mat('iron')));
+        quadOnY(ctx, y + 1.055, x + u + 0.02, x + u + 0.2, 12, 16.5, win);
+      }
+      roof(ctx, [x, y + 0.1, x + 1.55, y + 1.05], 19, 8, 0.12, 'tile');
+      for (const u of [0.3, 0.85]) box(ctx, x + u, y + 1.16, 0.3, 0.24, 4.2, faceCols(dim('#c69c68')));
+      break;
+    }
+  }
+}
+
 /** One works at (x, y) on the map (its top corner; about 2 by 1.7 squares), of kind, for era. */
 function drawWorks(ctx, x, y, kind, era, t = 0, seed = 0) {
+  if (era === 'meiji') return drawMeijiWorks(ctx, x, y, kind, t);
   const edo = era === 'edo';
   switch (kind) {
     case 'dyers': { // (a long shed, and cloth hung to dry from tall poles, in the dyes)
@@ -108,9 +179,31 @@ function drawWorks(ctx, x, y, kind, era, t = 0, seed = 0) {
 const worksOf = (p, era) => KINDS[era][hash(String(p.key || '')) % KINDS[era].length];
 const worksAt = (p) => [p.ox + 0.15, p.oy + 4.65];
 
-/** What stands in an era's estate, for City's estate decor d: kura rows, carts and goods (Edo); stalls, awnings, mats (Sengoku). */
+/** What stands in an era's estate, for City's estate decor d: Meiji's foreign-settlement bund; Edo's kura rows; Sengoku's stalls. */
 function estateDecor(ctx, d, era) {
   const { gx, gy } = d;
+  if (era === 'meiji') {
+    // M42: foreign settlement bund — cast-iron gas lamps & treaty flags, horse dray wagons, red-brick godowns & white hongs
+    if (d.type === 'flood') {
+      const [x, y] = iso(gx, gy);
+      ctx.fillStyle = dim(mat('iron')); ctx.fillRect(x - 0.8, y - 24, 1.6, 24);
+      poly(ctx, [[x + 0.8, y - 23], [x + 9, y - 21], [x + 9, y - 16], [x + 0.8, y - 17]], dim('#1d4e89'));
+      if (night()) glow(ctx, x, y - 22, 24, alpha(mat('lampLight'), 0.52 * darkness()));
+      return;
+    }
+    if (d.type === 'lorry') {
+      packhorse(ctx, gx + 0.28, gy, d.along === 'x' ? 'E' : 'S', '#5c3d28');
+      box(ctx, gx - 0.26, gy - 0.16, 0.48, 0.32, 2.2, faceCols(dim('#7a5838')), 4);
+      for (const v of [-0.16, 0.16]) { const [wx, wy] = iso(gx - 0.04, gy + v, 3); ellipse(ctx, wx, wy, 2.6, 3.4, dim(mat('iron'))); }
+      return box(ctx, gx - 0.18, gy - 0.11, 0.32, 0.22, 4.2, faceCols(dim('#c89f68')), 6.2);
+    }
+    const hong = hash2(gx, gy) < 0.42;
+    walls(ctx, gx - 0.36, gy - 0.34, 0.72, 0.62, 0, 16, hong ? 'stucco' : 'brick', { posts: false });
+    box(ctx, gx - 0.38, gy - 0.36, 0.76, 0.66, 1.2, faceCols(dim(mat('mortar'))), 9);
+    quadOnY(ctx, gy + 0.285, gx - 0.2, gx + 0.2, 10.5, 14.5, night() ? mat('shoji') : dim(mat('glass')));
+    roof(ctx, [gx - 0.36, gy - 0.34, gx + 0.36, gy + 0.28], 16, 6.5, 0.1, 'tile');
+    return box(ctx, gx + 0.08, gy + 0.35, 0.24, 0.2, 3.6, faceCols(dim('#c69c68')));
+  }
   if (d.type === 'flood') { // (a lantern post at the bays' corner, in place of a floodlight)
     const [x, y] = iso(gx, gy);
     ctx.fillStyle = dim(mat('pole')); ctx.fillRect(x - 0.7, y - 18, 1.4, 18);

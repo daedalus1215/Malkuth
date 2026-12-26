@@ -11,14 +11,15 @@ import { landKnown, builtAt, townAt } from '../../townflow/country.js';
 
 const STEP = 0.25; // (how finely along a row: round its bends)
 
-/** Whether row y's banks are stone in era: beside a ward (either era), or a suburb too (Edo). */
+/** Whether row y's banks are stone in era: beside a ward (any era), or a suburb too (Edo and Meiji). */
 function stoneAt(y, era) {
-  if (!landKnown()) return era === 'edo'; // (no land known: all of it town)
+  const urban = era === 'edo' || era === 'meiji';
+  if (!landKnown()) return urban; // (no land known: all of it town)
   const x = centreAt(y + 0.5);
   for (const side of [-1, 1]) {
     const nx = x + side * CELL; // (the cell beside the river's, this side)
     if (townAt(nx, y)) return true;
-    if (era === 'edo' && builtAt(nx, y) != null) return true;
+    if (urban && builtAt(nx, y) != null) return true;
   }
   return false;
 }

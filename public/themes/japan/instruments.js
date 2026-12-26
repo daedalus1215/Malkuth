@@ -487,8 +487,229 @@ function roar(a, t, len, v, out, r, f = 480) {
   }
 }
 
+// ---------- Meiji's brass, reed, violin, street drums and machines (M36, M59, M60) ----------
+
+const BRASS = {
+  cornet: { harm: [1, 0.88, 0.72, 0.52, 0.36, 0.22, 0.12, 0.06], open: [2.3, 5.2], att: 0.026, rel: 0.06, vib: [5.4, 14, 0.24], lip: -35 },
+  bugle: { harm: [1, 0.96, 0.86, 0.68, 0.5, 0.35, 0.22, 0.14], open: [2.6, 6.4], att: 0.014, rel: 0.05, vib: [5.8, 10, 0.28], lip: -25 },
+  rappa: { harm: [1, 0.78, 0.94, 0.56, 0.66, 0.36, 0.24], open: [2.4, 5.8], att: 0.012, rel: 0.04, vib: [6.0, 8, 0.2], lip: -40, formant: 1380 },
+};
+const BRASS_WAVES = new WeakMap();
+function brassWave(a, kind) {
+  let m = BRASS_WAVES.get(a);
+  if (!m) BRASS_WAVES.set(a, (m = new Map()));
+  if (!m.has(kind)) {
+    const h = BRASS[kind].harm;
+    m.set(kind, a.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h])));
+  }
+  return m.get(kind);
+}
+/** A blown brass note on kind ('cornet' | 'bugle' | 'rappa') at t for dur seconds, vel loud, into out. */
+function brass(a, t, midi, dur, vel, kind, out, o = {}) {
+  const P = BRASS[kind] || BRASS.cornet;
+  const f = hz(midi);
+  const hold = Math.max(P.att, dur - 0.02);
+  const end = t + hold + P.rel + 0.05;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vel * (o.acc ? 1.25 : 1), t + P.att);
+  g.gain.setValueAtTime(vel * 0.88, t + hold);
+  g.gain.linearRampToValueAtTime(0, t + hold + P.rel);
+  const bell = a.createBiquadFilter();
+  bell.type = 'lowpass';
+  bell.Q.value = 1.4;
+  bell.frequency.setValueAtTime(Math.min(12000, f * P.open[0]), t);
+  bell.frequency.exponentialRampToValueAtTime(Math.min(14000, f * P.open[1]), t + P.att + 0.02);
+  bell.frequency.exponentialRampToValueAtTime(Math.min(12000, f * (P.open[0] + 1.1)), t + hold + P.rel);
+  const dst = P.formant ? chain(a, out, [['peaking', P.formant, 2.2, 4.5]]) : out;
+  g.connect(bell).connect(dst);
+  const tone = osc(a, brassWave(a, kind), f, t, end, g);
+  tone.detune.setValueAtTime(o.scoop ? -130 : P.lip, t);
+  tone.detune.linearRampToValueAtTime(0, t + (o.scoop ? 0.14 : 0.04));
+  if (o.fall) {
+    tone.detune.setValueAtTime(0, t + hold - 0.04);
+    tone.detune.linearRampToValueAtTime(-240, t + hold + P.rel);
+  }
+  if (dur > 0.32) {
+    const [rate, depth, delay] = P.vib;
+    const lfo = osc(a, 'sine', rate, t, end, null);
+    const d = a.createGain();
+    d.gain.setValueAtTime(0, t);
+    d.gain.setValueAtTime(0, t + Math.min(delay, hold * 0.5));
+    d.gain.linearRampToValueAtTime(depth * (o.vib ? 1.5 : 0.8), t + Math.min(delay + 0.25, hold));
+    lfo.connect(d).connect(tone.detune);
+  }
+  hiss(a, t, 0.03, vel * 0.12, dst, [['bandpass', Math.min(f * 3, 7000), 1.8]]);
+}
+
+const CLARINET_HARM = [1, 0.1, 0.82, 0.08, 0.54, 0.06, 0.32, 0.04, 0.18];
+const REED_WAVES = new WeakMap();
+/** A jinta street-band clarinet note at t for dur seconds, vel loud, into out. */
+function clarinet(a, t, midi, dur, vel, out, o = {}) {
+  let w = REED_WAVES.get(a);
+  if (!w) REED_WAVES.set(a, (w = a.createPeriodicWave(new Float32Array(CLARINET_HARM.length + 1), new Float32Array([0, ...CLARINET_HARM]))));
+  const f = hz(midi);
+  const att = 0.024, rel = 0.055;
+  const hold = Math.max(att, dur - 0.02);
+  const end = t + hold + rel + 0.04;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vel * (o.acc ? 1.2 : 1), t + att);
+  g.gain.setValueAtTime(vel * 0.9, t + hold);
+  g.gain.linearRampToValueAtTime(0, t + hold + rel);
+  const woody = chain(a, out, [['peaking', 1480, 1.4, 3], ['lowpass', 4800, 0.7]]);
+  g.connect(woody);
+  const tone = osc(a, w, f, t, end, g);
+  tone.detune.setValueAtTime(o.scoop ? -90 : -16, t);
+  tone.detune.linearRampToValueAtTime(0, t + (o.scoop ? 0.12 : 0.04));
+  if (dur > 0.4) {
+    const lfo = osc(a, 'sine', 5.2, t, end, null);
+    const d = a.createGain();
+    d.gain.setValueAtTime(0, t);
+    d.gain.linearRampToValueAtTime(o.vib ? 14 : 7, t + Math.min(0.3, hold));
+    lfo.connect(d).connect(tone.detune);
+  }
+  noise(a, t, hold + rel).connect(chain(a, amp(a, g, 0.05), [['bandpass', 2200, 2]]));
+}
+
+/** A Meiji street-enka solo violin note at t for dur seconds, vel loud, into out. */
+function violin(a, t, midi, dur, vel, out, o = {}) {
+  const f = hz(midi);
+  const att = 0.085, rel = 0.14;
+  const hold = Math.max(att, dur - 0.02);
+  const end = t + hold + rel + 0.05;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vel * (dur > 1 ? 0.82 : 1), t + att);
+  if (dur > 1) {
+    g.gain.linearRampToValueAtTime(vel, t + hold * 0.52);
+    g.gain.linearRampToValueAtTime(vel * 0.84, t + hold);
+  } else g.gain.setValueAtTime(vel * 0.9, t + hold);
+  g.gain.linearRampToValueAtTime(0, t + hold + rel);
+  const boxBody = chain(a, out, [
+    ['highpass', 180, 0.7],
+    ['peaking', 290, 2.1, 4],
+    ['peaking', 540, 1.7, 3.5],
+    ['peaking', 2450, 1.4, 2.5],
+    ['lowpass', 5200, 0.7],
+  ]);
+  g.connect(boxBody);
+  const lfo = osc(a, 'sine', 5.6, t, end, null);
+  const vibG = a.createGain();
+  vibG.gain.setValueAtTime(0, t);
+  vibG.gain.setValueAtTime(0, t + Math.min(0.18, hold * 0.4));
+  vibG.gain.linearRampToValueAtTime(o.vib ? 22 : 13, t + Math.min(0.45, hold));
+  lfo.connect(vibG);
+  for (const [det, k] of [[-2.5, 0.55], [2.5, 0.45]]) {
+    const s = osc(a, 'sawtooth', f, t, end, amp(a, g, k));
+    s.detune.setValueAtTime(det + (o.scoop ? -135 : -18), t);
+    s.detune.linearRampToValueAtTime(det, t + (o.scoop ? 0.19 : 0.06));
+    if (o.fall) {
+      s.detune.setValueAtTime(det, t + hold - 0.05);
+      s.detune.linearRampToValueAtTime(det - 180, t + hold + rel);
+    }
+    vibG.connect(s.detune);
+  }
+  noise(a, t, hold + rel).connect(chain(a, amp(a, g, 0.045), [['bandpass', 2900, 2.2]])); // bow rosin
+}
+
+/** Jinta marching snare drum: 'tap', 'rim' or 'roll' (a crisp 3-stroke ruff). */
+function snare(a, t, v, out, hit = 'tap') {
+  if (hit === 'roll') {
+    snare(a, t, v * 0.45, out, 'tap');
+    snare(a, t + 0.045, v * 0.65, out, 'tap');
+    snare(a, t + 0.09, v, out, 'tap');
+    return;
+  }
+  for (const [f0, k, dec] of [[192, 0.45, 0.11], [308, 0.3, 0.07]]) {
+    const o = osc(a, 'sine', f0 * 1.18, t, t + dec + 0.03, strike(a, out, t, v * k, dec, 0.0015));
+    o.frequency.exponentialRampToValueAtTime(f0, t + 0.025);
+  }
+  hiss(a, t, 0.13, v * 0.65, out, [['bandpass', 2400, 0.8], ['highpass', 1400, 0.7]]);
+}
+
+/** Jinta street bass drum, optionally with its top-mounted small brass cymbal ('cym'). */
+function bassdrum(a, t, v, out, hit = 'boom') {
+  const o = osc(a, 'sine', 86, t, t + 0.38, strike(a, out, t, v * 0.7, 0.32, 0.003));
+  o.frequency.exponentialRampToValueAtTime(48, t + 0.08);
+  osc(a, 'sine', 124, t, t + 0.16, strike(a, out, t, v * 0.25, 0.13, 0.002));
+  hiss(a, t, 0.04, v * 0.28, out, [['lowpass', 900, 0.8]]);
+  if (hit === 'cym') {
+    modes(a, t, 1480, [[1, 0.7, 0.22], [1.73, 0.55, 0.18], [2.87, 0.4, 0.14], [4.19, 0.25, 0.1]], v * 0.09, out, 0.001);
+    hiss(a, t, 0.18, v * 0.26, out, [['highpass', 5200, 0.7]]);
+  }
+}
+
+/** Meiji shop counter desk bell: a bright brass dome struck by its plunger. */
+function deskBell(a, t, f, v, out) {
+  modes(a, t, f, [[1, 1, 1.45, 1.4], [2.39, 0.52, 0.85, 2.2], [4.13, 0.26, 0.42], [6.27, 0.12, 0.2]], v * 0.14, out, 0.001);
+  hiss(a, t, 0.006, v * 0.18, out, [['highpass', 4200, 0.7]]);
+}
+
+/** Electromagnetic Morse telegraph sounder: sharp brass armature down-click and spring up-clack. */
+function telegraph(a, t, v, out) {
+  modes(a, t, 2380, [[1, 1, 0.032], [1.84, 0.55, 0.02], [3.1, 0.3, 0.012]], v * 0.26, out, 0.0005);
+  hiss(a, t, 0.007, v * 0.48, out, [['bandpass', 2600, 1.4]]);
+  const up = t + 0.058;
+  modes(a, up, 1790, [[1, 0.85, 0.028], [1.92, 0.45, 0.018]], v * 0.22, out, 0.0005);
+  hiss(a, up, 0.006, v * 0.38, out, [['bandpass', 1900, 1.4]]);
+}
+
+/** Multi-chime brass steam whistle (falling for error, steady for river steamer, train or mill). */
+function steamWhistle(a, t, f, dur, v, out, { fall = false, chord = [1, 1.22, 1.49] } = {}) {
+  const end = t + dur;
+  const env = a.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(v * 0.22, t + 0.035);
+  env.gain.setValueAtTime(v * 0.2, Math.max(t + 0.04, end - 0.08));
+  env.gain.linearRampToValueAtTime(0, end + 0.08);
+  const filt = chain(a, out, [['lowpass', 4600, 0.7]]);
+  env.connect(filt);
+  for (const [i, r] of chord.entries()) {
+    const o = osc(a, i === 0 ? 'triangle' : 'sawtooth', f * r * 0.96, t, end + 0.1, amp(a, env, i === 0 ? 1 : 0.45));
+    o.frequency.exponentialRampToValueAtTime(f * r, t + 0.04);
+    if (fall) {
+      o.frequency.setValueAtTime(f * r, t + dur * 0.42);
+      o.frequency.exponentialRampToValueAtTime(f * r * 0.72, end + 0.06);
+    }
+  }
+  noise(a, t, dur + 0.08).connect(chain(a, amp(a, env, 0.65), [['bandpass', f * 1.8, 1.6]]));
+}
+
+/** Steam pump or tank-engine cylinder exhaust chuff. */
+function steamChuff(a, t, v, out, len = 0.1) {
+  hiss(a, t, len, v * 0.42, out, [['bandpass', 780, 1.1], ['lowpass', 2200, 0.7]], 0.008);
+}
+
+/** Twin-chamber pea police whistle (junsa): beating high pipes modulated by the spinning cork pea. */
+function policeWhistle(a, t, dur, v, out) {
+  const end = t + dur;
+  const env = a.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(v * 0.16, t + 0.018);
+  env.gain.setValueAtTime(v * 0.15, Math.max(t + 0.02, end - 0.04));
+  env.gain.linearRampToValueAtTime(0, end + 0.04);
+  env.connect(out);
+  const pea = osc(a, 'sine', 27, t, end + 0.05, null);
+  pea.connect(amp(a, env.gain, v * 0.055));
+  for (const ff of [2820, 3110]) {
+    const o = osc(a, 'sine', ff * 0.97, t, end + 0.05, env);
+    o.frequency.linearRampToValueAtTime(ff, t + 0.025);
+  }
+  noise(a, t, dur + 0.04).connect(chain(a, amp(a, env, 0.4), [['bandpass', 3000, 2.2]]));
+}
+
+/** Tokyo noon cannon (don, 1871): sharp muzzle crack, deep chest boom and rolling gunpowder echo. */
+function noonGun(a, t, v, out) {
+  hiss(a, t, 0.035, v * 0.95, out, [['highpass', 950, 0.7]]);
+  hiss(a, t, 0.85, v * 0.85, out, [['lowpass', 260, 0.8]], 0.004);
+  const o = osc(a, 'sine', 96, t, t + 0.65, strike(a, out, t, v * 0.75, 0.58, 0.003));
+  o.frequency.exponentialRampToValueAtTime(34, t + 0.35);
+}
+
 export {
   hz, amp, strike, osc, chain, hiss, modes, echo, body, pluckString, blow, STR, FL,
   taiko, ka, shime, tsuzumi, kane, hyoshigi, rin, bonsho, hansho, furin, suzu, umasuzu,
   horagai, shout, creak, lap, hoof, shot, thud, geta, kanabo, crackle, roar,
+  brass, clarinet, violin, snare, bassdrum, deskBell, telegraph, steamWhistle, steamChuff, policeWhistle, noonGun,
 };

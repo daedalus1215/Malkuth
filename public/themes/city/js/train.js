@@ -289,8 +289,12 @@ function drawCar(ctx, c, P, lo, hi, t, moving) {
   return { x0: sx - 26, y0: sy - 24, x1: sx + 26, y1: sy + 12 };
 }
 
+let TRAIN_STYLE = null; // (an era sheet's train, shed, buffers and crossing art; null: City's)
+const useTrainArt = (style = null) => { TRAIN_STYLE = style; };
+
 /** The trains on the lines, as things for the world to draw at their depth: [{ d, line, draw(ctx, t) -> hit }]. */
 function trainItems() {
+  const carFn = TRAIN_STYLE?.car || drawCar;
   const out = [];
   for (const line of lines()) {
     const T = TRAINS.get(line.id);
@@ -304,7 +308,7 @@ function trainItems() {
       const [cx, cy] = [(back[0] + front[0]) / 2, (back[1] + front[1]) / 2];
       const m = Math.hypot(front[0] - back[0], front[1] - back[1]) || 1;
       const P = { cx, cy, ux: (front[0] - back[0]) / m, uy: (front[1] - back[1]) / m };
-      out.push({ d: cx + cy, line, draw: (ctx, t) => drawCar(ctx, c, P, lo - rc, hi - rc, t, T.run) });
+      out.push({ d: cx + cy, line, draw: (ctx, t) => carFn(ctx, c, P, lo - rc, hi - rc, t, T.run) });
     }
   }
   return out;
@@ -419,6 +423,9 @@ function rrect(ctx, x, y, w, h, fill) {
 
 /** What stands by the lines, for the world to draw at its depth: [{ d, line, draw(ctx, t) -> hit (a shed's) or null }]. */
 function lineItems() {
+  const shedFn = TRAIN_STYLE?.shed || drawShed;
+  const bufFn = TRAIN_STYLE?.buffers || drawBuffers;
+  const barFn = TRAIN_STYLE?.barrier || drawBarrier;
   const out = [];
   for (const line of lines()) {
     const { squares, segs } = line;
@@ -428,14 +435,15 @@ function lineItems() {
       const big = squares.length >= MIN_TRAIN;
       for (const [at, side] of ends) {
         out.push({ d: at[0] + at[1] + 1, line, draw: (ctx) => {
-          if (big) drawShed(ctx, at, side); else drawBuffers(ctx, at, side);
+          if (big) shedFn(ctx, at, side); else bufFn(ctx, at, side);
           const [x, y] = iso(at[0] + 0.5, at[1] + 0.5);
           return big ? { x0: x - 32, y0: y - 16 - 30, x1: x + 32, y1: y + 16 } : null;
         } });
       }
     }
     for (const c of line.crossings) {
-      for (const b of barrierOf(c)) out.push({ d: b.post[0] + b.post[1], line, draw: (ctx, t) => { drawBarrier(ctx, b, armOf(c.id), closed(c.id), t); return null; } });
+      const bars = barrierOf(c);
+      bars.forEach((b, idx) => out.push({ d: b.post[0] + b.post[1], line, draw: (ctx, t) => { barFn(ctx, b, armOf(c.id), closed(c.id), t, idx); return null; } }));
     }
   }
   return out;
@@ -445,6 +453,6 @@ function lineItems() {
 const resetTrains = () => { TRAINS.clear(); ARMS.clear(); SHUT.clear(); };
 
 export { SPEED, PICKUP, DOOR, FIRST, GAP, APPROACH, CLEAR, ARM_S, MOST_WAGONS, LOCO, WAGON, COUPLE, wagonsFor, gapFor, makeUp, TRAINS, ARMS,
-  stepTrains, armOf, closed, closedCrossings, trainOf, obox, oside, trainItems, lineItems, barrierOf, drawShed, drawBuffers, resetTrains };
+  stepTrains, armOf, closed, closedCrossings, trainOf, obox, oside, trainItems, lineItems, barrierOf, drawShed, drawBuffers, resetTrains, useTrainArt };
 
 onWear(() => { TRAINS.clear(); ARMS.clear(); SHUT.clear(); AT_WORK = 0; NOW = 0; }); // (worn again: no trains out, every barrier up)
