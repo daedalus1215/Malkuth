@@ -10,6 +10,7 @@ import { LOOKS } from '../../townflow/does.js';
 import { stopSays, yardSays, plural, working, join } from '../city/js/does.js';
 import { REACH } from '../city/js/infra.js';
 import { PYLON_REACH, SUB_REACH } from '../city/js/power.js';
+import { lotPower } from '../../townflow/power.js';
 
 const BENCH = 4; // (the figures a teahouse seats on its bench: build.js draws no more)
 const wards = (n) => plural(n, 'ward');
@@ -130,6 +131,10 @@ const EDO = {
     },
   },
   noh: BOTH.noh, // (Sengoku's own, as Edo draws it)
+  gyunabe: {
+    does: 'Its garden teahouse steams and welcomes guests while agents are at work, and goes quiet when they stop.',
+    now: (id, live) => (live.busy() ? `busy: ${working(live.busy())}` : 'quiet: no agents at work'),
+  },
 };
 
 const SENGOKU_KAGO = { ...KAGO, places: 'kago stands and inns' };
@@ -163,6 +168,139 @@ const SENGOKU = {
   bathhouse: BOTH.bathhouse, // (Edo's own, as Sengoku draws it)
 };
 
-const DOES = { edo: EDO, sengoku: SENGOKU };
+// ---------- Meiji's electric grid, narrow-gauge railway and bunmei kaika pieces (M24–M27, M45–M46) ----------
 
-export { DOES };
+function electricSourcesSaid(feeds, self = null) {
+  const parts = [];
+  const coal = feeds.filter((s) => s.kind === 'nuclear').length;
+  if (coal) parts.push(coal === 1 ? 'the coal power station' : `${coal} coal power stations`);
+  const arcs = feeds.filter((s) => s.kind === 'turbine').length;
+  if (arcs) parts.push(plural(arcs, 'arc lamp tower'));
+  for (const s of feeds.filter((x) => x.kind === 'station')) {
+    parts.push(s.id === self ? 'its own mill dynamo' : `${s.name || 'a ward'}'s mill dynamo`);
+  }
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
+}
+
+function wireSays(kind, id, live) {
+  const L = live.line(id);
+  if (!L?.feeds.length) return 'no current on its wires: join it to a coal power station or an arc lamp tower';
+  const n = L.lots.length;
+  const reach = kind === 'electricpole'
+    ? `an electric pole on it within ${PYLON_REACH} squares of a ward's edge`
+    : `a brick transformer house on it within ${SUB_REACH} squares of a ward's edge`;
+  return `from ${electricSourcesSaid(L.feeds)}: ${n ? `its wires light ${wards(n)}` : `${reach} gives that ward electric bulbs and an arc lamp`}`;
+}
+
+/** What a Meiji ward's card says of its electric light supply (M45). */
+function powerSaysMeiji(key) {
+  const P = lotPower(key);
+  if (!P.on) {
+    return {
+      on: false, live: false,
+      says: `Off the electric grid: an electric pole within ${PYLON_REACH} squares of its edge, or a brick transformer house within ${SUB_REACH}, on a line to a coal power station or arc lamp tower, lights electric bulbs in its windows and an arc lamp at its door`,
+    };
+  }
+  const from = electricSourcesSaid(P.feeds, key);
+  if (!P.via.length) {
+    return P.live ? { on: true, live: true, says: 'Lit by its own mill dynamo' }
+      : { on: true, live: false, says: 'Unlit now: its mill dynamo runs while its agent works' };
+  }
+  if (P.live) return { on: true, live: true, says: `On the electric grid: fed by ${from}` };
+  return { on: true, live: false, says: `On the electric grid, but unlit now: fed by ${from} (arc lamp towers generate while agents work)` };
+}
+
+const MEIJI_OMNIBUS = { one: 'horse omnibus', many: 'horse omnibuses', places: 'omnibus stands and railway stations' };
+const wires = (n) => `${n} line${n === 1 ? '' : 's'}`;
+
+const MEIJI = {
+  omnibusstand: {
+    does: 'A two-horse omnibus comes along the macadam street it faces and pulls in here for a few seconds, then the next a little later.',
+    now: stopSays(MEIJI_OMNIBUS),
+  },
+  kiosk: LOOKS,
+  coffeehouse: {
+    does: `A figure sits at its table for each agent at work, up to ${BENCH}, and gets up and goes when its agent stops.`,
+    now: benchSays,
+  },
+  flowergarden: LOOKS,
+  cranefountain: LOOKS,
+  ironbridge: LOOKS,
+  gyunabe: {
+    does: 'Its beef-hotpot kitchen flue steams while agents are at work, thicker and higher the more there are, and goes quiet when they stop.',
+    now: (id, live) => (live.busy() ? `steaming: ${working(live.busy())}` : 'no steam: no agents at work'),
+  },
+  firewatch: LOOKS,
+  railstation: {
+    does: 'Its departures board lists your agents, those calling for you first, then those at work (zoom in to read it); and the horse omnibus stops at it, as at an omnibus stand.',
+    now: (id, live) => join(boardSays('calling for you')(id, live), stopSays(MEIJI_OMNIBUS)(id, live)),
+  },
+  kokugikan: 'Its crowd under the great dome rises and cheers when an agent finishes or a ward earns a landmark.',
+  dyeworks: { does: LOOKS, now: () => 'turn it for its dyed cloth in the next aniline colour' },
+  bricklayers: {
+    does: 'Its red-brick walls rise in bamboo scaffolding and its masons work while agents are at work, and one stands by while none is.',
+    now: (id, live) => (live.busy() ? `busy: ${working(live.busy())}` : 'quiet: no agents at work'),
+  },
+  gasholder: 'Its iron gas bell rises inside its red-brick guide piers as more agents are at work, and settles as they stop.',
+  goodsyard: {
+    does: 'Horse wagons call from the street it faces to load crates and bales, more often while agents are at work.',
+    now: yardSays({ many: 'horse wagons', loading: 'a horse wagon is loading at it' }),
+  },
+  narrowgauge: {
+    does: 'A 3′6″ narrow-gauge railway laid a square at a time across the lawns and over streets (with a keeper\'s hut and hand-lowered bar); a line of six squares or more runs a tank-engine goods train.',
+    now: (id, live) => {
+      const { line, train } = live.train(id);
+      if (!line) return '';
+      if (!train) return `${plural(line.squares.length, 'square')}: lay ${6 - line.squares.length} more for a tank-engine train`;
+      const xing = line.crossings.length ? `, ${plural(line.crossings.length, 'level crossing')}` : '';
+      return train.running
+        ? `tank engine running with ${plural(train.wagons, 'wooden wagon')}${xing}`
+        : `next tank engine in ${train.due}s (${plural(train.wagons, 'wooden wagon')})${xing}`;
+    },
+  },
+  electricpole: {
+    does: `Carries electric light: poles within ${REACH} squares string overhead copper wires together, and a ward within ${PYLON_REACH} squares of one, on a line from a coal power station or arc lamp tower, gets electric bulbs and an arc lamp at its door.`,
+    now: (id, live) => {
+      const n = live.links(id);
+      return join(
+        n ? `strung to ${n === 1 ? 'one neighbour' : `${n} neighbours`}` : `unstrung: put another electric pole, a transformer house or a coal power station within ${REACH} squares`,
+        wireSays('electricpole', id, live),
+      );
+    },
+  },
+  arclamp: {
+    does: `Shines brighter the more agents are at work, and feeds current into an electric pole within ${REACH} squares while agents work.`,
+    now: (id, live) => {
+      const L = live.line(id);
+      const n = live.fed(id);
+      const gridLine = !L?.linked ? `off the wires: an electric pole within ${REACH} squares takes its current`
+        : n ? `on the wires: lights ${wards(n)}` : 'on the wires, but its line reaches no ward';
+      return join(live.busy() ? `shining bright: ${working(live.busy())}` : 'dim: no agents at work', gridLine);
+    },
+  },
+  transformer: {
+    does: `Electric poles within ${REACH} squares bring overhead wires into its bushings, and a ward within ${SUB_REACH} squares of it, on a live line, gets electric bulbs in its windows and an arc lamp at its door.`,
+    now: (id, live) => {
+      const n = live.links(id);
+      return join(n ? `${wires(n)} in` : `no wires in: put an electric pole within ${REACH} squares of it`, wireSays('transformer', id, live));
+    },
+  },
+  coalplant: {
+    does: `Always generates electric power: electric poles within ${REACH} squares carry its current to the wards, and its twin brick chimneys smoke harder the more agents are at work.`,
+    now: (id, live) => {
+      const n = live.links(id);
+      const fed = live.fed(id);
+      return join(
+        `twin chimneys smoking ${live.busy() ? 'hard' : 'lightly'}: ${working(live.busy())}`,
+        n ? `${wires(n)} out` : '',
+        fed ? `lights ${wards(fed)}` : `lights no wards yet: string electric poles from it to within ${PYLON_REACH} squares of one`,
+      );
+    },
+  },
+  bathhouse: BOTH.bathhouse,
+  noh: BOTH.noh,
+};
+
+const DOES = { edo: EDO, sengoku: SENGOKU, meiji: MEIJI };
+
+export { DOES, powerSaysMeiji };
