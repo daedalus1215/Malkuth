@@ -12,9 +12,10 @@ const { LADDER, drawPagoda } = await import('../public/themes/japan/pagoda.js');
 const { stepOf } = await import('../public/townflow/ladder.js');
 const { default: EDO } = await import('../public/themes/japan/edo.js');
 const { default: SENGOKU } = await import('../public/themes/japan/sengoku.js');
+const { default: MEIJI } = await import('../public/themes/japan/meiji.js');
 
-for (const [sheet, share] of [[EDO, 1 / 12], [SENGOKU, 1 / 4]]) {
-  test(`${sheet.label}: the pagoda ${share === 1 / 4 ? '1 in 4' : '1 in 12'} over many seeds, never two side by side`, () => {
+for (const [sheet, share, label] of [[EDO, 1 / 12, '1 in 12'], [SENGOKU, 1 / 4, '1 in 4'], [MEIJI, 1 / 16, '1 in 16']]) {
+  test(`${sheet.label}: the pagoda ${label} over many seeds, never two side by side`, () => {
     const L = eraLooks(sheet);
     let n = 0;
     let p = 0;
@@ -51,7 +52,7 @@ test('one ladder in both: five tiers at 0, 30K, 70K, 130K and 250K; it draws at 
   }
 });
 
-for (const sheet of [EDO, SENGOKU]) test(`${sheet.label}: neighbours on a ward never match, kind or crown, over many wards`, () => {
+for (const sheet of [EDO, SENGOKU, MEIJI]) test(`${sheet.label}: neighbours on a ward never match, kind or crown, over many wards`, () => {
   const L = eraLooks(sheet);
   for (let w = 0; w < 300; w++) {
     let last = null;
