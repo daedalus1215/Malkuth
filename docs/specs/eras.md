@@ -128,7 +128,7 @@ From *Japan/Asia's arc* ([#98](https://github.com/daedalus1215/Malkuth/issues/98
 | **Heian** | `heian` | `asia.heian` | 794–1185 | future |
 | **Sengoku** | `sengoku` | `japan.sengoku` (legacy) | 1576–1615 | built |
 | **Edo** | `edo` | `japan.edo` (legacy) | 1603–1868 | built; default |
-| **Meiji** | `meiji` | `asia.meiji` | 1868–1912 | first new era to build |
+| **Meiji** | `meiji` | `asia.meiji` | 1868–1912 | built (first new Asia era; docs/grills/asia-meiji.md) |
 | **Shōwa** | `showa` | `asia.showa` | 1926–1989 | future |
 | **Modern** | `modern` | `asia.modern` | today | future |
 | **Futuristic** | `futuristic` | `asia.futuristic` | far ahead | future |
