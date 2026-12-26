@@ -113,7 +113,7 @@ function shown() {
 /** What's built, seen again as the worn sheet shows it (a sheet's put on). */
 const reshow = () => changed();
 const TAKEN = STORE.taken;
-const laid = (kind) => !!KINDS[kind]?.laid; // (laid a square at a time, not put up: the railway's track)
+const laid = (kind) => !!KINDS[ruleOf(kind)]?.laid; // (laid a square at a time, not put up: the railway's track, or an era's counterpart)
 /** Whether item ({ kind } or { id }) is laid by dragging, a run of squares (the world's laysItem). */
 const laysItem = (item) => laid(item?.id ? ITEMS.get(item.id)?.kind : item?.kind);
 
@@ -453,9 +453,10 @@ const removeItems = (ids) => STORE.removeMany(ids);
  * up: takes up the squares of it tiles found instead (a Ctrl-drag's): their ids.
  */
 function layItems(item, tiles, { up = false } = {}) {
-  if (!laid(item?.kind)) return [];
+  const rule = ruleOf(item?.kind);
+  if (!laid(rule)) return [];
   if (up) {
-    const ids = (tiles || []).filter((t) => t.ok && t.id && ITEMS.get(t.id)?.kind === item.kind).map((t) => t.id);
+    const ids = (tiles || []).filter((t) => t.ok && t.id && ITEMS.get(t.id)?.kind === rule).map((t) => t.id);
     return ids.length && removeItems(ids) ? ids : [];
   }
   const todo = (tiles || []).filter((t) => t.ok && !occupied().has(sq(t.at[0], t.at[1])));
@@ -498,7 +499,8 @@ function itemInfo(id) {
   if (K.laid) { // (a square of track: and the line it's on, every square of it, end to end; what its card says of its train)
     const run = (lineAt(...it.at)?.ids || [id]).map((w) => ITEMS.get(w)).filter(Boolean);
     const price = priceOf(it.kind);
-    return { id, kind: it.kind, title: titleOf(it.kind), price, ride: false, takings: Math.floor(takenBy(price, sinceOf(it), now)), rate: rateBy(price, sinceOf(it), now),
+    const title = it.art ? shownBy().nameOf(STORE.items.get(id), worn()?.id || CITY) : titleOf(it.kind);
+    return { id, kind: it.kind, title, price, ride: false, takings: Math.floor(takenBy(price, sinceOf(it), now)), rate: rateBy(price, sinceOf(it), now),
       laid: true, ...does, says: said?.now?.(id, LIVE) || '', run: { n: run.length, price: run.length * price, takings: Math.floor(run.reduce((n, w) => n + takenBy(price, sinceOf(w), now), 0)),
         rate: run.reduce((n, w) => n + rateBy(price, sinceOf(w), now), 0) } };
   }
@@ -510,7 +512,7 @@ function itemInfo(id) {
     ...does,
     ...(says ? { says } : {}) };
 }
-const turns = (kind) => !!KINDS[kind]?.turns;
+const turns = (kind) => !!KINDS[ruleOf(kind)]?.turns;
 /** Shows what you've built, or hides it for a view of the work alone. */
 function showItems(on) { if (HIDE === !on) return; HIDE = !on; changed(); }
 /** Whether a house, tree or street light at (gx, gy) stands where you've built (it gives way). */
