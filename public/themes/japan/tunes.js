@@ -172,6 +172,98 @@ const STONE = (() => {
   };
 })();
 
-const TUNES = [KANDA, RYOGOKU, BANNERS, STONE];
+// --- Meiji, by day (M60): "Ginza Brick Street" (jinta street band: cornet, clarinet, shinobue, snare, bassdrum),
+//     G yonanuki major: G A B D E (the pentatonic of Meiji shōka & jinta promenade bands), 2/4 at 112.
+const GINZA = (() => {
+  const CA = `D5/.5 E5/.5 G5/1 | A5/.5 G5/.5 E5/1 | D5/.5 E5/.5 G5/.5 A5/.5 | B5!/2~ |
+              A5/.5 B5/.5 D6!/1 | B5/.5 A5/.5 G5/1 | E5/.5 G5/.5 A5/.5 E5/.5 | G5/2~`;
+  const LA = `B4/.5 B4/.5 D5/1 | E5/.5 D5/.5 B4/1 | B4/.5 B4/.5 D5/.5 E5/.5 | G5/2~ |
+              E5/.5 G5/.5 B5/1 | G5/.5 E5/.5 D5/1 | B4/.5 D5/.5 E5/.5 B4/.5 | D5/2~`;
+  const SA = `r/2 | r/2 | D5/.5 E5/.5 G5/.5 A5/.5 | B5/2~ |
+              A5/.5 B5/.5 D6/1 | B5/.5 A5/.5 G5/1 | E5/.5 G5/.5 A5/.5 E5/.5 | G5/2~`;
+  const CB = `B5/1 A5/.5 G5/.5 | E5/1 D5/1 | E5/.5 G5/.5 A5/.5 B5/.5 | A5/2~ |
+              B5/.5 D6/.5 E6!/1 | D6/.5 B5/.5 A5/1 | G5/.5 A5/.5 B5/.5 A5/.5 | G5/2~`;
+  const LB = `G5/1 E5/.5 D5/.5 | B4/1 A4/1 | B4/.5 D5/.5 E5/.5 G5/.5 | E5/2~ |
+              G5/.5 B5/.5 B5/1 | A5/.5 G5/.5 E5/1 | D5/.5 E5/.5 G5/.5 D5/.5 | B4/2~`;
+  const CC = `D5/1 E5/1 | G5/1.5 E5/.5 | D5/.5 E5/.5 G5/.5 E5/.5 | D5/2~ |
+              E5/1 G5/1 | A5/1.5 G5/.5 | E5/.5 D5/.5 E5/.5 A5/.5 | G5/2~`;
+  return {
+    id: 'ginza', era: 'meiji', when: 'day', name: 'Ginza Brick Street', jp: '銀座煉瓦街',
+    scale: 'Yonanuki major on G', bpm: 112, beats: 2, steps: 8, wet: 0.2, gain: 0.68,
+    form: ['intro', 'A', 'A', 'B', 'C', 'A', 'B', 'end'],
+    sections: {
+      intro: {
+        snare: 'R...S.s. | S.s.S.s. | S.s.R.s. | S.S.R...',
+        bassdrum: 'B...B... | B...b... | B...B... | C...B...',
+        cornet: 'r/2 | r/2 | r/1 D5/.5 E5/.5 | G5!/1 D5/1',
+      },
+      A: {
+        cornet: CA,
+        clarinet: LA,
+        shinobue: SA,
+        snare: [rep('..S...s.', 7), '..S.R.S.'].join(' | '),
+        bassdrum: [rep('B...b...', 7), 'C...B...'].join(' | '),
+      },
+      B: {
+        cornet: CB,
+        clarinet: LB,
+        shinobue: CB.replace('D6/.5 E6!/1', 'D6/.5 E6/1'),
+        snare: [rep('S.s.S.s.', 7), 'R...S.S.'].join(' | '),
+        bassdrum: [rep('B...C...', 7), 'C...B...'].join(' | '),
+      },
+      C: {
+        clarinet: CC,
+        shinobue: CC,
+        snare: rep('..s...s.', 8),
+        bassdrum: rep('B.......', 8),
+      },
+      end: {
+        cornet: 'G5!/1.5 D5/.5 | G5!/2~',
+        clarinet: 'B4/1.5 A4/.5 | B4/2~',
+        shinobue: 'G5!/1.5 D5/.5 | G5!/2~',
+        snare: 'R...S.s. | S.......',
+        bassdrum: 'C...B... | C.......',
+      },
+    },
+  };
+})();
+
+// --- Meiji, by night (M60): "Gaslight on the Sumida" (solo violin over koto),
+//     D yonanuki minor: D E F A B (the Meiji/Taishō street-violin pentatonic), 4/4 at 66.
+const SUMIDA = (() => {
+  const VA = `A4^/2~ B4/1 A4/1 | F4/2 E4/1 D4/1 | E4/3~ F4/1 | A4/4~ |
+              B4^/2~ D5/1 B4/1 | A4/2 F4/1 E4/1 | F4/1.5 E4/.5 D4/1 E4/1 | D4/4~`;
+  const KA = `[D3 A3]/1 D4/1 F4/1 A4/1 | [D3 A3]/1 F4/1 E4/1 D4/1 | [E3 B3]/1 E4/1 F4/1 B4/1 | [A3 E4]/1 A4/.5 B4/.5 A4/2 |
+              [B3 F4]/1 B4/1 D5/1 B4/1 | [A3 D4]/1 A4/1 F4/1 E4/1 | [D3 A3]/1 F4/1 E4/1 A3/1 | [D3 A3]/1 D4/.5 E4/.5 D4/2`;
+  const VB = `D5^/2~ E5/1 D5/1 | B4/2 A4/2~ | F5^/2~ E5/1 D5/1 | B4/3~ A4/1 |
+              B4/1.5 A4/.5 F4/1 A4/1 | B4/2 A4/1 F4/1 | E4/2 F4/1 E4/1 | A4/4~`;
+  const KB = `D4/.5 A4/.5 D5/.5 A4/.5 E5/.5 D5/.5 A4/.5 D4/.5 | B3/.5 F4/.5 B4/.5 F4/.5 A4/.5 F4/.5 A4/.5 D4/.5 |
+              [D3 A3 D4]/2 F5/.5 E5/.5 D5/1 | [B3 F4]/2 B4/.5 A4/.5 F4/1 |
+              D4/.5 F4/.5 A4/.5 F4/.5 B4/.5 A4/.5 F4/.5 D4/.5 | [B3 F4]/2 A4/.5 F4/.5 D4/1 |
+              [E3 B3]/1 E4/1 F4/1 E4/1 | S/1 [A3 E4 A4]/3`;
+  return {
+    id: 'sumida', era: 'meiji', when: 'night', name: 'Gaslight on the Sumida', jp: '隅田の瓦斯灯',
+    scale: 'Yonanuki minor on D', bpm: 66, beats: 4, steps: 8, wet: 0.36, gain: 0.44,
+    koto: ['D3', 'E3', 'F3', 'A3', 'B3', 'D4', 'E4', 'F4', 'A4', 'B4', 'D5', 'E5'],
+    form: ['intro', 'A', 'B', 'A2', 'coda'],
+    sections: {
+      intro: {
+        koto: `S/1 A4/.5 B4/.5 A4/1 F4/1 | E4/.5 F4/.5 E4/.5 D4/.5 A3/2 | [D3 A3]/1 F4/.5 A4/.5 B4/1 A4/1 | F4/.5 E4/.5 D4/.5 E4/.5 D4/2`,
+      },
+      A: { violin: VA, koto: KA },
+      B: { violin: VB, koto: KB },
+      A2: {
+        violin: VA.replace('A4/4~', 'A4/3~ A4/1'),
+        koto: KA,
+      },
+      coda: {
+        violin: 'A4^/2~ F4/1 E4/1 | D4/4~ | r/4',
+        koto: '[D3 A3]/1 F4/1 E4/1 A3/1 | [D3 A3 D4]/4 | r/4',
+      },
+    },
+  };
+})();
+
+const TUNES = [KANDA, RYOGOKU, BANNERS, STONE, GINZA, SUMIDA];
 
 export { TUNES };
