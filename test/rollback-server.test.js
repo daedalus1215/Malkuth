@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-rollback-server-'));
@@ -19,6 +19,8 @@ process.env.XDG_DATA_HOME = path.join(tmp, 'data');
 process.env.XDG_STATE_HOME = STATE;
 
 const { fakeOpencode } = await import('./fake-opencode.js');
+const { slugOf } = await import('../lib/grok.js');
+const { readStat } = await import('../lib/proc.js');
 const oc = fakeOpencode({ tmux: true });
 const key = 'opencode:ses_current';
 const rec = {
@@ -28,9 +30,32 @@ const rec = {
   tokensUsed: 10, state: 'idle', activity: 'Ready for a task', seenAt: Date.now(),
 };
 fs.mkdirSync(path.join(STATE, 'malkuth'), { recursive: true });
-fs.writeFileSync(path.join(STATE, 'malkuth/memory.json'), JSON.stringify({
-  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec }, rested: {},
-  groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key] }], names: { [key]: { name: 'Current chat', at: Date.now() } },
+
+const grokSid = 'dddd1111-2222-4444-8888-eeeeeeeeeeee';
+const grokKey = `grok:${grokSid}`;
+const grokFile = path.join(tmp, 'grok-e2e.jsonl');
+const grokRows = [
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+  { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+  { type: 'turn_ended', status: 'success' },
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nsecond\n</user_query>' }] } },
+];
+const grokOffsets = [];
+{
+  let pos = 0;
+  for (const r of grokRows) { grokOffsets.push(pos); pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1; }
+}
+const grokRec = {
+  key: grokKey, harness: 'grok', sessionId: grokSid, transcript: grokFile, cwd: CWD, homeCwd: null,
+  project: 'web', name: 'Grok chat', title: 'Grok chat', model: null, provider: 'cursor', profile: null,
+  branch: null, lastPrompt: 'second', lastActivityAt: Date.now(), startedAt: Date.now() - 1000,
+  tokensUsed: 0, state: 'idle', activity: 'Ready', seenAt: Date.now(), kind: 'cli',
+};
+fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+fs.writeFileSync(path.join(STATE, 'malkuth', 'memory.json'), JSON.stringify({
+  version: 1, updatedAt: Date.now(), live: {}, ended: {}, sleepers: { [key]: rec, [grokKey]: grokRec },
+  rested: {}, groups: [{ id: 'g1', name: 'Kept group', hue: 40, members: [key, grokKey] }],
+  names: { [key]: { name: 'Current chat', at: Date.now() } },
 }));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -99,6 +124,116 @@ test('server: rollback keeps the current session and forwards both file modes to
   assert.equal(refused.status, 409);
   assert.equal(refused.body.ok, false);
   assert.equal(refused.body.error, 'Session is busy: ses_current');
+});
+
+test('server: grok rollback cuts the transcript in place; file restore and stale cuts are refused', async (t) => {
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root,
+    env: { ...process.env, PATH: process.env.PATH, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '' },
+    stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3]) });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.deepEqual(cut.body, { ok: true, key: grokKey, sessionId: grokSid, before: String(grokOffsets[3]) });
+  const kept = grokRows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(grokFile, 'utf8'), kept, 'the cut turn and its tail are gone from the transcript');
+
+  const files = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3]), files: true });
+  assert.equal(files.status, 400);
+  assert.match(files.body.error, /can't restore files/);
+
+  const stale = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}`, before: String(grokOffsets[3] + 1) });
+  assert.equal(stale.status, 400);
+  assert.match(stale.body.error, /isn't in its transcript/);
+
+  const none = await request(port, '/api/sessions/rollback', { id: `sleep:${grokKey}` });
+  assert.equal(none.status, 400);
+  assert.match(none.body.error, /Choose a message/);
+});
+
+test('server: a live grok CLI chat is stopped before its transcript is cut, and comes back up on the cut history', async (t) => {
+  // This test's resume needs a real tmux: the file-wide fake refuses to start sessions. (The after() restores again.)
+  oc.restore();
+  // A stand-in for a running cursor-agent: sleep, under a name the scanner reads as the CLI's.
+  const projectDir = path.join(tmp, 'grok-e2e-live');
+  fs.mkdirSync(projectDir, { recursive: true });
+  const slug = slugOf(fs.realpathSync(projectDir));
+  const sid = 'eeee5555-6666-4888-8aaa-cccccccccccc';
+  const transcript = path.join(tmp, 'cursor-projects', slug, 'agent-transcripts', sid, `${sid}.jsonl`);
+  fs.mkdirSync(path.dirname(transcript), { recursive: true });
+  const rows = [
+    { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nmalkuth e2e rollback order\n</user_query>' }] } },
+    { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+    { type: 'turn_ended', status: 'success' },
+    { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nsecond\n</user_query>' }] } },
+  ];
+  const offsets = [];
+  {
+    let pos = 0;
+    for (const r of rows) { offsets.push(pos); pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1; }
+  }
+  fs.writeFileSync(transcript, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+  const bin = path.join(tmp, 'grok-e2e-bin', 'cursor-agent');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "status" ]; then echo ok; exit 0; fi\nsleep 60\n', { mode: 0o755 });
+
+  const live = spawn('/bin/sleep', ['300'], { argv0: 'cursor-agent', cwd: projectDir, stdio: 'ignore' });
+  t.after(() => live.kill('SIGKILL'));
+
+  const port = await freePort();
+  assert.notEqual(port, 4747);
+  const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
+    cwd: root,
+    env: {
+      ...process.env, PATH: process.env.PATH, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '',
+      MALKUTH_CURSOR_PROJECTS: path.join(tmp, 'cursor-projects'), MALKUTH_GROK_BIN: bin, CURSOR_API_KEY: 'e2e-test',
+    },
+    stdio: 'ignore',
+  });
+  t.after(() => server.kill('SIGKILL'));
+  let up = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await request(port, '/api/version')).status === 200) { up = true; break; } } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  assert.ok(up, 'server started');
+
+  // The scanner has to find the stand-in as a live grok CLI chat before a rollback can stop it.
+  let seen = null;
+  for (let i = 0; i < 100 && !seen; i++) {
+    try {
+      const j = await request(port, '/api/agents');
+      seen = (j.body.agents || []).find((a) => a.id === `grok:${live.pid}`) || null;
+    } catch { /* not up yet */ }
+    if (!seen) await sleep(100);
+  }
+  assert.ok(seen, 'the scanner found the live grok chat');
+  assert.equal(seen.kind, 'cli');
+  assert.equal(seen.sessionId, sid, 'the running process claimed the transcript');
+
+  const cut = await request(port, '/api/sessions/rollback', { id: `grok:${live.pid}`, before: String(offsets[3]), openTerminal: false });
+  assert.equal(cut.status, 200, JSON.stringify(cut.body));
+  assert.equal(cut.body.key, `grok:${sid}`);
+  assert.equal(cut.body.sessionId, sid);
+  assert.equal(cut.body.resumeError, undefined, 'the chat was running: it comes back up');
+  assert.ok(cut.body.session, 'a tmux session was made for it');
+  t.after(() => { try { execFileSync('tmux', ['kill-session', '-t', `=${cut.body.session}`], { stdio: 'ignore' }); } catch { /* already gone */ } });
+
+  const kept = rows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(transcript, 'utf8'), kept, 'the cut landed on the running chat\'s transcript');
+  const st = readStat(live.pid);
+  assert.ok(!st || st.state === 'Z', 'the process was stopped before the cut');
 });
 
 test.after(() => { oc.restore(); fs.rmSync(tmp, { recursive: true, force: true }); });

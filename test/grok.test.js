@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { slugOf, unslug, interactiveArgs, openTranscript, scan, hideIde, grokBin, grokReady, _test } from '../lib/grok.js';
+import { slugOf, unslug, interactiveArgs, openTranscript, scan, hideIde, grokBin, grokReady, resolveCut, cutTranscript, _test } from '../lib/grok.js';
 
 test('slugOf: Cursor names a project folder after its path', () => {
   assert.equal(slugOf('/Users/larry.adams/Projects/home'), 'Users-larry-adams-Projects-home');
@@ -86,6 +86,115 @@ test('the feed reads a Cursor transcript: prompt, tool, reply, turn end', () => 
 
 test('userText: strips the chat wrapper Cursor puts round a prompt', () => {
   assert.equal(_test.userText('<timestamp>x</timestamp>\n<user_query>\nhello\n</user_query>'), 'hello');
+});
+
+// A two-turn transcript, one line per record, each line's byte offset worked out as it is written.
+function twoTurns(dir) {
+  const id = 'bbbbefe8-144a-483b-b042-c030385930b9';
+  const file = path.join(dir, `${id}.jsonl`);
+  const rows = [
+    { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+    { role: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { path: '/w/a.txt' } }] } },
+    { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+    { type: 'turn_ended', status: 'success' },
+    { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nsecond\n</user_query>' }] } },
+    { role: 'assistant', message: { content: [{ type: 'text', text: 'again' }] } },
+    { type: 'turn_ended', status: 'success' },
+  ];
+  const offsets = [];
+  let pos = 0;
+  for (const r of rows) {
+    offsets.push(pos);
+    pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1;
+  }
+  fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  return { id, file, rows, offsets };
+}
+
+test('a feed event names its message by the turn\'s byte offset, not its own line', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-msg-'));
+  try {
+    const { file, offsets } = twoTurns(dir);
+    const tr = openTranscript(file);
+    const evs = tr.feed.since(0);
+    const kinds = evs.map((e) => e.kind);
+    assert.deepEqual(kinds, ['user', 'tool', 'assistant', 'user', 'assistant']);
+    // Every event of a turn carries the offset of the turn's user line: a cut at any of them drops the whole turn.
+    for (const [i, e] of evs.entries()) {
+      const turn = i < 3 ? 0 : 1;
+      assert.equal(e.msg, String(offsets[turn === 0 ? 0 : 4]), `event ${i} (${e.kind})`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a textless user line does not move the turn\'s cut point', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-turnat-'));
+  try {
+    const rows = [
+      { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+      { role: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { path: '/w/a.txt' } }] } },
+      { role: 'user', message: { content: [] } }, // no text: not a prompt, and it must not re-anchor the turn
+      { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+    ];
+    const offsets = [];
+    let pos = 0;
+    for (const r of rows) {
+      offsets.push(pos);
+      pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1;
+    }
+    const file = path.join(dir, 'x.jsonl');
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const evs = openTranscript(file).feed.since(0);
+    assert.deepEqual(evs.map((e) => e.kind), ['user', 'tool', 'assistant'], 'the textless line pushes nothing');
+    assert.equal(evs[2].msg, String(offsets[0]), 'the turn\'s assistant message still cuts at the turn\'s prompt');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveCut: a message is named by the byte offset of its line', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-cut-'));
+  try {
+    const { file, offsets } = twoTurns(dir);
+    assert.equal(resolveCut(file, ' 0 '), 0, 'the first line: trimmed, and the file\'s beginning');
+    assert.equal(resolveCut(file, String(offsets[4])), offsets[4]);
+    assert.equal(resolveCut(file, String(offsets[6])), offsets[6], 'the last line');
+    // Mid-line, past the end, and not a number: the message is gone, or the transcript moved on.
+    assert.throws(() => resolveCut(file, String(offsets[4] + 1)), /isn't in its transcript/);
+    assert.throws(() => resolveCut(file, String(fs.statSync(file).size + 1)), /isn't in its transcript/);
+    assert.throws(() => resolveCut(file, 'msg_cut'), /isn't in its transcript/);
+    assert.throws(() => resolveCut(file, ''), /isn't in its transcript/);
+    assert.throws(() => resolveCut(file, null), /isn't in its transcript/);
+    assert.throws(() => resolveCut(path.join(dir, 'gone.jsonl'), '0'), /transcript is gone/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cutTranscript: cuts in place, the head kept whole and the tail gone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-grok-cutdo-'));
+  try {
+    const { file, offsets } = twoTurns(dir);
+    const before = fs.readFileSync(file, 'utf8');
+
+    assert.equal(cutTranscript(file, String(offsets[4])), offsets[4]);
+    assert.equal(fs.readFileSync(file, 'utf8'), before.slice(0, offsets[4]), 'everything before the cut, nothing after');
+    assert.ok(fs.readFileSync(file, 'utf8').endsWith('\n'), 'the last kept line keeps its newline');
+
+    fs.writeFileSync(file, before);
+    cutTranscript(file, '0');
+    assert.equal(fs.readFileSync(file, 'utf8'), '', 'cutting before the first message empties the transcript');
+
+    fs.writeFileSync(file, before);
+    cutTranscript(file, String(offsets[6]));
+    assert.equal(fs.readFileSync(file, 'utf8'), before.slice(0, offsets[6]), 'a cut at the last line keeps every line before it');
+
+    assert.deepEqual(fs.readdirSync(dir), [path.basename(file)], 'no temp file is left behind');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('versionKey: Cursor CLI versions sort by date', () => {

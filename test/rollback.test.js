@@ -15,6 +15,7 @@ process.env.XDG_STATE_HOME = path.join(tmp, 'state');
 const { fakeOpencode } = await import('./fake-opencode.js');
 const oc = fakeOpencode();
 const sessions = await import('../lib/sessions.js');
+const grok = await import('../lib/grok.js');
 
 test.after(() => { oc.restore(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -94,4 +95,105 @@ test('opencode: a stage that never lands commits and clears nothing; an unconfir
   oc.clear();
   oc.reply('post', stagePath, { data: {} }); // no reply for the clear: it fails, and is swallowed
   await assert.rejects(sessions.rollback(rec, { before: 'msg_cut' }), /did not stage that rollback/);
+});
+
+// Grok: cursor-agent has no rewind, so the transcript is cut in place up to the chosen message.
+const grokSid = 'cccc9911-2233-4455-8899-aabbccddeeff';
+const grokFile = path.join(tmp, 'grok-transcript.jsonl');
+const grokRows = [
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nfirst\n</user_query>' }] } },
+  { role: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
+  { type: 'turn_ended', status: 'success' },
+  { role: 'user', message: { content: [{ type: 'text', text: '<user_query>\nsecond\n</user_query>' }] } },
+  { role: 'assistant', message: { content: [{ type: 'text', text: 'again' }] } },
+];
+const grokOffsets = [];
+{
+  let pos = 0;
+  for (const r of grokRows) { grokOffsets.push(pos); pos += Buffer.byteLength(JSON.stringify(r), 'utf8') + 1; }
+}
+const grokRec = (extra) => ({
+  harness: 'grok', kind: 'cli', key: `grok:${grokSid}`, sessionId: grokSid, transcript: grokFile, cwd: CWD, title: 'Grok chat', ...extra,
+});
+
+test('rollbackPlan: grok cuts the transcript in place; files and IDE chats are refused', async () => {
+  fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const before = String(grokOffsets[3]);
+  assert.deepEqual(await sessions.rollbackPlan(grokRec(), { before }), {
+    key: `grok:${grokSid}`, sessionId: grokSid, before, file: grokFile, offset: grokOffsets[3],
+  });
+  await assert.rejects(sessions.rollbackPlan(grokRec(), { before, files: true }), /can't restore files/);
+  await assert.rejects(sessions.rollbackPlan(grokRec({ kind: 'ide' }), { before }), /in memory/);
+  await assert.rejects(sessions.rollbackPlan(grokRec({ sessionId: null, key: 'grok:' }), { before }), /no session to roll back/);
+  await assert.rejects(sessions.rollbackPlan(grokRec(), {}), /Choose a message/);
+  await assert.rejects(
+    sessions.rollbackPlan(grokRec(), { before: String(grokOffsets[3] + 1) }),
+    /isn't in its transcript/,
+    'a stale locator is refused before anything is stopped or cut',
+  );
+  await assert.rejects(
+    sessions.rollbackPlan(grokRec({ transcript: path.join(tmp, 'gone.jsonl'), sessionId: 'dddd0011-2233-4455-8899-aabbccddeeff' }), { before: '0' }),
+    /transcript is gone/,
+  );
+});
+
+test('grok: rolling back cuts the transcript in place and keeps the session id', async () => {
+  fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const result = await sessions.rollback(grokRec(), { before: String(grokOffsets[3]) });
+  assert.deepEqual(result, { key: `grok:${grokSid}`, sessionId: grokSid, before: String(grokOffsets[3]) });
+  const kept = grokRows.slice(0, 3).map((r) => JSON.stringify(r)).join('\n') + '\n';
+  assert.equal(fs.readFileSync(grokFile, 'utf8'), kept, 'the turn the cut lands in and its tail are gone, the head whole');
+});
+
+test('grok: the cut session resumes under the same id with cursor-agent --resume', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-rollback-grok-plan-'));
+  const bin = path.join(dir, 'cursor-agent');
+  fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const prevBin = process.env.MALKUTH_GROK_BIN;
+  const prevKey = process.env.CURSOR_API_KEY;
+  process.env.MALKUTH_GROK_BIN = bin;
+  delete process.env.CURSOR_API_KEY;
+  grok._test.reset();
+  try {
+    assert.deepEqual(sessions.resumePlan(grokRec({ homeCwd: CWD })), {
+      argv: [bin, '--trust', '--resume', grokSid], cwd: CWD,
+    });
+    assert.deepEqual(sessions.resumePlan(grokRec({ model: 'grok-4.7' })).argv, [bin, '--trust', '--resume', grokSid, '--model', 'grok-4.7']);
+  } finally {
+    if (prevBin == null) delete process.env.MALKUTH_GROK_BIN; else process.env.MALKUTH_GROK_BIN = prevBin;
+    if (prevKey == null) delete process.env.CURSOR_API_KEY; else process.env.CURSOR_API_KEY = prevKey;
+    grok._test.reset();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('grok: a chat that was running is brought back up, and a failed restart is reported, not thrown', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malkuth-rollback-grok-bin-'));
+  const bin = path.join(dir, 'cursor-agent');
+  fs.writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "status" ]; then echo "Not logged in"; exit 0; fi\nexit 0\n');
+  fs.chmodSync(bin, 0o755);
+  const prevBin = process.env.MALKUTH_GROK_BIN;
+  const prevKey = process.env.CURSOR_API_KEY;
+  process.env.MALKUTH_GROK_BIN = bin;
+  delete process.env.CURSOR_API_KEY;
+  grok._test.reset();
+  try {
+    fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const result = await sessions.rollback(grokRec({ pid: 424242 }), { before: String(grokOffsets[3]) });
+    assert.equal(result.sessionId, grokSid);
+    assert.equal(fs.readFileSync(grokFile, 'utf8').split('\n').filter(Boolean).length, 3, 'the cut landed');
+    assert.match(result.resumeError, /not logged in/, 'the restart failed on the CLI, and the rollback still happened');
+  } finally {
+    if (prevBin == null) delete process.env.MALKUTH_GROK_BIN; else process.env.MALKUTH_GROK_BIN = prevBin;
+    if (prevKey == null) delete process.env.CURSOR_API_KEY; else process.env.CURSOR_API_KEY = prevKey;
+    grok._test.reset();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('grok: a chat that ended on its own stays ended: revive false cuts without bringing it back up', async () => {
+  fs.writeFileSync(grokFile, grokRows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const result = await sessions.rollback(grokRec({ pid: 424242 }), { before: String(grokOffsets[3]), revive: false });
+  assert.deepEqual(result, { key: `grok:${grokSid}`, sessionId: grokSid, before: String(grokOffsets[3]) }, 'the cut landed, nothing was restarted');
+  assert.equal(fs.readFileSync(grokFile, 'utf8').split('\n').filter(Boolean).length, 3, 'the cut landed');
 });
