@@ -83,7 +83,7 @@ test('forking from a past session: what can fork, what is greyed with the reason
   assert.equal(item(at({ sessionId: null, key: 'claude:', transcript: '/t/1.jsonl' }), 'fork').grey, 'It has no session to fork');
 });
 
-test('a feed message\'s menu: fork it, or roll this opencode or grok chat back with or without files', () => {
+test('a feed message\'s menu: fork it, or roll this opencode, grok or omp chat back with or without files', () => {
   const live = { id: 'claude:1', key: 'claude:s1', harness: 'claude', sessionId: 's1', transcript: '/t/1.jsonl', cwd: '/w' };
   const items = feedItems(live, 'live', 'm1');
   assert.deepEqual(items.map((x) => x.id), ['fork', 'before', 'rollback', 'rollbackFiles']);
@@ -91,7 +91,7 @@ test('a feed message\'s menu: fork it, or roll this opencode or grok chat back w
   assert.equal(items[1].label, 'Before that message');
   assert.equal(items[0].grey, null);
   assert.equal(items[1].grey, null, 'a message with a place to cut at');
-  assert.equal(item(items, 'rollback').grey, 'Only opencode and grok chats can roll back in place');
+  assert.equal(item(items, 'rollback').grey, 'Only opencode, grok and omp chats can roll back in place');
   const none = feedItems(live, 'live', null);
   assert.equal(none[1].grey, 'That message has no place to cut at');
   assert.equal(item(none, 'rollback').grey, 'That message has no place to cut at');
@@ -126,6 +126,19 @@ test('a feed message\'s menu: fork it, or roll this opencode or grok chat back w
   const gRefused = feedItems(gx, 'live', '1234', 'The agent refused it');
   assert.equal(item(gRefused, 'rollback').grey, 'The agent refused it');
   assert.equal(item(gRefused, 'rollbackFiles').grey, 'The agent refused it');
+
+  const om = { id: 'omp:1', key: 'omp:2026-01-02T03-04-05-678Z_abc', harness: 'omp', sessionId: '2026-01-02T03-04-05-678Z_abc', transcript: '/t/1.jsonl', cwd: '/w' };
+  const ompItems = feedItems(om, 'live', 'm1');
+  assert.equal(item(ompItems, 'rollback').grey, null, 'a running omp chat rolls back: its session file is cut in place');
+  assert.equal(item(ompItems, 'rollback').about, 'this chat · conversation only');
+  assert.equal(item(ompItems, 'rollback').danger, true);
+  assert.equal(item(ompItems, 'rollbackFiles').grey, "omp can't restore files");
+  assert.equal(item(feedItems({ ...om, sessionId: null, key: 'omp:' }, 'live', 'm1'), 'rollback').grey, 'It has no session to roll back');
+  assert.equal(item(feedItems({ ...om, transcript: null }, 'live', 'm1'), 'rollback').grey, 'It has no transcript yet');
+  assert.equal(item(feedItems({ ...om, transcript: null }, 'asleep', 'm1'), 'rollback').grey, 'Its transcript is gone');
+  assert.equal(item(feedItems({ ...om, forkGone: true }, 'asleep', 'm1'), 'rollback').grey, 'Its transcript is gone',
+    'a remembered transcript the server found gone');
+  assert.equal(item(feedItems(om, 'live', null), 'rollback').grey, 'That message has no place to cut at');
 });
 
 test('a group\'s header greys what needs running chats', () => {

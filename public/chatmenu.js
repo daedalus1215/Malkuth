@@ -48,8 +48,9 @@ export function forkWhy(a, s) {
   return null;
 }
 
-/** Why this chat can't roll back in place, or null when opencode or grok can be asked. */
-export function rollbackWhy(a, msg) {
+/** Why this chat can't roll back in place, or null when opencode, grok or omp can be asked. `kind`: the feed's
+ *  'live' or 'asleep' — a live chat's transcript may not exist yet, which isn't the same as gone. */
+export function rollbackWhy(a, msg, kind) {
   if (!msg) return 'That message has no place to cut at';
   const key = a.key || '';
   const i = key.indexOf(':');
@@ -60,7 +61,12 @@ export function rollbackWhy(a, msg) {
     if (a.kind === 'ide') return 'Cursor keeps that chat in memory: a rollback here could be overwritten';
     return null;
   }
-  if (harness !== 'opencode') return 'Only opencode and grok chats can roll back in place';
+  if (harness === 'omp') {
+    if (!sessionId) return 'It has no session to roll back';
+    if (a.forkGone || !a.transcript) return kind === 'live' ? 'It has no transcript yet' : 'Its transcript is gone';
+    return null;
+  }
+  if (harness !== 'opencode') return 'Only opencode, grok and omp chats can roll back in place';
   if (!sessionId) return 'It has no session to roll back';
   if (a.busy) return 'It is busy: wait for opencode to finish';
   return null;
@@ -72,6 +78,7 @@ export function filesRollbackWhy(a) {
   const i = key.indexOf(':');
   const harness = a.harness || (i > 0 ? key.slice(0, i) : null);
   if (harness === 'grok') return 'Grok\'s CLI can\'t restore files';
+  if (harness === 'omp') return 'omp can\'t restore files';
   return null;
 }
 
@@ -82,7 +89,7 @@ export function filesRollbackWhy(a) {
  */
 export function feedItems(a, kind, msg, rollbackError = null) {
   const why = forkWhy(a, { kind });
-  const rollback = rollbackError || rollbackWhy(a, msg);
+  const rollback = rollbackError || rollbackWhy(a, msg, kind);
   const rollbackFiles = rollbackError || rollback || filesRollbackWhy(a);
   return [
     { id: 'fork', label: 'Fork it', about: 'the whole chat', grey: why },
