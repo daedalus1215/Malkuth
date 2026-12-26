@@ -74,14 +74,24 @@ test('opencode: a failed commit clears the staged boundary and reports the origi
   ]);
 });
 
-test('opencode: a failed stage does not commit or clear, and a bad stage answer is refused', async () => {
+test('opencode: a stage that never lands commits and clears nothing; an unconfirmed stage is cleared, never committed', async () => {
   oc.clear();
   oc.reply('post', stagePath, null);
   await assert.rejects(sessions.rollback(rec, { before: 'msg_cut' }), /nothing for api post .*revert\/stage/);
-  assert.equal(oc.calls().length, 1);
+  assert.deepEqual(oc.calls(), [
+    ['api', 'post', stagePath, '--data', '{"messageID":"msg_cut","files":false}'],
+  ], 'a stage the service never answered for is not cleared or committed');
 
   oc.clear();
   oc.reply('post', stagePath, { data: {} });
+  oc.reply('delete', clearPath, {});
   await assert.rejects(sessions.rollback(rec, { before: 'msg_cut' }), /did not stage that rollback/);
-  assert.equal(oc.calls().length, 1);
+  assert.deepEqual(oc.calls(), [
+    ['api', 'post', stagePath, '--data', '{"messageID":"msg_cut","files":false}'],
+    ['api', 'delete', clearPath],
+  ], 'an unconfirmed stage is cleared, and nothing is committed over it');
+
+  oc.clear();
+  oc.reply('post', stagePath, { data: {} }); // no reply for the clear: it fails, and is swallowed
+  await assert.rejects(sessions.rollback(rec, { before: 'msg_cut' }), /did not stage that rollback/);
 });
