@@ -13,6 +13,7 @@
 import { iso, hash, hash2, ellipse, poly, glow, alpha, faceCols } from '../../draw.js';
 import { box } from '../../fieldguide/ink.js';
 import { dim, darkness } from '../../fieldguide/dim.js';
+import { figure } from '../../fieldguide/figure.js';
 import { mat, roof, walls, chochin, stoneLantern } from '../../fieldguide/japan.js';
 import { earnedOf, landmarksIn } from '../../townflow/ladder.js';
 import { hourNow } from '../../townflow/light.js';
@@ -23,6 +24,12 @@ const TIERS = {
     { id: 'crown', name: 'Shachi · gilded keep', plain: 'Gilded keep', hours: 120 }],
   sengoku: [{ id: 'bell', name: 'Temple bell', hours: 10 }, { id: 'gate', name: 'Jinmaku · war curtain', plain: 'War curtain', hours: 25 },
     { id: 'hut', name: 'Chashitsu · tea hut', plain: 'Tea hut', hours: 60 }, { id: 'crown', name: 'Azuchi crown', hours: 120 }],
+  meiji: [
+    { id: 'gun', name: 'Don · noon gun', plain: 'Noon gun', hours: 10 },
+    { id: 'arch', name: 'Ryokumon · green arch', plain: 'Green arch', hours: 25 },
+    { id: 'bandstand', name: 'Ongakudō · bandstand', plain: 'Bandstand', hours: 60 },
+    { id: 'crown', name: 'Tokeidai · clock tower', plain: 'Clock tower', hours: 120 },
+  ],
 };
 // (City's places, from the ward's corner: [x0, y0, x1, y1])
 const PLACES = { garden: [0.15, 8.3, 1.65, 9.8], arch: [1.95, 9.05, 3.25, 9.45], statue: [3.48, 8.82, 4.16, 9.5] };
@@ -31,11 +38,12 @@ const night = () => darkness() > 0.3;
 const tiersOf = (era, english = false) => TIERS[era].map((t) => ({ ...t, name: english && t.plain ? t.plain : t.name }));
 /** How many a ward with all-time agent time ms has earned (0 to 4). */
 const earned = (era, ms) => earnedOf(TIERS[era], ms || 0);
-/** Whether the bell's being struck now: Edo's every two hours, Sengoku's at dawn and dusk (for its first minute). */
+/** Whether the bell's being struck (or Meiji's noon gun firing at 12:00) now, for its first minute. */
 function striking(era) {
   const h = hourNow();
   const m = (h % 1) * 60;
   if (m > 1) return false;
+  if (era === 'meiji') return Math.floor(h) === 12; // (M29: the noon gun fires once at 12:00)
   return era === 'edo' ? Math.floor(h) % 2 === 0 : Math.floor(h) === 6 || Math.floor(h) === 18;
 }
 
@@ -119,6 +127,124 @@ function teaHut(ctx, ox, oy, busy, t) {
   if (busy) for (let i = 0; i < 3; i++) { const r = (t * 0.4 + i / 3) % 1; const [sx, sy] = iso(gx - 0.2, gy - 0.2, 20 + r * 20); ellipse(ctx, sx + r * 4, sy, 2 + r * 3, 1.6 + r * 2, `rgba(200,200,196,${0.4 * (1 - r)})`); }
 }
 
+// ---------- Meiji's landmarks (M29–M31): Don noon gun, Ryokumon green arch, Ongakudō bandstand ----------
+
+/** M29 (10 h): Don · noon gun (Tokyo 1871) — brass cannon on a stone platform; fires a puff of smoke at 12:00. */
+function noonGun(ctx, ox, oy, t) {
+  const [x0, y0, x1, y1] = PLACES.statue;
+  const [gx, gy] = [ox + (x0 + x1) / 2, oy + (y0 + y1) / 2];
+  // dressed cut-stone platform with low corner iron bollards
+  box(ctx, gx - 0.34, gy - 0.34, 0.68, 0.68, 4, faceCols(dim(mat('cutStone'))), 0);
+  box(ctx, gx - 0.36, gy - 0.36, 0.72, 0.72, 0.9, faceCols(dim(mat('mortar'))), 4);
+  // wooden garrison carriage & iron wheels
+  box(ctx, gx - 0.16, gy - 0.12, 0.32, 0.24, 3.6, faceCols(dim(mat('darkwood'))), 4.9);
+  for (const v of [-0.14, 0.14]) {
+    const [wx, wy] = iso(gx + 0.04, gy + v, 6.2);
+    ellipse(ctx, wx, wy, 2.5, 3, dim(mat('iron')));
+  }
+  // gleaming tapered brass cannon barrel aimed forward-right (+x, +y)
+  const [b0x, b0y] = iso(gx - 0.16, gy - 0.04, 9.2);
+  const [b1x, b1y] = iso(gx + 0.28, gy + 0.18, 11.4);
+  ctx.strokeStyle = dim(mat('brass'));
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.moveTo(b0x, b0y); ctx.lineTo(b1x, b1y); ctx.stroke();
+  ellipse(ctx, b0x - 1, b0y + 0.4, 2, 2, dim(mat('brass'))); // cascabel knob
+  // small stack of iron cannonballs beside the carriage
+  for (const [dx, dy] of [[-4, 2], [-1.5, 2], [-2.7, 0]]) ellipse(ctx, b0x + dx, b0y + 6 + dy, 1.4, 1.4, dim(mat('iron')));
+  // puff of white gunsmoke at 12:00 (even with Ambience off, as Edo's bell beam swings silently)
+  if (striking('meiji')) {
+    for (let i = 0; i < 4; i++) {
+      const r = ((t * 0.7 + i * 0.25) % 1 + 1) % 1;
+      ellipse(ctx, b1x + 3 + r * 14, b1y - 1 - r * 7, 3.2 + r * 5.5, 2.4 + r * 4, `rgba(244,244,240,${0.7 * (1 - r)})`);
+    }
+  }
+}
+
+/** M30 (25 h): Ryokumon · green arch — evergreen-boughed celebration gate with project-colour bunting and night bulbs. */
+function greenArch(ctx, ox, oy, accent, t) {
+  const [x0, y0, x1, y1] = PLACES.arch;
+  const gy = oy + (y0 + y1) / 2;
+  const [a, b] = [ox + x0, ox + x1];
+  const xm = (a + b) / 2;
+  // stone plinths & thick evergreen-wrapped piers
+  for (const x of [a, b]) {
+    box(ctx, x - 0.14, gy - 0.14, 0.28, 0.28, 3, faceCols(dim(mat('cutStone'))), 0);
+    for (let z = 3; z < 23; z += 3.2) {
+      const [px, py] = iso(x, gy, z + 1.5);
+      ellipse(ctx, px, py, 4.4, 3.2, dim(z % 6 < 3 ? mat('leaf') : mat('leafLight')));
+    }
+  }
+  // evergreen arch crown curving over the way in
+  const N = 11;
+  for (let i = 0; i <= N; i++) {
+    const k = i / N;
+    const ux = a + (b - a) * k;
+    const uz = 22 + Math.sin(k * Math.PI) * 8.5;
+    const [px, py] = iso(ux, gy, uz);
+    ellipse(ctx, px, py, 4.8, 3.5, dim(i % 2 ? mat('leafLight') : mat('leaf')));
+  }
+  // bunting swags in the project's colour & cream, plus central gilt rosette
+  for (let i = 0; i < 6; i++) {
+    const k0 = (i + 0.5) / 6;
+    const ux = a + (b - a) * k0;
+    const uz = 20.5 + Math.sin(k0 * Math.PI) * 7.5 + Math.sin(t * 1.8 + i) * 0.3;
+    const [px, py] = iso(ux, gy + 0.04, uz);
+    poly(ctx, [[px - 2.6, py - 1], [px + 2.6, py - 1], [px, py + 4.2]], dim(i % 2 ? '#f6f1e4' : accent));
+  }
+  const [rx, ry] = iso(xm, gy + 0.05, 31);
+  ellipse(ctx, rx, ry, 3.6, 3.6, dim(mat('brass')));
+  ellipse(ctx, rx, ry, 2.2, 2.2, dim(accent));
+  // electric bulbs / gas jets glowing along the evergreen arch after dark
+  if (night()) {
+    for (let i = 1; i < N; i += 2) {
+      const k = i / N;
+      const [lx, ly] = iso(a + (b - a) * k, gy + 0.05, 22 + Math.sin(k * Math.PI) * 8.2);
+      ellipse(ctx, lx, ly, 1.4, 1.4, '#fff4c4');
+      glow(ctx, lx, ly, 11, alpha('#ffe89e', 0.5 * darkness()));
+    }
+  }
+}
+
+/** M31 (60 h): Ongakudō · bandstand (Hibiya 1905) — octagonal bandstand in a lawn; a silent tiny brass band plays while working. */
+function bandstand(ctx, ox, oy, busy, t) {
+  const [x0, y0, x1, y1] = PLACES.garden;
+  const [gx, gy] = [ox + (x0 + x1) / 2, oy + (y0 + y1) / 2];
+  // neat circular lawn & brick-and-stone octagonal podium
+  const [cx, cy] = iso(gx, gy, 0);
+  ellipse(ctx, cx, cy, 28, 15, dim('#5b944e'));
+  box(ctx, gx - 0.52, gy - 0.52, 1.04, 1.04, 4.5, faceCols(dim(mat('brick'))), 0);
+  box(ctx, gx - 0.55, gy - 0.55, 1.1, 1.1, 1.1, faceCols(dim(mat('mortar'))), 4.5);
+  // wrought-iron balustrade & slender iron columns up to the ogee copper dome
+  ctx.strokeStyle = dim(mat('iron'));
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (const [u, v] of [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46], [0, 0.5], [0.5, 0]]) {
+    ctx.moveTo(...iso(gx + u, gy + v, 5.6));
+    ctx.lineTo(...iso(gx + u, gy + v, 21));
+  }
+  ctx.moveTo(...iso(gx - 0.46, gy + 0.46, 9)); ctx.lineTo(...iso(gx + 0.46, gy + 0.46, 9));
+  ctx.moveTo(...iso(gx + 0.46, gy - 0.46, 9)); ctx.lineTo(...iso(gx + 0.46, gy + 0.46, 9));
+  ctx.stroke();
+  // silent tiny uniformed brass band playing inside while agents work
+  if (busy) {
+    for (const [i, [u, v]] of [[-0.2, -0.05], [0.05, 0.16], [0.22, -0.1]].entries()) {
+      const [fx, fy] = iso(gx + u, gy + v, 5.6);
+      const sway = Math.sin(t * 3.2 + i) * 0.6;
+      figure(ctx, fx + sway, fy, { who: `band:${i}`, kit: { top: i === 1 ? '#8f2828' : '#1e283b', hat: '#1e283b' }, height: 9.5, pose: 'stand', renderer: 'flat' });
+      ellipse(ctx, fx + 2.5 + sway, fy - 6.5, 1.6, 1.2, dim(mat('brass'))); // gleaming brass horn bell
+    }
+  }
+  // ogee verdigris copper canopy roof & brass lyre finial
+  const [rx, ry] = iso(gx, gy, 21);
+  ellipse(ctx, rx, ry, 21, 11, dim(mat('copper')));
+  poly(ctx, [[rx - 20, ry - 0.5], [rx - 10, ry - 9], [rx, ry - 14], [rx + 10, ry - 9], [rx + 20, ry - 0.5]], dim(mat('copper')));
+  ctx.strokeStyle = dim(mat('brass'));
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(rx, ry - 14); ctx.lineTo(rx, ry - 19); ctx.stroke();
+  if (night()) glow(ctx, ...iso(gx, gy, 15), 24, alpha(mat('lampLight'), 0.5 * darkness()));
+}
+
 // ---------- the scenery, the card, the crown ----------
 
 /** A ward's landmarks as scenery (the world's plotScenery adds them): n earned, its colour accent. */
@@ -127,6 +253,12 @@ function landmarkScenery(p, n, era, { busy = false } = {}) {
   const o = p.ox + p.oy;
   const accent = p.roof || '#c0563a';
   const at = (id) => { const [x0, , x1, y1] = PLACES[id]; return o + (x0 + x1) / 2 + y1; };
+  if (era === 'meiji') {
+    if (n >= 1) out.push({ kind: 'gun', d: at('statue'), draw: (ctx, t) => noonGun(ctx, p.ox, p.oy, t || 0) });
+    if (n >= 2) out.push({ kind: 'arch', d: at('arch'), draw: (ctx, t) => greenArch(ctx, p.ox, p.oy, accent, t || 0) });
+    if (n >= 3) out.push({ kind: 'bandstand', d: at('garden') - 0.4, draw: (ctx, t) => bandstand(ctx, p.ox, p.oy, busy, t || 0) });
+    return out;
+  }
   if (n >= 1) out.push({ kind: 'bell', d: at('statue'), draw: (ctx, t) => bell(ctx, p.ox, p.oy, era, t || 0) });
   if (n >= 2) out.push({ kind: 'gate', d: at('arch'), draw: (ctx, t) => gate(ctx, p.ox, p.oy, era, accent, t || 0) });
   if (n >= 3) out.push({ kind: era === 'edo' ? 'cherry' : 'hut', d: at('garden') - 0.4, draw: (ctx, t) => (era === 'edo' ? cherry(ctx, p.ox, p.oy) : teaHut(ctx, p.ox, p.oy, busy, t || 0)) });
@@ -138,6 +270,7 @@ const landmarksOf = (era, english) => (key, lot) => landmarksIn(tiersOf(era, eng
 // ---------- the celebrations ----------
 
 const EDO_SPARKS = ['#ffb24a', '#ffd34d', '#ff8a3a', '#f2c14e', '#fff0b0']; // (orange and gold only)
+const MEIJI_SPARKS = ['#ff3b4e', '#2ee67a', '#3da5ff', '#ffd34d', '#d966ff', '#fff2cc']; // (M32: Meiji imported-chemical full-colour fireworks)
 
 /**
  * Sengoku's celebration, while a show's up (City's fireworks' list: the moment a landmark's earned): Azuchi lighting
@@ -175,4 +308,4 @@ function celebrate(kind) {
   };
 }
 
-export { TIERS, PLACES, tiersOf, earned, striking, landmarkScenery, landmarksOf, EDO_SPARKS, celebrate, bell, gate, cherry, teaHut };
+export { TIERS, PLACES, tiersOf, earned, striking, landmarkScenery, landmarksOf, EDO_SPARKS, MEIJI_SPARKS, celebrate, bell, gate, cherry, teaHut, noonGun, greenArch, bandstand };
