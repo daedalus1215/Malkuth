@@ -141,3 +141,71 @@ export function events(zones = null, { area = false, supply = false, railway = f
     ['terminals', {}],
   ];
 }
+
+/**
+ * (Prototype only — malkuth#138: the stub server serves these as each agent's transcript, so the tiled-pin and
+ * full-bleed prototype has real last lines to show on its tiles and in its panels. Golden shots never open a
+ * panel, so this changes no picture.) One scripted conversation per live agent, in the event shapes the feed
+ * emits, ending in the state its agent is in: a running tool stays "running…", the blocked one asks, the done
+ * one signed off.
+ */
+export function feeds() {
+  const M = 60e3;
+  const ev = (kind, text, minsAgo, extra = {}) => ({ kind, text, t: NOW - minsAgo * M, ...extra });
+  const convos = {
+    'claude:alpha-1': [
+      ev('user', 'Make the tests run in CI and fix whatever fails', 25),
+      ev('thinking', 'Let me look at the test setup and the CI config first…', 24),
+      { kind: 'tool', name: 'Bash', cat: 'shell', summary: 'npm test', intent: 'npm test', id: 'a1-t1', t: NOW - 2 * M },
+    ],
+    'claude:alpha-2': [
+      ev('user', 'Why did the deploy fail yesterday?', 12),
+      ev('thinking', 'Checking the deploy logs from last night — looks like the migration step timed out…', 1),
+    ],
+    'omp:alpha-3': [
+      ev('user', 'Draft the release notes for 0.3', 8),
+      ev('assistant', 'Here is a draft of the release notes:\n\n## 0.3\n- Chats now dock in columns\n- Roster folds when cramped\n- …', 0.5),
+    ],
+    'claude:alpha-4': [
+      ev('user', 'Add a dark-mode toggle to settings', 40),
+      { kind: 'tool', name: 'Edit', cat: 'edit', summary: 'src/settings.js', intent: 'src/settings.js', id: 'a4-t1', t: NOW - 38 * M },
+      { kind: 'result', ref: 'a4-t1', text: 'Edited src/settings.js', t: NOW - 37 * M },
+      { kind: 'tool', name: 'Bash', cat: 'shell', summary: 'npm test', intent: 'npm test', id: 'a4-t2', t: NOW - 35 * M },
+      { kind: 'result', ref: 'a4-t2', text: 'All 128 tests pass', t: NOW - 34 * M },
+      ev('assistant', 'Done — the toggle lives in Settings, and all 128 tests pass.', 3),
+    ],
+    'claude:beta-1': [
+      ev('user', 'Refactor the renderer into modules', 18),
+      { kind: 'tool', name: 'Edit', cat: 'edit', summary: 'src/main.js', intent: 'src/main.js', id: 'b1-t1', t: NOW - 16 * M },
+      { kind: 'result', ref: 'b1-t1', text: 'Edited src/main.js', t: NOW - 15 * M },
+      { kind: 'tool', name: 'Edit', cat: 'edit', summary: 'src/renderer.js', intent: 'src/renderer.js', id: 'b1-t2', t: NOW - 1 * M },
+    ],
+    'pi:beta-2': [
+      ev('user', 'What is the build size?', 50),
+      { kind: 'tool', name: 'Bash', cat: 'shell', summary: 'du -sh dist', intent: 'du -sh dist', id: 'b2-t1', t: NOW - 49 * M },
+      { kind: 'result', ref: 'b2-t1', text: '2.1M\tdist', t: NOW - 48 * M },
+      ev('assistant', 'The dist folder is 2.1 MB — 640 KB gzipped.', 48),
+    ],
+    'claude:gamma-1': [
+      ev('user', 'Install the dependencies and run the migration', 9),
+      { kind: 'tool', name: 'Bash', cat: 'shell', summary: 'npm install', intent: 'npm install', id: 'g1-t1', t: NOW - 5 * M },
+      { kind: 'result', ref: 'g1-t1', text: 'EACCES: permission denied', isError: true, t: NOW - 4 * M },
+      ev('assistant', 'The sandbox blocked `npm install`. Allow Bash so I can run it?', 3),
+    ],
+    'claude:delta-1': [
+      ev('user', 'Scrape the pricing page', 15),
+      { kind: 'tool', name: 'WebFetch', cat: 'web', summary: 'pricing', intent: 'pricing', id: 'd1-t1', t: NOW - 15 * M },
+      { kind: 'result', ref: 'd1-t1', text: 'HTTP 403', isError: true, t: NOW - 14.5 * M },
+      ev('system', 'Agent hit an error: fetch failed (403)', 14, { isError: true }),
+    ],
+    'hermes:delta-2': [
+      ev('user', 'Check the docs for the new API', 6),
+      { kind: 'tool', name: 'WebFetch', cat: 'web', summary: 'docs', intent: 'docs', id: 'd2-t1', t: NOW - 0.5 * M },
+    ],
+  };
+  const m = new Map();
+  for (const [id, events] of Object.entries(convos)) {
+    m.set(id, { epoch: `stub-${id}`, seq: events.length, events: events.map((e, i) => ({ ...e, seq: i + 1 })) });
+  }
+  return m;
+}
