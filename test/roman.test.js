@@ -100,8 +100,11 @@ test('Roman wears live: identity, words, labels, settings, keeps, curve ladder a
   assert.notEqual(city.favicon, CITY_SHEET.favicon);
 });
 
-test('Modern remains the anchor sheet and default; Roman is one of two built eras', () => {
-  assert.deepEqual(city.eras(), [{ id: 'roman', label: 'Roman', dates: 'antiquity' }, { id: 'modern', label: 'Modern', hint: 'today' }]);
+test('Modern remains the anchor sheet and default; Roman is one of the built eras', () => {
+  const eras = city.eras();
+  assert.equal(eras[0].id, 'roman');
+  assert.equal(eras.at(-1).id, 'modern');
+  assert.ok(eras.some((e) => e.id === 'western'));
   city.setEra('modern');
   setTheme('city');
   assert.equal(worn().id, 'city');

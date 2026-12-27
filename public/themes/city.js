@@ -47,6 +47,8 @@ import { adoptItems, syncItems, tickets, catalog, cantBuild, siteAt, placeItem, 
   hiddenItems, removeHidden, useItemArt, reshow, addKinds } from './city/js/build.js';
 import { makeRomanSheet, dressedRoman, romanOwn, romanTown } from './city/roman/sheet.js';
 import { ownKinds as romanOwnKinds } from './city/roman/build.js';
+import { makeWesternSheet, dressedWestern, westernOwn, westernTown } from './city/western/sheet.js';
+import { ownKinds as westernOwnKinds } from './city/western/build.js';
 import { drawTrack, trackV, useRailArt } from './city/js/rail.js';
 import { useTrainArt } from './city/js/train.js';
 import { plotScenery } from './city/js/block.js';
@@ -213,6 +215,21 @@ const SHEET = {
 // Modern era and the anchor sheet (id 'city', its looks in towns.looks, its pieces' kinds bare). Roman is built first
 // (docs/grills/city-roman.md); the Era row shows now that it is.
 const ROMAN = makeRomanSheet(SHEET);
+const WESTERN = makeWesternSheet(SHEET);
+let ERA = () => 'modern';
+function cityOwn({ era, keys }) {
+  ERA = era;
+  const r = romanOwn(era, keys);
+  const w = westernOwn(era, keys);
+  return {
+    get ambience() { return era() === 'roman' ? r.ambience : era() === 'western' ? w.ambience : undefined; },
+    get setAmbience() { return era() === 'roman' ? r.setAmbience : era() === 'western' ? w.setAmbience : undefined; },
+    get ambienceHint() { return era() === 'roman' ? r.ambienceHint : era() === 'western' ? w.ambienceHint : undefined; },
+    get score() { return era() === 'roman' ? r.score : era() === 'western' ? w.score : undefined; },
+    get musicOrder() { return era() === 'roman' ? r.musicOrder : era() === 'western' ? w.musicOrder : undefined; },
+    get setMusicOrder() { return era() === 'roman' ? r.setMusicOrder : era() === 'western' ? w.setMusicOrder : undefined; },
+  };
+}
 export default eraTheme({
   id: 'city',
   label: SHEET.label,
@@ -220,12 +237,16 @@ export default eraTheme({
   family: 'city', // (the light-panel rule)
   eras: [
     { id: 'roman', sheet: ROMAN, label: 'Roman', hint: 'antiquity' },
+    { id: 'western', sheet: WESTERN, label: 'Western', hint: 'frontier' },
     { id: 'modern', sheet: SHEET, label: 'Modern', hint: 'today' },
   ],
   defaultEra: 'modern',
-  dress: (sheet, era) => (sheet.id === 'city.roman' ? dressedRoman(sheet, era) : sheet),
-  register: (era) => { if (era === 'roman') addKinds(romanOwnKinds()); },
-  town: romanTown, // (Ambience: the toggle and the seen world, so its cues carry the hour, the dark and the zoom)
-  own: ({ era, keys }) => romanOwn(era, keys),
+  dress: (sheet, era) => (sheet.id === 'city.roman' ? dressedRoman(sheet, era) : sheet.id === 'city.western' ? dressedWestern(sheet, era) : sheet),
+  register: (era) => { if (era === 'roman') addKinds(romanOwnKinds()); if (era === 'western') addKinds(westernOwnKinds()); },
+  town: {
+    ambienceOn: () => (ERA() === 'western' ? westernTown.ambienceOn() : ERA() === 'roman' ? romanTown.ambienceOn() : true),
+    seen: () => (ERA() === 'western' ? westernTown.seen() : ERA() === 'roman' ? romanTown.seen() : null),
+  },
+  own: ({ era, keys }) => cityOwn({ era, keys }),
 });
-export { SHEET, ROMAN };
+export { SHEET, ROMAN, WESTERN };

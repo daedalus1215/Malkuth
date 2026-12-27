@@ -77,7 +77,7 @@ test('City: Roman and Modern, Modern default on the anchor sheet; the Era row an
   assert.equal(city.id, 'city');
   assert.equal(city.label, 'City');
   assert.equal(city.family, 'city');
-  assert.deepEqual(city.eras(), [{ id: 'roman', label: 'Roman', dates: 'antiquity' }, { id: 'modern', label: 'Modern', hint: 'today' }]);
+  assert.deepEqual(city.eras(), [{ id: 'roman', label: 'Roman', dates: 'antiquity' }, { id: 'western', label: 'Western', dates: 'frontier' }, { id: 'modern', label: 'Modern', hint: 'today' }]);
   assert.equal(city.era(), 'modern');
   assert.equal(city.sheet, 'city');
   assert.equal(city.favicon, CITY.favicon);
@@ -85,7 +85,7 @@ test('City: Roman and Modern, Modern default on the anchor sheet; the Era row an
   setTheme('city');
   assert.equal(worn().id, 'city');
   assert.equal(kept.has('malkuth.city.era'), false, 'nothing kept till it is chosen');
-  assert.equal(city.setEra('western'), false, 'not built: not an era');
+  assert.equal(city.setEra('nope'), false, 'not built: not an era');
   assert.equal(city.setEra('roman'), true);
   assert.equal(city.sheet, 'city.roman');
   assert.equal(city.eraSettings().legend, 'Roman');
