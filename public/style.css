@@ -407,6 +407,12 @@ button.new:hover { background: color-mix(in srgb, var(--accent) 24%, transparent
   font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto;
 }
 .m-title { font-weight: 700; margin-bottom: 8px; }
+.m-perm-act {
+  font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--hi); border: 1px solid var(--line-strong);
+  border-radius: 4px; padding: 1px 5px; vertical-align: 1px;
+}
+.m-perm-note { font-size: 11.5px; line-height: 1.4; color: var(--muted); margin-top: 8px; overflow-wrap: anywhere; }
+.m-perm-note + .m-opts { margin-top: 6px; }
 .m-opts { display: flex; flex-direction: column; gap: 5px; }
 .m-opt {
   display: flex; gap: 8px; align-items: baseline; text-align: left; cursor: pointer;

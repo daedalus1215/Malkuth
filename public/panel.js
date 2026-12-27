@@ -390,6 +390,11 @@ export class Panel {
     this.form = null; // pending opencode form (question tool) shown as answer buttons, answered via its service
     this.formAnswers = {};
     this.formBusy = false;
+    this.permission = null; // pending opencode permission request shown with allow/reject buttons
+    this.permissionBusy = false;
+    this.permissionReject = false; // the reject reason box is open for that request
+    this.card = ''; // what the menu box currently holds: 'form' | 'permission' | '' (or a screen menu)
+    this.cardKey = '';
     this.term = root.querySelector('#term');
     this.screenEl = root.querySelector('#screen');
     this.menuEl = root.querySelector('#p-menu');
@@ -505,11 +510,19 @@ export class Panel {
       if (opt) { this.formPick(opt); return; }
       if (e.target.closest('[data-form-submit]')) { this.submitForm(); return; }
       if (e.target.closest('[data-form-cancel]')) { this.cancelForm(); return; }
+      const pdec = e.target.closest('[data-permission-decision]');
+      if (pdec) { this.decidePermission(pdec.dataset.permissionDecision); return; }
+      if (e.target.closest('[data-permission-cancel]')) { this.cancelPermissionReject(); return; }
       const b = e.target.closest('[data-n]');
       if (b) this.choose(Number(b.dataset.n), b.dataset.label);
     });
     this.menuEl.addEventListener('input', (e) => {
       if (e.target.closest('[data-custom]')) this.refreshFormButtons();
+    });
+    this.menuEl.addEventListener('keydown', (e) => {
+      if (!e.target.closest('[data-permission-message]')) return;
+      if (e.key === 'Enter') { e.preventDefault(); this.decidePermission('reject'); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.cancelPermissionReject(); }
     });
     root.querySelector('#c-send').addEventListener('click', () => this.send());
     root.querySelector('#c-queue').addEventListener('click', () => this.send({ queue: true }));
@@ -629,8 +642,15 @@ export class Panel {
       this.newPill.hidden = true;
       this.root.querySelector('#p-toast').textContent = '';
       this.menu = null;
+      this.menuKey = null; // (the next renderMenu clears or redraws the box, whatever the previous chat showed)
       this.form = null;
       this.formAnswers = {};
+      this.formBusy = false;
+      this.permission = null;
+      this.permissionBusy = false;
+      this.permissionReject = false;
+      this.card = '';
+      this.cardKey = '';
       this.renderMenu(null);
       this.screenEl.innerHTML = '';
       this.screenHtml = '';
@@ -913,7 +933,7 @@ export class Panel {
   async input(body) {
     const a = this.agent;
     if (!a) return { ok: false, error: 'No agent open' };
-    if (!a.control && body.action !== 'form' && body.action !== 'form-cancel') return { ok: false, error: 'Not in tmux' };
+    if (!a.control && body.action !== 'form' && body.action !== 'form-cancel' && body.action !== 'permission') return { ok: false, error: 'Not in tmux' };
     const r = await postJson(`/api/agents/${encodeURIComponent(a.id)}/input`, body).catch(() => ({ ok: false, error: 'Server unreachable' }));
     if (!r.ok) this.toast(r.error || 'That did not go through', true);
     setTimeout(() => this.pollScreen(), 250);
@@ -1270,20 +1290,60 @@ export class Panel {
     if (this.termStick) this.term.scrollTop = this.term.scrollHeight;
   }
 
+  // One box under the status, shared by three things: an opencode permission request, an opencode form (its question
+  // tool), or a selection menu scraped from the agent's screen. A card owns the box while it is up; a screen menu
+  // redraws once it clears.
+  renderCard() {
+    const p = this.permission;
+    if (p) {
+      const key = `permission:${p.id}:${this.permissionReject ? 'reject' : 'ask'}`;
+      if (this.card === 'permission' && this.cardKey === key && !this.menuEl.hidden) return; // keep typed text across polls
+      this.card = 'permission';
+      this.cardKey = key;
+      this.menu = null;
+      this.menuKey = '';
+      this.menuEl.hidden = false;
+      this.menuEl.innerHTML = this.permissionHtml(p);
+      return;
+    }
+    const f = this.form;
+    if (f) {
+      const key = `form:${f.id}`;
+      if (this.card === 'form' && this.cardKey === key && !this.menuEl.hidden) return; // keep picks and typing across polls
+      this.card = 'form';
+      this.cardKey = key;
+      this.menu = null;
+      this.menuKey = '';
+      this.menuEl.hidden = false;
+      this.menuEl.innerHTML = this.formHtml(f);
+      this.refreshFormButtons();
+      return;
+    }
+    if (this.card) {
+      this.card = '';
+      this.cardKey = '';
+      this.menuEl.hidden = true;
+      this.menuEl.innerHTML = '';
+      this.menuKey = '';
+    }
+  }
+
   // An opencode form (its question tool) rendered as one card: every field, its options with their descriptions,
   // a typed-answer box where the form allows one, and one Submit for the whole set. A lone single-choice field
   // submits on the click itself, like a scraped menu pick; anything else waits for Submit.
   renderForm(form) {
     if (!form) {
-      if (this.form) { this.form = null; this.formAnswers = {}; this.menuEl.hidden = true; this.menuEl.innerHTML = ''; this.menuKey = ''; }
+      if (this.form) { this.form = null; this.formAnswers = {}; this.renderCard(); }
       return;
     }
     const same = this.form?.id === form.id;
     this.form = form;
     if (!same) this.formAnswers = {};
-    if (same && !this.menuEl.hidden) return; // keep the user's picks and typing across snapshot refreshes
-    this.menuEl.hidden = false;
-    this.menuEl.innerHTML = `
+    this.renderCard();
+  }
+
+  formHtml(form) {
+    return `
       <div class="m-title">${esc(form.title || 'Questions')}</div>
       ${form.fields.map((f) => `
         <div class="m-field" data-field="${esc(f.key)}">
@@ -1293,7 +1353,89 @@ export class Panel {
           ${f.custom || !(f.options || []).length ? `<input class="m-custom" data-custom="${esc(f.key)}" type="text" placeholder="Type your own answer" autocomplete="off" aria-label="Type your own answer">` : ''}
         </div>`).join('')}
       <div class="m-actions"><button type="button" class="m-submit" data-form-submit disabled>Submit answer${form.fields.length > 1 ? 's' : ''}</button><button type="button" class="m-dismiss" data-form-cancel>Dismiss</button></div>`;
-    this.refreshFormButtons();
+  }
+
+  // An opencode permission request (a tool that wants to run, edit, read or fetch) rendered as one card: what it
+  // would do, Allow once, Always allow when the request carries saved patterns, and Reject with an optional reason
+  // for the agent (the TUI's reject screen).
+  renderPermission(permission) {
+    if (!permission) {
+      if (this.permission) {
+        this.permission = null;
+        this.permissionBusy = false;
+        this.permissionReject = false;
+        this.renderCard();
+      }
+      return;
+    }
+    const same = this.permission?.id === permission.id;
+    this.permission = permission;
+    if (!same) { this.permissionBusy = false; this.permissionReject = false; }
+    this.renderCard();
+  }
+
+  permissionHtml(p) {
+    const summary = p.summary || '';
+    const details = (p.details || []).filter((l) => l !== summary && ![
+      `$ ${summary}`, `Path: ${summary}`, `File: ${summary}`, `Directory: ${summary}`, `Description: ${summary}`,
+      `Command: ${summary}`, `URL: ${summary}`, `Query: ${summary}`, `Pattern: ${summary}`, `Agent: ${summary}`, `- ${summary}`,
+    ].includes(l));
+    const save = p.save || [];
+    const saveText = !save.length ? '' : (save.length === 1 && save[0] === '*'
+      ? `Always allow: ${p.action} for this project`
+      : `Always allow: ${save.join(', ')}`);
+    const head = `<div class="m-title">Permission required <span class="m-perm-act">${esc(p.action)}</span></div>
+      ${summary ? `<div class="m-q">${esc(summary)}</div>` : ''}
+      ${details.length ? `<pre class="m-ctx">${esc(details.join('\n'))}</pre>` : ''}
+      ${p.message ? `<div class="m-q">${esc(p.message)}</div>` : ''}`;
+    if (this.permissionReject) {
+      return `${head}
+        <div class="m-qhead">${esc(p.action)} · reject</div>
+        <input class="m-custom" data-permission-message type="text" placeholder="Tell OpenCode what to do differently" autocomplete="off" aria-label="Rejection reason">
+        <div class="m-actions"><button type="button" class="m-submit" data-permission-decision="reject">Confirm rejection</button><button type="button" class="m-dismiss" data-permission-cancel>Cancel</button></div>`;
+    }
+    return `${head}
+      ${saveText ? `<div class="m-perm-note">${esc(saveText)}</div>` : ''}
+      <div class="m-opts">
+        <button type="button" class="m-opt yes" data-permission-decision="once"><span class="m-opt-label">Allow once</span></button>
+        ${save.length ? `<button type="button" class="m-opt" data-permission-decision="always"><span class="m-opt-label">Always allow</span></button>` : ''}
+        <button type="button" class="m-opt no" data-permission-decision="reject"><span class="m-opt-label">Reject</span></button>
+      </div>`;
+  }
+
+  async decidePermission(decision) {
+    const p = this.permission;
+    if (!p || this.permissionBusy) return;
+    if (!['once', 'always', 'reject'].includes(decision)) return;
+    if (decision === 'always' && !p.save?.length) return;
+    if (decision === 'reject' && !this.permissionReject) {
+      // Like the TUI: Reject asks what OpenCode should do differently before confirming.
+      this.permissionReject = true;
+      this.renderCard();
+      this.menuEl.querySelector('[data-permission-message]')?.focus();
+      return;
+    }
+    const message = decision === 'reject' ? String(this.menuEl.querySelector('[data-permission-message]')?.value || '').trim() : '';
+    this.permissionBusy = true;
+    for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = true;
+    try {
+      const body = { action: 'permission', requestID: p.id, decision };
+      if (message) body.message = message;
+      const r = await this.input(body);
+      if (r.ok) this.toast(decision === 'reject' ? 'Rejected' : decision === 'always' ? 'Allowed for this project' : 'Allowed once');
+    } finally {
+      this.permissionBusy = false;
+      this.menuKey = null;
+      if (this.permission?.id === p.id) for (const el of this.menuEl.querySelectorAll('button, input')) el.disabled = false;
+      this.poll();
+      this.pollScreen();
+    }
+  }
+
+  cancelPermissionReject() {
+    if (this.permissionBusy) return;
+    this.permissionReject = false;
+    this.renderCard();
   }
 
   collectFormAnswers(override = null) {
@@ -1379,7 +1521,7 @@ export class Panel {
   }
 
   renderMenu(menu) {
-    if (this.form) return; // the form card owns this box while an opencode question is up
+    if (this.permission || this.form) return; // a card (permission or question) owns this box while it is up
     if (this.choosing) return; // keep the buttons disabled until the answer has landed
     const key = menu ? JSON.stringify(menu) : '';
     if (key === this.menuKey) return;
@@ -1402,6 +1544,7 @@ export class Panel {
 
   update(a, now) {
     this.agent = a;
+    this.renderPermission(a.permission || null);
     this.renderForm(a.form || null);
     const $ = (s) => this.root.querySelector(s);
     const H = HARNESS[a.harness] || HARNESS.claude;

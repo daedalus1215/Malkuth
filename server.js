@@ -317,6 +317,14 @@ function scan() {
       snap.state = 'blocked';
       snap.activity = `Asking: ${(form.fields[0]?.description || form.title || 'a question').slice(0, 140)}`;
     }
+    // Likewise an opencode permission request (a tool that may run, edit or fetch): it waits in its service, so the
+    // panel carries the request and can allow or reject it without the terminal pane (see refreshPermissions).
+    const permission = snap.harness === 'opencode' && snap.sessionId ? (permissions.get(snap.sessionId) || [])[0] || null : null;
+    snap.permission = permission;
+    if (permission && snap.state !== 'blocked') {
+      snap.state = 'blocked';
+      snap.activity = `Permission: ${(permission.summary || permission.action || 'waiting').slice(0, 140)}`;
+    }
     next.set(snap.id, tr);
     list.push(snap);
   }
@@ -573,6 +581,43 @@ async function refreshForms() {
     for (const sid of [...forms.keys()]) if (!alive.has(sid)) forms.delete(sid);
   } finally {
     readingForms = false;
+  }
+}
+
+const permissions = new Map(); // sessionID -> [pending opencode permission requests] waiting on that session
+let readingPermissions = false;
+async function refreshPermissions() {
+  if (readingPermissions) return;
+  readingPermissions = true;
+  try {
+    // Permissions can be asked by any tool, so poll the location of every opencode agent that is working (or has an
+    // open tool, even if it went quiet), plus any session with a known request (to notice it answered in the TUI).
+    // A folder's answer covers all sessions in it, and idle agents stay off the poll.
+    const active = (a) => (a.state !== 'idle' && a.state !== 'error') || !!a.tool || !!a.question || permissions.has(a.sessionId);
+    const cwds = [...new Set(agents.filter((a) => a.harness === 'opencode' && a.sessionId && a.cwd && active(a)).map((a) => a.cwd))];
+    if (!cwds.length) return;
+    const live = new Map(); // sessionID -> normalized requests
+    await Promise.all(cwds.map(async (cwd) => {
+      for (const p of await opencode.pendingPermissions(cwd, { ttlMs: 0 })) {
+        const n = opencode.normalizePermission(p);
+        if (!n) continue;
+        if (!live.has(n.sessionID)) live.set(n.sessionID, []);
+        live.get(n.sessionID).push(n);
+      }
+    }));
+    const polled = new Set(cwds);
+    const alive = new Set();
+    for (const a of agents) {
+      if (a.harness !== 'opencode' || !a.sessionId) continue;
+      alive.add(a.sessionId);
+      if (!polled.has(a.cwd)) continue;
+      const list = live.get(a.sessionId);
+      if (list?.length) permissions.set(a.sessionId, list);
+      else permissions.delete(a.sessionId);
+    }
+    for (const sid of [...permissions.keys()]) if (!alive.has(sid)) permissions.delete(sid);
+  } finally {
+    readingPermissions = false;
   }
 }
 
@@ -932,6 +977,7 @@ const server = http.createServer(async (req, res) => {
           try {
             const pane = await controlPane(a);
             if (a.form) throw new Error('The agent is asking you a question; answer it in its panel first (or dismiss it)');
+            if (a.permission) throw new Error('The agent is waiting for permission; allow or reject it in its panel first');
             if (parseMenu((await screen(pane)).text)) throw new Error('The agent is showing a menu; answer it first (or press Esc)');
             await sendText(pane, order.text, true, () => orders.remove(a.key, id));
           } finally {
@@ -1189,8 +1235,26 @@ const server = http.createServer(async (req, res) => {
       if (!a) { sendJson(res, 404, { error: 'agent not found' }); return; }
       try {
         const body = await readJson(req);
+        // Answered through opencode's service, not the pane: works unfocused, and for agents outside tmux.
+        if (body.action === 'permission') {
+          if (a.harness !== 'opencode' || !a.sessionId) throw new Error('Only opencode agents have permissions to answer');
+          const pending = permissions.get(a.sessionId) || [];
+          const perm = pending.find((p) => p.id === String(body.requestID || ''));
+          if (!perm) throw new Error('That permission request is no longer waiting');
+          const decision = String(body.decision || '');
+          if (!['once', 'always', 'reject'].includes(decision)) throw new Error('Choose allow once, always allow, or reject');
+          if (decision === 'always' && !perm.save?.length) throw new Error('This permission cannot be saved for the project');
+          const message = typeof body.message === 'string' ? body.message : '';
+          if (message && decision !== 'reject') throw new Error('A message goes only with a rejection');
+          await opencode.replyPermission(a.sessionId, perm.id, decision, decision === 'reject' ? message : undefined);
+          const rest = pending.filter((p) => p.id !== perm.id);
+          if (rest.length) permissions.set(a.sessionId, rest);
+          else permissions.delete(a.sessionId);
+          scan();
+          sendJson(res, 200, { ok: true });
+          return;
+        }
         if (body.action === 'form' || body.action === 'form-cancel') {
-          // Answered through opencode's service, not the pane: works unfocused, and for agents outside tmux.
           if (a.harness !== 'opencode' || !a.sessionId) throw new Error('Only opencode agents have forms to answer');
           const form = forms.get(a.sessionId) || null;
           if (body.formID && form && String(body.formID) !== form.id) throw new Error('That question has changed; look at the screen and try again');
@@ -1212,6 +1276,7 @@ const server = http.createServer(async (req, res) => {
           if (!text.trim()) throw new Error('Nothing to send');
           if (text.length > 20000) throw new Error('That message is too long (20k characters max)');
           if (a.form) throw new Error('The agent is asking you a question; answer it in its panel first (or dismiss it)');
+          if (a.permission) throw new Error('The agent is waiting for permission; allow or reject it in its panel first');
           // Typed text landing on a menu would pick options by accident.
           if (parseMenu((await screen(pane)).text)) throw new Error('The agent is showing a menu; answer it first (or press Esc)');
           await sendText(pane, text, body.submit !== false);
@@ -1623,6 +1688,7 @@ refreshWindows();
 setInterval(refreshWindows, WINDOW_MS);
 setInterval(refreshMenus, 2000);
 setInterval(refreshForms, 2000);
+setInterval(refreshPermissions, 2000);
 setTimeout(refreshGit, 1500);
 setInterval(refreshGit, 10000);
 setInterval(() => memory.save(Date.now()), 3000);
