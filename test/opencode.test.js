@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isOpencode, parseArgs, OpencodeTracker, pluginSession, pluginSidForProc, modelNames, offers, normalizeForm, formForSession, buildFormAnswer, opencodeEnv, opencodeModels } from '../lib/opencode.js';
+import { isOpencode, parseArgs, OpencodeTracker, pluginSession, pluginSidForProc, modelNames, offers, normalizeForm, formForSession, buildFormAnswer, normalizePermission, permissionAction, permissionSummary, permissionDetails, opencodeEnv, opencodeModels } from '../lib/opencode.js';
 
 const bin = '/usr/lib/opencode/opencode';
 
@@ -324,6 +324,63 @@ test('buildFormAnswer: picked, typed and multi answers pass; missing, bogus and 
   assert.throws(() => buildFormAnswer(fixed, { q0: 'made up' }), /not one of the choices/);
 });
 
+// The shape opencode's service reports for a permission request, captured live from /api/permission/request.
+const livePermission = {
+  id: 'per_1', sessionID: 'ses_1', action: 'bash', resources: ['rm -rf build'], save: ['rm -rf build'],
+  metadata: { command: 'rm -rf build', description: 'Clean the build folder' },
+  source: { type: 'tool', messageID: 'msg_1', id: 'call_1' }, message: 'Runs in your project',
+};
+
+test('normalizePermission: a live permission request trimmed to what the panel shows', () => {
+  const n = normalizePermission(livePermission);
+  assert.equal(n.id, 'per_1');
+  assert.equal(n.sessionID, 'ses_1');
+  assert.equal(n.action, 'bash');
+  assert.deepEqual(n.resources, ['rm -rf build']);
+  assert.deepEqual(n.save, ['rm -rf build']);
+  assert.deepEqual(n.source, { type: 'tool', messageID: 'msg_1', id: 'call_1' });
+  assert.equal(n.message, 'Runs in your project');
+  assert.equal(n.summary, 'rm -rf build');
+  assert.deepEqual(n.details, ['$ rm -rf build', 'Description: Clean the build folder']);
+  assert.equal(normalizePermission({ ...livePermission, id: '' }), null);
+  assert.equal(normalizePermission({ ...livePermission, sessionID: '' }), null);
+  assert.equal(normalizePermission({ ...livePermission, action: '  ' }), null);
+  assert.equal(normalizePermission(null), null);
+  const minimal = normalizePermission({ id: 'per_2', sessionID: 'ses_2', action: 'read', resources: ['/etc/hosts'] });
+  assert.equal(minimal.summary, '/etc/hosts');
+  assert.deepEqual(minimal.details, ['- /etc/hosts']);
+  assert.deepEqual(minimal.save, []);
+  assert.equal(minimal.source, null);
+  assert.equal(minimal.message, '');
+});
+
+test('permission summary and details: each action names what it would do', () => {
+  assert.equal(permissionAction('bash'), 'shell');
+  assert.equal(permissionAction('shell'), 'shell');
+  assert.equal(permissionAction('task'), 'subagent');
+  assert.equal(permissionAction('apply_patch'), 'patch');
+  const edit = normalizePermission({
+    id: 'per_e', sessionID: 'ses_1', action: 'edit', resources: ['/a.js', '/b.js'],
+    metadata: { files: [{ path: '/a.js' }, { path: '/b.js' }], diff: '...' }, save: ['*'],
+  });
+  assert.equal(edit.summary, '2 files');
+  assert.deepEqual(edit.details, ['File: /a.js', 'File: /b.js', 'Changes: a diff is included']);
+  const dir = normalizePermission({
+    id: 'per_d', sessionID: 'ses_1', action: 'external_directory', resources: ['/etc/nginx/nginx.conf'],
+    metadata: { parentDir: '/etc', description: 'Read the system config' },
+  });
+  assert.equal(dir.summary, 'Read the system config');
+  assert.deepEqual(dir.details, ['Directory: /etc', 'Description: Read the system config', '- /etc/nginx/nginx.conf']);
+  assert.equal(permissionSummary({ action: 'webfetch', metadata: { url: 'https://example.com/x' }, resources: [] }), 'https://example.com/x');
+  assert.equal(permissionSummary({ action: 'websearch', metadata: { query: 'node sqlite' }, resources: [] }), 'node sqlite');
+  assert.equal(permissionSummary({ action: 'glob', metadata: { pattern: '**/*.js' }, resources: ['/srv/app'] }), '**/*.js');
+  assert.equal(permissionSummary({ action: 'read', metadata: { filePath: '/srv/app/.env' }, resources: [] }), '/srv/app/.env');
+  assert.equal(permissionSummary({ action: 'bash', metadata: {}, resources: ['ls -la'] }), 'ls -la');
+  assert.equal(permissionSummary({ action: 'question', metadata: {}, resources: [] }), '');
+  assert.deepEqual(permissionDetails({ action: 'webfetch', metadata: { url: 'https://example.com/x' }, resources: ['https://example.com/x'] }), ['URL: https://example.com/x']);
+  assert.deepEqual(permissionDetails({ action: 'grep', metadata: { pattern: 'TODO', path: 'src' }, resources: [] }), ['Pattern: TODO', 'Path: src']);
+});
+
 // ---------- the TUI plugin's state files ----------
 
 test('the shipped TUI plugin: a module opencode 2.4.x accepts (string id and a setup function, plus tui)', async () => {
@@ -393,6 +450,40 @@ test('opencodeModels: a folder\'s list is asked by location (encoded), live, and
     oc.clear();
     await service.pendingForms(dir);
     assert.deepEqual(oc.calls().map((a) => a.join(' ')), ['api get /api/form?location[directory]=%2Fsrv%2Fa%20b%26c%23d%2Be']);
+  } finally { oc.restore(); }
+});
+
+test('pendingPermissions + replyPermission: a folder\'s requests by location, answered with an object body', async () => {
+  const oc = fakeOpencode();
+  try {
+    const dir = '/srv/a b&c#d+e';
+    const path = '/api/permission/request?location[directory]=%2Fsrv%2Fa%20b%26c%23d%2Be';
+    assert.equal(service.atLocation('/api/permission/request', dir), path);
+    oc.reply('get', path, { data: [livePermission, { id: 'bad' }] });
+    const got = await service.pendingPermissions(dir, { ttlMs: 0 });
+    assert.equal(got.length, 2, 'the raw list; normalize filters the rest');
+    assert.deepEqual(oc.calls().map((a) => a.join(' ')), [`api get ${path}`]);
+
+    oc.reply('get', path, null); // the service stops answering: the last answer stands, as for forms
+    assert.equal((await service.pendingPermissions(dir, { ttlMs: 2500 })).length, 2);
+    assert.equal((await service.pendingPermissions(dir, { ttlMs: 0 })).length, 2);
+
+    oc.clear();
+    const replyPath = '/api/session/ses_1/permission/per_1/reply';
+    oc.reply('post', replyPath, {});
+    await service.replyPermission('ses_1', 'per_1', 'reject', 'Use rm -rf build/dist instead');
+    assert.deepEqual(oc.calls().at(-1), ['api', 'post', replyPath, '--data', JSON.stringify({ decision: 'reject', message: 'Use rm -rf build/dist instead' })]);
+    await service.replyPermission('ses_1', 'per_1', 'once');
+    assert.deepEqual(oc.calls().at(-1), ['api', 'post', replyPath, '--data', JSON.stringify({ decision: 'once' })]);
+
+    oc.clear();
+    oc.reply('get', path, { data: [] });
+    await service.pendingPermissions(dir, { ttlMs: 0 }); // a reply cleared the cache: the service is asked again
+    assert.deepEqual(oc.calls().map((a) => a.join(' ')), [`api get ${path}`]);
+
+    await assert.rejects(service.replyPermission('', 'per_1', 'once'), /no permission request waiting/);
+    await assert.rejects(service.replyPermission('ses_1', 'per_1', 'sometimes'), /Choose allow once, always allow, or reject/);
+    await assert.rejects(service.replyPermission('ses_1', 'per_1', 'reject', 42), /must be text/);
   } finally { oc.restore(); }
 });
 
