@@ -17,6 +17,12 @@ Questions for the session that settles City's **Western** era under the complete
 
 ---
 
+## Decisions (2026-12-26)
+
+Owner answer: **all yes** (accept all recommendations W1–W63). Recorded on #124. No overrides.
+
+---
+
 ## 0. Identity
 
 **W1. Which frontier? [taste]**

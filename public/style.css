@@ -1084,6 +1084,29 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
   --accent: #8a5a18;
 }
 
+/* City · Western: dark saddle-brown glass with brass lines and desert accent */
+:root[data-sheet="city.western"] {
+  --bg: #8a6a4a;
+  --glass: rgba(52, 30, 18, 0.9);
+  --glass-strong: rgba(58, 34, 20, 0.96);
+  --line: rgba(216, 170, 92, 0.32);
+  --line-strong: rgba(216, 170, 92, 0.6);
+  --text: #f6ecdc;
+  --muted: #d2c0a8;
+  --dim: #a48e78;
+  --accent: #e0b060;
+}
+:root[data-look="light"][data-sheet="city.western"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu) {
+  --glass: rgba(250, 244, 232, 0.94);
+  --glass-strong: rgba(252, 246, 236, 0.97);
+  --text: #2e2016;
+  --muted: #6a5644;
+  --dim: #8a7664;
+  --line: rgba(150, 100, 50, 0.3);
+  --line-strong: rgba(150, 100, 50, 0.55);
+  --accent: #a06228;
+}
+
 /* Asia · Meiji: dark brick-brown glass with brass lines and accent (M63); light variant through City's family rule */
 :root[data-sheet="asia.meiji"] {
   --bg: #7e4b3d;

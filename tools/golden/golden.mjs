@@ -63,17 +63,26 @@ const SHOTS = [
   { name: 'city-roman-far', theme: 'city&era=roman', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.5 } },
   { name: 'city-roman-zones', theme: 'city&era=roman', isolated: true, t: at(12), zones: ZONED },
   { name: 'city-roman-supply', theme: 'city&era=roman', isolated: true, t: at(12), supply: true },
+  // City · Western: day, dusk and night, its other palettes, close, far, and its zones (no supply/railway)
+  { name: 'city-western-day', theme: 'city&era=western', isolated: true, t: at(12) },
+  { name: 'city-western-dusk', theme: 'city&era=western', isolated: true, t: at(19.25) },
+  { name: 'city-western-night', theme: 'city&era=western', isolated: true, t: at(23) },
+  { name: 'city-western-b', theme: 'city&era=western', isolated: true, t: at(12), kept: { 'malkuth.city.western.palette': 'B' } },
+  { name: 'city-western-c', theme: 'city&era=western', isolated: true, t: at(12), kept: { 'malkuth.city.western.palette': 'C' } },
+  { name: 'city-western-close', theme: 'city&era=western', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
+  { name: 'city-western-far', theme: 'city&era=western', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.5 } },
+  { name: 'city-western-zones', theme: 'city&era=western', isolated: true, t: at(12), zones: ZONED },
   { name: 'japan-edo-base', theme: 'japan&era=edo', t: at(12), kept: { 'malkuth.asia.edo.keep': 'base' } },
   // the four new zones, each ward's yard piece (yards.js)
   ...['edo', 'sengoku'].map((era) => ({ name: `japan-${era}-zones`, theme: `japan&era=${era}`, t: at(12), zones: ZONED })),
   // Areas: City and each of Japan/Asia's eras (day, close on its building in the area, and one map view)
-  ...['city', 'city-roman', 'japan-edo', 'japan-sengoku', 'asia-meiji'].flatMap((sheet) => {
+  ...['city', 'city-roman', 'city-western', 'japan-edo', 'japan-sengoku', 'asia-meiji'].flatMap((sheet) => {
     const [theme, era] = sheet.split('-');
     const query = era ? `${theme}&era=${era}` : theme;
     return [
-      { name: `${sheet}-area`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true },
-      { name: `${sheet}-area-close`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
-      { name: `${sheet}-area-view`, theme: query, isolated: sheet === 'city-roman', t: at(12), area: true, view: 'tokens' },
+      { name: `${sheet}-area`, theme: query, isolated: sheet === 'city-roman' || sheet === 'city-western', t: at(12), area: true },
+      { name: `${sheet}-area-close`, theme: query, isolated: sheet === 'city-roman' || sheet === 'city-western', t: at(12), area: true, look: { agent: 'claude:alpha-1', z: 2 } },
+      { name: `${sheet}-area-view`, theme: query, isolated: sheet === 'city-roman' || sheet === 'city-western', t: at(12), area: true, view: 'tokens' },
     ];
   }),
   // Asia · Meiji (M64): day, dusk and night, its other palettes, close, zones, narrow-gauge railway and electric grid after dark
@@ -213,6 +222,7 @@ try {
   }
   // the cue logs: City's (as it always was: cues), and each of Japan's eras' (spec §5.7: each era's recorded as its baseline)
   for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['city-roman-cues', '?theme=city&era=roman', 'city-roman-cues.log', true],
+    ['city-western-cues', '?theme=city&era=western', 'city-western-cues.log', true],
     ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'], ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log'],
     ['asia-meiji-cues', '?theme=asia&era=meiji', 'asia-meiji-cues.log']]) {
     if (only && !only.has(name)) continue;
