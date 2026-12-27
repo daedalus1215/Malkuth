@@ -30,5 +30,6 @@ function drawSign(ctx, p, { label, time }) {
   ctx.font = `700 12px ${SANS}`;
   ctx.fillText(label, l + 6, y - 35, w - (tw ? tw + 18 : 12));
   if (time) { ctx.textAlign = 'right'; ctx.font = `600 11px ${SANS}`; ctx.fillText(time, r - 6, y - 35); ctx.textAlign = 'start'; }
+  return { x0: l, y0: y - 46, x1: r, y1: y - 20 };
 }
 export { drawSign };

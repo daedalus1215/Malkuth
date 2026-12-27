@@ -1,6 +1,6 @@
 // Western's sounds (W36, W58): eight cues and ambience, synthesised on Western's instruments.
 import { noise, place, rng, LOUD, SIREN_LEN } from '../js/sound.js';
-import { amp, strike, chain, banjo, fiddle, cowbell, jawharp, whip, hoof, creak, anvil, bugle, roar, cockcrow, hiss, hz } from './instruments.js';
+import { amp, strike, chain, banjo, fiddle, cowbell, jawharp, whip, hoof, creak, anvil, bugle, roar, cockcrow, hiss, hz, osc } from './instruments.js';
 
 const V = (len, play, hush = false) => ({ len, play, hush });
 const straight = (a, k) => amp(a, a.destination, k);

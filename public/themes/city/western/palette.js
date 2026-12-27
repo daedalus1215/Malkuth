@@ -71,4 +71,4 @@ const paletteOf = (id) => PALETTES.western[id] || PALETTES.western.A;
 const lookOf = (p) => ({ night: p.night, dusk: null, snow: null, sky: p.sky, lights: p.light });
 const materialsOf = (p) => ({ ...p.remap, lampLight: p.light, shoji: p.light, leaf: p.tree[0], leafLight: p.tree[1], trunk: p.trunk });
 
-export { PALETTES, paletteOf, lookOf, materialsOf, WEST_MATS };
+export { PALETTES, paletteOf, lookOf, materialsOf };

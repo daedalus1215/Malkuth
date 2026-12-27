@@ -19,7 +19,7 @@ function drawCourthouse(ctx, p, { t = 0, crowned = false } = {}) {
   const accent = p.roof || '#a44836';
   const { storeys, cols, cupola } = formOf(p.key);
   const h = 18 + storeys * 8;
-  castShadow(ctx, [iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)], 5, 0.22);
+  castShadow(ctx, x, y, w, d, h + 10, 0.22);
   // main body: timber/stone
   box(ctx, x, y, w, d, h, faceCols(T('clapboard')), 0);
   // porch
@@ -31,7 +31,7 @@ function drawCourthouse(ctx, p, { t = 0, crowned = false } = {}) {
     ctx.beginPath(); ctx.moveTo(...iso(u, y + d + 0.38, 3)); ctx.lineTo(...iso(u, y + d + 0.38, h - 2)); ctx.stroke();
   }
   // pediment / false-front parapet
-  const [a, b, c, d1] = [iso(x, y + d, h), iso(x + w, y + d, h), iso(x + w / 2, y + d, h + 10), iso(x, y + d, h)];
+  const [a, b, c] = [iso(x, y + d, h), iso(x + w, y + d, h), iso(x + w / 2, y + d, h + 10)];
   poly(ctx, [a, b, c], dim(accent));
   stroke(ctx, dim(accent), 0.8);
   // banner in project colour
@@ -76,13 +76,14 @@ function drawCourthouse(ctx, p, { t = 0, crowned = false } = {}) {
   if (lit()) {
     for (const u of [x + 0.5, x + w - 0.5]) { const [lx, ly] = iso(u, y + d + 0.35, 8); glow(ctx, lx, ly, 14, alpha('#ffb86a', 0.35 * darkness())); ellipse(ctx, lx, ly, 1.5, 2.2, '#ffca72'); }
   }
-  return { top: iso(cx, cy, h + (crowned ? 38 : 28))[1] };
+  const [hx, hy] = iso(cx, cy);
+  return { x0: hx - 100, y0: iso(cx, cy, h + (crowned ? 38 : 28))[1], x1: hx + 100, y1: hy + 30 };
 }
 
 function drawMineOffice(ctx, p, { t = 0, crowned = false } = {}) {
   const [x, y, w, d] = [p.ox + HQ[0], p.oy + HQ[1], HQ[2], HQ[3]];
   const accent = p.roof || '#a44836';
-  castShadow(ctx, [iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)], 4, 0.2);
+  castShadow(ctx, x, y, w, d, 24, 0.2);
   box(ctx, x, y, w, d, 16, faceCols(T('clapboardDark')), 0);
   roof(ctx, [x, y, x + w, y + d], 16, 7, 0.14, 'board');
   box(ctx, x + 0.2, y + d, w - 0.4, 0.4, 2.5, faceCols(T('boardwalk')), 0);
@@ -96,7 +97,8 @@ function drawMineOffice(ctx, p, { t = 0, crowned = false } = {}) {
   // small cupola/star if crowned
   if (crowned) { const [gx, gy] = iso(x + w / 2, y + d / 2, 28); glow(ctx, gx, gy, 12, alpha(mat('gold'), lit() ? 0.3 : 0.15)); ctx.fillStyle = T('gold'); star(ctx, gx, gy - 2, 5, 5, 2.2); }
   if (lit()) { const [lx, ly] = iso(x + 0.5, y + d + 0.35, 8); glow(ctx, lx, ly, 12, alpha('#ffb86a', 0.3 * darkness())); ellipse(ctx, lx, ly, 1.4, 2.1, '#ffca72'); }
-  return { top: iso(x + w / 2, y + d / 2, crowned ? 34 : 24)[1] };
+  const [hx, hy] = iso(x + w / 2, y + d / 2);
+  return { x0: hx - 100, y0: iso(x + w / 2, y + d / 2, crowned ? 34 : 24)[1], x1: hx + 100, y1: hy + 30 };
 }
 
 function star(ctx, x, y, points, outer, inner) {
@@ -110,7 +112,7 @@ function hash2(a, b) { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; r
 
 const hqShadow = (ctx, p, industrial = false) => {
   const [x, y, w, d] = [p.ox + HQ[0], p.oy + HQ[1], HQ[2], HQ[3]];
-  castShadow(ctx, [iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)], 6, 0.22);
+  castShadow(ctx, x, y, w, d, 40, 0.22);
 };
 
 export { drawCourthouse, drawMineOffice, hqShadow };

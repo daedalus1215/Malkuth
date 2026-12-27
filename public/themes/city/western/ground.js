@@ -3,7 +3,7 @@
 // town and earth banks in the country along the river. Laid from the world's tiles as City lays its own.
 import { iso, hash2, ellipse, glow, alpha } from '../../../draw.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
-import { groundOf, CELL, backdropKey as cityKey } from '../js/streets.js';
+import { groundOf, CELL } from '../js/streets.js';
 import { fieldAt } from '../js/country.js';
 import { drawRiver } from '../js/river.js';
 import { HALF, centreAt, riverIn } from '../js/river.js';
@@ -119,9 +119,4 @@ function drawGround(g, tiles, bounds, pal) {
   drawBanks(g, bounds, pal);
 }
 
-function backdropKey(w) {
-  const pal = w?.paletteId || 'A';
-  return `${cityKey(w)}|western|${pal}`;
-}
-
-export { drawGround, backdropKey };
+export { drawGround };

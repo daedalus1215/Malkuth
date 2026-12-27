@@ -1,7 +1,7 @@
 // Western's traffic and responders (W21-W23, W39): riders on horseback, buckboards, pack mules and people on foot;
 // a stagecoach for the bus; a freight wagon for the lorry; frontier townsfolk; a volunteer bucket brigade for fire;
 // a sheriff/deputy or posse for "needs you".
-import { iso, hash2, ellipse, poly, glow, alpha, softShadow, faceCols } from '../../../draw.js';
+import { iso, hash2, ellipse, glow, alpha, faceCols } from '../../../draw.js';
 import { box } from '../../../fieldguide/ink.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
 import { figure, flatStride } from '../../../fieldguide/figure.js';

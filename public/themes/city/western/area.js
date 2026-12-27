@@ -1,6 +1,6 @@
 // Western's group Area (W17): a packed-dirt square with a split-rail fence, a hitching rail and water trough, a tall
 // guidon/flagpole in the group's colour, and a wooden notice board.
-import { iso, hash, ellipse, poly, glow, alpha, rr } from '../../../draw.js';
+import { iso, poly, glow, alpha } from '../../../draw.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
 import { mat } from '../../../fieldguide/japan.js';
 import { CELL } from '../js/streets.js';

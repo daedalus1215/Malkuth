@@ -6,7 +6,6 @@ import { REACH } from '../js/infra.js';
 const BENCH = 4;
 const blocks = (n) => `${n} block${n === 1 ? '' : 's'}`;
 const channels = (n) => `${n} line${n === 1 ? '' : 's'}`;
-const STAGE = { one: 'stagecoach', many: 'stagecoaches', places: 'stage stops and stage stations' };
 
 function benchSays(id, live) {
   const n = Math.min(BENCH, live.seated(id).length);
@@ -35,4 +34,4 @@ const DOES = {
   builders: (id, live) => ({ title: "Builders' site", does: `A timber frame going up with a hand winch and sawhorses. ${working(live, 'builders', 'site')}`, look: LOOKS.lawn }),
 };
 
-export { DOES, STAGE };
+export { DOES };

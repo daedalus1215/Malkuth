@@ -313,10 +313,9 @@ function eraBuilding(sheet, cityFeatures) {
       }
     },
     drawFlag(ctx, e, { t, color }) {
-      const h = e.towerTop ?? -60;
       const [x, y] = corner(e);
       const [px, py] = iso(x + FOOT / 2, y + FOOT / 2);
-      const top = py + h - 18;
+      const top = (e.towerTop ?? py - 60) - 18; // (towerTop is already an absolute screen Y: don't add py to it)
       const pole = dim('#5a4632');
       ctx.strokeStyle = pole; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px, top + 18); ctx.lineTo(px, top); ctx.stroke();
       // swallowtail guidon

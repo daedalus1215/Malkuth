@@ -1,7 +1,7 @@
 // Western's zones and industry (W42-W43): an industrial lot shows one of five frontier works by seed (stamp mill, mine
 // headframe, smelter, sawmill, stockyard); the other four zones show one yard piece by seed (residential, commercial,
 // harbor, civic). Agents stay storefronts and the courthouse stays (except the industrial mine office).
-import { iso, hash, hash2, ellipse, poly, glow, alpha, faceCols } from '../../../draw.js';
+import { iso, hash, ellipse, poly, glow, alpha, faceCols } from '../../../draw.js';
 import { box } from '../../../fieldguide/ink.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
 import { mat, roof, walls } from '../../../fieldguide/japan.js';

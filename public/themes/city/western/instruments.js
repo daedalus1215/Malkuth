@@ -77,7 +77,6 @@ export function creak(a, t, len, peak, out, r, { f = 520, rate = [20, 13] } = {}
   o.frequency.linearRampToValueAtTime(f * 0.82, t + len);
   const lfo = osc(a, 'square', rate[1], t, t + len + 0.05, null); const d = a.createGain(); d.gain.value = 16 + (r() * 16); lfo.connect(d).connect(o.frequency);
 }
-export function lap(a, t, len, peak, out, r) { for (let i = 0; i < 3; i++) { hiss(a, t + i * len / 3, len / 3, peak * (0.5 + r() * 0.5), out, [['bandpass', 520 + r() * 240, 1.3], ['lowpass', 1400, 0.7]], 0.03); } }
 export function cockcrow(a, t, vel = 1, out) {
   const o = osc(a, 'sawtooth', 520, t, t + 0.9, chain(a, strike(a, out, t, vel * 0.12, 0.85, 0.04), [['bandpass', 1150, 4], ['peaking', 2100, 2, 5]]));
   o.frequency.linearRampToValueAtTime(700, t + 0.22); o.frequency.linearRampToValueAtTime(540, t + 0.5); o.frequency.linearRampToValueAtTime(670, t + 0.72); o.frequency.linearRampToValueAtTime(500, t + 0.88);
@@ -91,4 +90,4 @@ export function roar(a, t, len, vel, out, r) {
   noise(a, t, len + 0.1).connect(head);
   for (const f of [420, 560, 700]) { const o = osc(a, 'sawtooth', f * (0.9 + r() * 0.2), t, t + len, chain(a, strike(a, out, t, vel * 0.02, len, 0.35), [['bandpass', f, 5]])); o.frequency.linearRampToValueAtTime(f * (0.88 + r() * 0.15), t + len); }
 }
-export { hz, hiss, chain };
+export { hz, hiss, chain, osc };
