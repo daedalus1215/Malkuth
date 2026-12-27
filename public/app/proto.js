@@ -4,8 +4,9 @@
 //
 //   row    today's dock, untouched — the baseline: pins in one row of columns, cap 8, the 9th waits for room.
 //   grid   tiled pins: every live chat a compact tile — state, last feed line, needs-you — in an adaptive grid
-//          filling the dock's real estate; click a tile and the real chat panel lifts out of it, Esc puts it
-//          back. No cap: the grid takes as many chats as fit, the rest scroll.
+//          filling the dock's real estate; click a tile and the real chat panel docks beside it (the grid makes
+//          room, staying watchable), Esc puts it back. No cap: the grid takes as many chats as fit, the rest
+//          scroll. (The dock-beside promotion is the owner's call on #138, 2026-12-26.)
 //   bleed  full-bleed: one chat covers the screen — the map stays behind it, the page's identity, never replaced
 //          — and a filmstrip of tiles along the bottom switches chats. The strip's flags are all you get of the
 //          others: that's what full-bleed trades away.
@@ -15,7 +16,7 @@
 // both have real last lines. Nothing here touches the live server (4747) or anyone's state.
 // The switcher only appears on localhost: a stray merge can't ship it anywhere else.
 
-import { store } from '../app.js';
+import { store, panel } from '../app.js';
 import { STATE, HARNESS } from '../world.js';
 import { select } from './selection.js';
 import { pins, unpin } from './panels.js';
@@ -153,7 +154,15 @@ function renderGrid() {
       if (t) promote(t.dataset.id);
     });
   }
-  placeBox(gridEl);
+  // a promoted chat docks beside the grid: the grid makes room and stays watchable (the map's expand-and-share)
+  const r = dockRect();
+  let right = r.right;
+  if (store.selected) {
+    const pr = panel.root.getBoundingClientRect();
+    const want = pr.width ? innerWidth - pr.left + 8 : r.right; // the grid's right edge, just right of the panel
+    right = Math.max(r.right, Math.min(want, innerWidth - r.left - 232)); // …but keep ≥232px of grid if it can
+  }
+  Object.assign(gridEl.style, { left: `${r.left}px`, right: `${right}px`, top: `${r.top}px`, bottom: `${r.bottom}px` });
   gridEl.hidden = false;
   const agents = liveAgents();
   const needs = agents.filter((a) => a.vs === 'blocked' || a.vs === 'done' || a.question).length; // (as the app's own tally: blocked and done)
