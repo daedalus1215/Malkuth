@@ -4,9 +4,9 @@
 // brings back. What it lists comes from prompthistory.js over the days' range route, read once a minute at most.
 // A third tab, Saved, is the Library (#70, app/library.js): your saved prompts, picked the same way, each with a menu.
 // From an issue… (#72) turns Saved into a search of the chat's repo's issues; Enter reads one into a new prompt.
-import { store } from '../app.js';
+import { store, panel as mainPanel } from '../app.js';
 import { esc, setLastThree } from '../panel.js';
-import { chatsOf, chatFor, promptRows, daySections, chainPrompts, lastPrompts } from '../prompthistory.js';
+import { chatsOf, chatFor, searchRows, daySections, chainPrompts, lastPrompts } from '../prompthistory.js';
 import { load, save } from './util.js';
 import { savedParts, fromFile, issueButton, issueRow } from '../saved.js';
 import { library, readLibrary, onLibraryChange, projectOf, usePrompt, askSave, openEditor, openRowMenu, closeRowMenu, renameInPlace, savePrompt, issueCheck, issueSearch, issueFetch } from './library.js';
@@ -45,6 +45,7 @@ export const lastThreeOf = (key) => promptChats().then((c) => lastPrompts(chatFo
 let els = null;
 let panel = null; // the Panel whose box it's over
 let scope = 'chat'; // 'chat' | 'all' | 'saved'
+let contentFilter = ['you', 'agents', 'both'].includes(load('malkuth.promptFilter', 'both')) ? load('malkuth.promptFilter', 'both') : 'both'; // §9
 let chats = [];
 let rows = [];
 let cur = 0;
@@ -68,14 +69,29 @@ function dom() {
         <button type="button" role="tab" data-scope="all">All chats</button>
         <button type="button" role="tab" data-scope="saved">Saved</button>
       </div>
-      <input class="pp-q" type="search" placeholder="Search what you've said…" autocomplete="off" spellcheck="false" aria-label="Search prompts">
+      <input class="pp-q" type="search" placeholder="Search prompts and replies…" autocomplete="off" spellcheck="false" aria-label="Search prompts and replies">
       <button type="button" class="pp-x" aria-label="Close" title="Close (Esc)">×</button>
+    </div>
+    <div class="pp-filter" role="group" aria-label="Whose words to search">
+      <span>Show</span>
+      <button type="button" data-filter="you" aria-pressed="false">You</button>
+      <button type="button" data-filter="agents" aria-pressed="false">Agents</button>
+      <button type="button" data-filter="both" aria-pressed="true">Both</button>
     </div>
     <div class="pp-sub"></div>
     <div class="pp-list" role="listbox" aria-label="Prompts"></div>
     <div class="pp-foot"><span class="pp-hint"></span><span class="pp-count"></span></div>`;
   document.body.appendChild(el);
-  els = { el, hint: el.querySelector('.pp-hint'), q: el.querySelector('.pp-q'), sub: el.querySelector('.pp-sub'), list: el.querySelector('.pp-list'), count: el.querySelector('.pp-count') };
+  els = { el, hint: el.querySelector('.pp-hint'), q: el.querySelector('.pp-q'), sub: el.querySelector('.pp-sub'), list: el.querySelector('.pp-list'), count: el.querySelector('.pp-count'), filter: el.querySelector('.pp-filter') };
+  els.filter.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-filter]');
+    if (!b) return;
+    contentFilter = b.dataset.filter;
+    save('malkuth.promptFilter', contentFilter);
+    cur = 0;
+    draw();
+    els.q.focus();
+  });
   el.querySelector('.pp-scopes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-scope]');
     if (b) { setScope(b.dataset.scope); els.q.focus(); }
@@ -214,23 +230,28 @@ function drawSaved() {
 
 function draw() {
   for (const b of els.el.querySelectorAll('[data-scope]')) b.setAttribute('aria-selected', String(b.dataset.scope === scope));
-  els.q.placeholder = issues ? 'Search issues, or paste #n or a URL' : scope === 'saved' ? 'Search your saved prompts…' : 'Search what you\'ve said…';
+  els.filter.hidden = scope === 'saved'; // (§9: the filter lives inside This chat / All chats)
+  for (const b of els.filter.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === contentFilter));
+  els.q.placeholder = issues ? 'Search issues, or paste #n or a URL'
+    : scope === 'saved' ? 'Search your saved prompts…'
+      : contentFilter === 'agents' ? 'Search what agents said…' : contentFilter === 'you' ? 'Search what you\'ve said…' : 'Search prompts and replies…';
   els.sub.innerHTML = heading();
   if (scope === 'saved' && issues) { drawIssues(); return; }
   if (scope === 'saved') { askGh(); drawSaved(); return; }
-  els.hint.textContent = '↑↓ move · Enter puts it in the box · Esc close';
-  const got = promptRows(chats, { scope, key: panel?.agent?.key, q: els.q.value });
+  els.hint.textContent = '↑↓ move · Enter: a prompt goes in the box, an agent row jumps there · Esc close';
+  const got = searchRows(chats, { scope, key: panel?.agent?.key, q: els.q.value, filter: contentFilter });
   rows = got.rows;
   els.sub.innerHTML = heading();
-  els.count.textContent = got.total > rows.length ? `newest ${rows.length} of ${got.total}` : `${got.total} prompt${got.total === 1 ? '' : 's'}`;
+  els.count.textContent = got.total > rows.length ? `newest ${rows.length} of ${got.total}` : `${got.total} result${got.total === 1 ? '' : 's'}`;
   if (!rows.length) {
-    els.list.innerHTML = `<div class="pp-empty">${els.q.value.trim() ? 'Nothing you said matches that.' : 'Nothing said here yet.'}</div>`;
+    els.list.innerHTML = `<div class="pp-empty">${els.q.value.trim() ? 'Nothing matches that.' : 'Nothing said here yet.'}</div>`;
     return;
   }
-  const row = (r, i) => `<div class="pp-row" role="option" data-i="${i}">`
+  const row = (r, i) => `<div class="pp-row${r.kind === 'agent' ? ' pp-agent' : ''}" role="option" data-i="${i}">`
     + (scope === 'all' ? `<span class="pp-chip"${r.chat.hue != null ? ` style="--h:${r.chat.hue}"` : ''}>${r.chat.hue != null ? '<i class="hue"></i>' : ''}${esc(r.chat.name)}</span>` : '')
+    + (r.kind === 'agent' ? '<span class="pp-who">Agent</span>' : '')
     + `<span class="pp-txt">${esc(r.text)}</span><span class="pp-when">${clock(r.t)}</span>`
-    + '<button type="button" class="pp-save" title="Save it to the Library">Save</button></div>';
+    + (r.kind === 'agent' ? '' : '<button type="button" class="pp-save" title="Save it to the Library">Save</button>') + '</div>';
   let i = 0;
   els.list.innerHTML = store.promptDays === 'off'
     ? rows.map((r) => row(r, i++)).join('')
@@ -247,11 +268,43 @@ function mark() {
   }
 }
 
+/** A dormant record for a search hit's session, so it can be opened like a History row (§9). */
+function dormantRecord(s) {
+  return {
+    id: `sleep:${s.key}`, key: s.key, asleep: true, state: 'asleep', vs: 'asleep', reason: 'history', outcome: 'finished',
+    harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, cwd: s.cwd, project: s.project,
+    name: s.name, title: s.title, model: s.model, branch: s.branch,
+    lastPrompt: [...(s.prompts || [])].at(-1)?.text || null,
+    activity: '', lastActivityAt: s.last || 0, stateSince: s.last || 0, subagents: [], control: null, window: null,
+  };
+}
+
+/** An agent row (§9): open its Chat and jump the panel's Feed to the moment — snippets only, never a second viewer. */
+function jumpToAgentRow(r) {
+  const p = panel;
+  if (!r.key || !p) return;
+  closePrompts(false);
+  const live = (store.agents || []).find((a) => a.key === r.key);
+  let id = live?.id;
+  if (!id) {
+    id = `sleep:${r.key}`;
+    if (!store.records.has(id)) {
+      const s = r.chat?.sessions?.find((x) => x.key === r.key);
+      if (!s) { toast('That chat can no longer be opened', true); return; }
+      store.records.set(id, dormantRecord(s));
+    }
+  }
+  p.hooks?.onSelect?.(id);
+  if (mainPanel.id === id) mainPanel.jumpToTime?.(r.t);
+  else toast('That chat could not be opened', true);
+}
+
 /** The prompt replaces the box's text; what it replaced is the draft ↓ past it brings back. */
 function pick(i) {
   const r = rows[i];
   if (!r || !panel) return;
   if (r.issue) { readIssue(r.issue); return; }
+  if (r.kind === 'agent') { jumpToAgentRow(r); return; }
   const p = panel;
   if (r.saved) usePrompt(r.saved.id);
   p.history.picked(r.text, p.text.value);

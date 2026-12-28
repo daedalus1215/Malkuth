@@ -7,6 +7,7 @@ import { trackDrag } from './drag.js';
 import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
 import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
 import { finishedMarkerText, changesEmptyText } from './app/verify.js';
+import { jumpTargetSeq, jumpSettled } from './app/feedjump.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
 const FONT_MIN = 0.7; // feed text scale, A− / A+
@@ -1907,6 +1908,37 @@ export class Panel {
     }
   }
 
+  /**
+   * Jump the Feed to a moment (§9 search pick): page backward through the one depth
+   * path until the moment is rendered, then centre it, flashed. Gives up at the
+   * oldest retained event (flashing that) or if this panel moves to another Chat.
+   */
+  async jumpToTime(t) {
+    const id = this.id;
+    if (!id || !t) return;
+    this.setTab('feed');
+    this.stick = false;
+    const renderedRows = () => [...this.feed.querySelectorAll('[data-seq]')]
+      .map((el) => ({ el, seq: Number(el.dataset.seq), t: Number(el.dataset.t || 0) }));
+    const flash = (el) => {
+      if (!el) return;
+      el.classList.add('jump-flash');
+      el.scrollIntoView({ block: 'center' });
+      setTimeout(() => el.classList.remove('jump-flash'), 2500);
+    };
+    // the first feed load (open's poll) has to land before the window means anything
+    for (let i = 0; i < 100 && this.id === id && !this.feed.querySelector('[data-seq]'); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    for (let guard = 0; guard < 250 && this.id === id; guard++) {
+      const rows = renderedRows();
+      const seq = jumpTargetSeq(rows, t);
+      if (seq != null) { flash(rows.find((r) => r.seq === seq)?.el); return; }
+      if (jumpSettled(rows, t, this.hasMoreBefore)) { flash(rows[0]?.el); return; }
+      await this.loadBefore();
+    }
+  }
+
   prepend(events) {
     if (!events.length) { this.syncLoadEarlier(); return; }
     // drop any that would duplicate what's already rendered
@@ -2168,6 +2200,7 @@ export class Panel {
       d.className = cls;
       d.innerHTML = html;
       d.title = clock(ev.t);
+      if (ev.t != null) d.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
       if (ev.msg) d.dataset.msg = ev.msg; // where a fork from before this message would cut
       return d;
     };
@@ -2180,6 +2213,7 @@ export class Panel {
         const d = document.createElement('details');
         d.className = 'ev thinking';
         d.innerHTML = `<summary>Thinking · ${esc(firstLine(ev.text, 90))}</summary><div class="body">${esc(ev.text)}</div>`;
+        if (ev.t != null) d.dataset.t = String(ev.t);
         if (ev.msg) d.dataset.msg = ev.msg;
         return d;
       }
