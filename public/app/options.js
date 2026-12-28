@@ -209,8 +209,10 @@ function bindOptions() {
 }
 
 function applyLayoutMode(refit = 'smooth') {
-  const on = (store.layout || 'row') === 'map';
-  document.body.classList.toggle('map-focus', on);
+  const layout = store.layout || 'row';
+  document.body.classList.toggle('map-focus', layout === 'map');
+  document.body.classList.toggle('layout-grid', layout === 'grid');
+  document.body.classList.toggle('layout-bleed', layout === 'bleed');
   updateInsets(refit);
 }
 

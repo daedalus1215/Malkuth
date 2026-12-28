@@ -15,6 +15,7 @@ import { renderBanner } from './sleepers.js';
 import { pickOutLot, lotCard } from './buildings.js';
 import { openLaunch, openLaunchOn } from './launch.js';
 import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml, frameGroup } from './groups.js';
+import { renderLayoutMode } from './layouts.js';
 
 const NEEDS = new Set(['blocked', 'done']); // the rows a folded Agents section still shows
 const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
@@ -120,6 +121,7 @@ function setHistoryAxis(axis) {
 }
 
 function render() {
+  renderLayoutMode();
   const now = Date.now();
   const live = store.agents.filter(inList);
   const asleep = store.sleepers.filter(inList);
@@ -259,6 +261,24 @@ function layoutPanels(rosterRight) {
     p.root.classList.remove('stacked', 'in-stack');
   }
   const small = vw <= 900;
+  const layout = store.layout || 'row';
+  if ((layout === 'grid' || layout === 'bleed') && !small) {
+    // §5.3: grid/strip own the dock; only the promoted main panel docks (grid) or full-bleeds (bleed).
+    for (const p of pins) p.root.classList.remove('crowded');
+    if (layout === 'bleed' || !panel.isOpen) {
+      markActive(panel.isOpen ? [panel] : []);
+      document.body.classList.remove('dockable');
+      return { covered: 0, over: !!(panel.isOpen && layout === 'bleed') };
+    }
+    const avail = vw - rosterRight - 8 - 12;
+    const w = Math.min(colWidth([panel]) || 540, Math.max(320, avail - 232));
+    panel.root.style.width = `${w}px`;
+    panel.root.style.right = `12px`;
+    panel.root.classList.remove('stacked', 'in-stack', 'crowded');
+    markActive([panel]);
+    document.body.classList.remove('dockable');
+    return { covered: w, over: false };
+  }
   const cols = dockColumns(); // left to right
   const all = cols.flat();
   const expanded = denseLevel < 2 ? all.find((p) => p.reading === 'wide') : null;
@@ -402,7 +422,8 @@ function applyDenseLevel(level) {
 
 function updateDense() {
   const vw = innerWidth;
-  if (vw <= 900) { if (denseLevel || denseRosterFolded) applyDenseLevel(0); return; }
+  const layout = store.layout || 'row';
+  if (vw <= 900 || layout === 'grid' || layout === 'bleed' || layout === 'map') { if (denseLevel || denseRosterFolded) applyDenseLevel(0); return; }
   // Natural widths only (§5.4): ignore dense's own reductions.
   const rosterW = naturalRosterWForDeficit();
   const openCols = dockColumns().filter((c) => c.some((p) => p.isOpen));
