@@ -46,6 +46,31 @@ test('attentionList: stable within a kind by recency (newer stateSince first)', 
   assert.deepEqual(attentionList(agents).map((a) => a.id), ['b-new', 'b-old', 'd-old']);
 });
 
+test('attentionKind §8: done is finished && !acked (supplied), not the fresh-window vs', () => {
+  // the caller (needs.js) says this Chat finished and was never opened since:
+  assert.equal(attentionKind({ vs: 'idle', state: 'idle' }, true), 'done', 'long past the fresh window, still unopened');
+  // vs says done (shouting) but the caller says it was opened / never finished here:
+  assert.equal(attentionKind({ vs: 'done', state: 'idle' }, false), null);
+  // omitted, the pure fallback is the shouting state, as before:
+  assert.equal(attentionKind({ vs: 'done' }), 'done');
+  // blocked/stuck/error still outrank done:
+  assert.equal(attentionKind({ vs: 'blocked' }, true), 'blocked');
+  assert.equal(attentionKind({ vs: 'error' }, true), 'error');
+  assert.equal(attentionKind({ vs: 'tool', stuck: { kind: 'long' } }, true), 'stuck');
+});
+
+test('attentionList §8: the doneOf predicate decides the done rows', () => {
+  const agents = [
+    { id: 'opened', vs: 'done', stateSince: 300 },
+    { id: 'unopened', vs: 'idle', stateSince: 100 },
+    { id: 'blocked1', vs: 'blocked', stateSince: 50 },
+  ];
+  const doneOf = (a) => a.id === 'unopened';
+  assert.deepEqual(attentionList(agents, doneOf).map((a) => a.id), ['blocked1', 'unopened']);
+  assert.equal(attentionWhy({ vs: 'idle', state: 'idle' }, true), 'Finished');
+  assert.equal(attentionWhy({ vs: 'done', state: 'idle' }, false), '');
+});
+
 test('attentionWhy: compact reason labels', () => {
   assert.equal(attentionWhy({ vs: 'blocked' }), 'Needs you');
   assert.equal(attentionWhy({ vs: 'blocked', question: { text: 'x' } }), 'Has a question');

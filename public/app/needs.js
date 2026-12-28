@@ -6,13 +6,14 @@ import { store, world, panel } from '../app.js';
 import { save, DONE_WINDOW_MS } from './util.js';
 import { lookup } from './boxes.js';
 import { pushWorld } from './themes.js';
-import { pins, openPin, unpin, savePins, flagChat, unflagStale, toast, exitedRecord } from './panels.js';
+import { pins, openPin, unpin, savePins, flagChat, unflagStale, toast, exitedRecord, noteFinished } from './panels.js';
 import { render, updateInsets } from './chrome.js';
 import { select } from './selection.js';
 import { chime } from './notify.js';
 import { alertFor } from './music.js';
 import { startBuild } from './town.js';
-import { attentionKind, attentionList, attentionWhy } from './attention.js';
+import { attentionKind as attentionKindOf, attentionList as attentionListOf, attentionWhy as attentionWhyOf } from './attention.js';
+import { isFinishedUnacked } from './verify.js';
 
 function finishedAt(a) {
   if (store.finished.has(a.id)) return store.finished.get(a.id);
@@ -27,6 +28,16 @@ function visualState(a) {
   return f > 0 && fresh && f > (store.acked[a.id] || 0) ? 'done' : 'idle';
 }
 
+
+/** A done row's life (§8): finished (this page saw it go idle) and not opened since — no fresh-window expiry. */
+function finishedUnacked(a) {
+  return isFinishedUnacked(a, store.finished.get(a?.id) || 0, a ? store.acked[a.id] || 0 : 0);
+}
+
+// The attention set with §8's done lifetime (§6.1 set, §8 row life).
+function attentionKind(a) { return attentionKindOf(a, finishedUnacked(a)); }
+function attentionList(agents) { return attentionListOf(agents, finishedUnacked); }
+function attentionWhy(a) { return attentionWhyOf(a, finishedUnacked(a)); }
 
 /** When this agent entered its attention state (ms timestamp), for the drawer's age label. */
 function attentionAgeMs(a) {
@@ -88,7 +99,7 @@ function onAgents(list) {
   let arrivals = 0;
   for (const a of list) {
     const prev = store.prev.get(a.id);
-    if (!store.first && prev && BUSY.has(prev) && a.state === 'idle') store.finished.set(a.id, now);
+    if (!store.first && prev && BUSY.has(prev) && a.state === 'idle') { store.finished.set(a.id, now); noteFinished(a); } // (§8: its panel's Feed gets the completion marker)
     if (watching(a.id)) ack(a.id);
     const before = store.byId.get(a.id)?.vs;
     a.vs = visualState(a);

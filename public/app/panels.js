@@ -492,10 +492,17 @@ function exitedRecord(gone) {
   return rec;
 }
 
+/** A Chat just finished (needs.js saw it go busy → idle): its panel's Feed gets the completion marker (§8). */
+function noteFinished(a) {
+  if (!a) return;
+  panel.noteFinished?.(a);
+  for (const p of pins) p.noteFinished?.(a);
+}
+
 // (set from the other modules: what's imported can't be assigned to)
 const setActivePanel = (v) => (active = v);
 
 export { setSeq, pins, makePanelRoot, openPin, pinCurrent, unpin, savePins, markPinnedRows, markActiveRow, togglePin, gripToResize, gripToSplit,
-  dragToDock, dockColumns, closeChat,
+  dragToDock, dockColumns, closeChat, noteFinished,
   activePanel, markActive, flagChat, unflagStale, stepActive, movePin, panelHooks, toast, exitedRecord,
   setActivePanel };
