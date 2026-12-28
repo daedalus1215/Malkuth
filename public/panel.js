@@ -230,7 +230,8 @@ export function dayRecord(s) {
     harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, cwd: s.cwd, project: s.project,
     name: s.name, title: s.title, ownTitle: s.ownTitle, renamed: s.renamed, model: s.model, branch: s.branch,
     lastPrompt: [...(s.turns || [])].reverse().find((t) => t.prompt)?.prompt || null,
-    activity: last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
+    outcome: s.outcome || 'finished', question: s.question || null, // (§11)
+    activity: s.outcome === 'asked' && s.question ? `Asked: ${s.question}` : last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
     lastActivityAt: s.last, stateSince: s.last, subagents: [], control: null, window: null,
   };
 }
@@ -253,7 +254,12 @@ export function renderDay(el, sumEl, day, selected, now) {
         ...dayRecord(s), id: s.liveId || `sleep:${s.key}`, vs: s.liveId ? 'idle' : 'asleep',
         activity: `${hhmm(s.first)}–${hhmm(s.last)} · ${duration(s.activeMs)} working · ${prompts} prompt${prompts === 1 ? '' : 's'}`,
       };
-      return rowHtml(a, { selected, now, extra: s.liveId ? ' <span class="live-tag">running</span>' : s.kept ? ' <span class="oc" title="Its log is gone; kept by malkuth">kept</span>' : '' });
+      // (§11: how it ended, History's tag; a running session says running, a kept day its log is gone)
+      const [olabel, ocolor] = (!s.liveId && OUTCOME[s.outcome]) || ['', ''];
+      const tag = s.liveId ? '<span class="live-tag">running</span>'
+        : olabel ? `<span class="oc" style="--oc:${ocolor}"${s.question ? ` title="${esc(s.question)}"` : ''}>${olabel}</span>`
+          : s.kept ? ' <span class="oc" title="Its log is gone; kept by malkuth">kept</span>' : '';
+      return rowHtml(a, { selected, now, extra: ` ${tag}` });
     }).join('');
   }).join('');
 }
