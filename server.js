@@ -420,7 +420,9 @@ function watchAgents(list, next, now) {
     recent.push({ id: snap.id, name: snap.title || snap.name, files: w.recentFiles(now) });
     const q = orders.list(snap.key);
     snap.orders = q.length ? q.map((o) => ({ id: o.id, text: o.text })) : null;
-    snap.ordersStatus = q.length ? orders.readiness(snap, now)?.why || null : null;
+    const readiness = q.length ? orders.readiness(snap, now) : null;
+    snap.ordersStatus = readiness?.why || null;
+    snap.ordersNowBlocked = readiness?.nowBlocked || null; // (§7.3: why its "now" button is disabled, if it is)
   }
   for (const id of watches.keys()) if (!next.has(id)) watches.delete(id);
   const c = conflicts(recent);
