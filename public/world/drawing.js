@@ -199,7 +199,9 @@ const drawing = {
     ents.sort((a, b) => depth(a) - depth(b));
     for (const e of ents) this.drawParticles(ctx, e);
     this.drawClashes(ctx, ents);
-    for (const e of ents) if (!lifted.includes(e)) this.drawOverlay(ctx, e); // (a lifted one's tag and bubble wait till it lands)
+    const over = ents.filter((e) => !lifted.includes(e));
+    theme.layoutOverlays?.(over, ctx, this.cam.z); // (a theme that stacks its bubbles clear of one another places them all at once)
+    for (const e of over) this.drawOverlay(ctx, e); // (a lifted one's tag and bubble wait till it lands)
     // the pings: rings spreading on the ground from each pinged agent
     for (const p of this.livePings()) {
       const [x, y] = iso(p.pos[0], p.pos[1]);

@@ -32,7 +32,7 @@ import { landOf } from './city/js/country.js';
 import { drawEdges } from './city/js/island.js';
 import { decorAt, drawDecor as decor, drawLamp as lamp, drawCenter } from './city/js/scenery.js';
 import { drawBuilding as drawHQ, drawPlotShadow as hqShadow, drawSign, LADDER } from './city/js/tower.js';
-import { stationAt, stationDepth, drawStation, drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings,
+import { stationAt, stationDepth, drawStation, drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings, layoutOverlays,
   drawFlag, changeLook, lookHas, blockClear, lookOf, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace } from './city/js/skyline.js';
 import { hearPower, powered, powerSays, REACHES } from './city/js/power.js';
 import { ZONES, zoneOf, chooseZone } from './city/js/zones.js';
@@ -136,7 +136,7 @@ const SHEET = {
       cutout: { line: 'rgba(16,20,30,0.9)', width: 1.4, rim: 'rgba(255,240,210,0.55)' },
     },
     // what it shows: its state's particles, its overlay and rings
-    shows: { particle, drawOverlay, drawRings },
+    shows: { particle, drawOverlay, drawRings, layoutOverlays },
     // a group's mark on each of its chats' towers: a pennant off the roof, in the group's colour
     flag: { drawFlag },
     // an area: the lot's kerb, a paved square and tall flagpole flying the group's pennant, and the lot's sign
