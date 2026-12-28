@@ -5,7 +5,7 @@ import { Panel } from '../panel.js';
 import { store, world, panel } from '../app.js';
 import { $, save } from './util.js';
 import { lookup } from './boxes.js';
-import { showRenamed, canUnread, markUnread } from './needs.js';
+import { showRenamed, canUnread, markUnread, stopEscalations } from './needs.js';
 import { showConsole, revealInList, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets } from './chrome.js';
 import { select, focusTerminal } from './selection.js';
 import { chime } from './notify.js';
@@ -459,6 +459,7 @@ const panelHooks = {
   savePrompt: (self) => saveFromBox(self),
   chainOf: (key) => chainOf(key),
   onSelect: (id) => { if (lookup(id)) select(id); },
+  onEpochReset: (self) => stopEscalations(self?.agent?.id || self?.id), // (§10/§2)
   group: () => (store.group || []).map(lookup).filter(Boolean),
 };
 
@@ -492,10 +493,17 @@ function exitedRecord(gone) {
   return rec;
 }
 
+/** A Chat just finished (needs.js saw it go busy → idle): its panel's Feed gets the completion marker (§8). */
+function noteFinished(a) {
+  if (!a) return;
+  panel.noteFinished?.(a);
+  for (const p of pins) p.noteFinished?.(a);
+}
+
 // (set from the other modules: what's imported can't be assigned to)
 const setActivePanel = (v) => (active = v);
 
 export { setSeq, pins, makePanelRoot, openPin, pinCurrent, unpin, savePins, markPinnedRows, markActiveRow, togglePin, gripToResize, gripToSplit,
-  dragToDock, dockColumns, closeChat,
+  dragToDock, dockColumns, closeChat, noteFinished,
   activePanel, markActive, flagChat, unflagStale, stepActive, movePin, panelHooks, toast, exitedRecord,
   setActivePanel };

@@ -14,6 +14,7 @@
     <button id="btn-roster" class="icon" title="Toggle the agent list (R)" aria-label="Toggle agent list">☰</button>
     <div class="brand">Malkuth</div>
     <div id="counts"></div>
+    <button id="btn-drawer" class="drawer-chip" title="What needs you — open the inbox" aria-label="What needs you" aria-expanded="false" aria-haspopup="dialog" hidden><span id="drawer-count">0</span> need you</button>
     <div class="spacer"></div>
     <span id="conn" class="conn">connecting…</span>
     <button id="btn-build" class="build" title="Build scenery and rides of your own, with tickets your agents earn (B)" hidden>🏗️ Build <span id="tickets"></span></button>
@@ -26,9 +27,15 @@
   </header>
 
   <div id="banner" hidden></div>
+  <div id="drawer" class="drawer" hidden role="dialog" aria-label="Needs you">
+    <div class="drawer-head"><span class="drawer-title">Needs you</span><span class="drawer-hint">Esc to close</span></div>
+    <ul id="drawer-list" class="drawer-list"></ul>
+  </div>
+  <div id="map-focus-hint">Map focus · <kbd>Esc</kbd> back to chats</div>
 
   <nav id="box-rail" hidden aria-label="Boxes"></nav>
   <aside id="roster">
+    <div id="roster-grip" class="roster-grip" title="Drag to set the roster width · double-click to reset"></div>
     <div class="r-tabs" role="tablist">
       <button data-rtab="agents" class="on" role="tab">Agents</button>
       <button data-rtab="history" role="tab" title="Recent sessions from the last 7 days (H)">History</button>
@@ -140,7 +147,7 @@
       </span>
     </div>
     <div id="feed"></div>
-    <div id="term" hidden><pre id="screen"></pre></div>
+    <div id="term" hidden tabindex="-1"><pre id="screen"></pre></div>
     <div id="changes" hidden><div class="ch-head"></div><div class="ch-body"></div></div>
     <button id="new-pill" hidden>↓ new activity</button>
     <div id="composer" hidden>
@@ -229,6 +236,12 @@
         <label class="o-range">Expanding a chat beside pinned ones <select name="pinExpand" aria-label="What expanding a chat does when others are pinned">
           <option value="split">widens it beside them</option>
           <option value="solo">shows it alone (the others wait)</option>
+        </select></label>
+        <label class="o-range">Layout <select name="layout" aria-label="How chats and the map share the screen">
+          <option value="row">row (chats over the map)</option>
+          <option value="grid">grid (tiled chats)</option>
+          <option value="bleed">full-bleed (one chat)</option>
+          <option value="map">map focus (the map)</option>
         </select></label>
         <label class="o-range">Theme <select name="theme" aria-label="Theme"></select></label>
         <label class="o-range" id="o-era-wrap" hidden><span id="o-era-name">Era</span> <select name="era" aria-label="Era: which of the theme's times the town is drawn in"></select></label>

@@ -4,7 +4,7 @@ import { postJson } from '../panel.js';
 import { store, world, panel } from '../app.js';
 import { lookup } from './boxes.js';
 import { pins, setActivePanel, unpin, savePins } from './panels.js';
-import { visualState, ack } from './needs.js';
+import { visualState, ack, attentionKind } from './needs.js';
 import { render, setGroup, updateInsets, revealInList } from './chrome.js';
 import { pickOutLot } from './buildings.js';
 
@@ -13,6 +13,11 @@ import { pickOutLot } from './buildings.js';
  * picking one of its own from the console's grid keeps it.
  */
 function select(id, { keepGroup = false, hall = null } = {}) {
+  if (id && store.layout === 'map') {
+    store.layout = 'row';
+    document.body.classList.remove('map-focus');
+    try { localStorage.setItem('malkuth.layout', 'row'); } catch { /* ignore */ }
+  }
   if (!keepGroup || !id || !store.group?.includes(id)) setGroup(null);
   if (store.lot) pickOutLot();
   store.hall = hall; // picked out by its lot's hall: the console shows the hall
@@ -75,7 +80,7 @@ function cycle(dir) {
 }
 
 function nextNeeding() {
-  const needs = store.order.filter((a) => a.vs === 'blocked' || a.vs === 'done');
+  const needs = store.order.filter((a) => attentionKind(a));
   if (!needs.length) return;
   const i = needs.findIndex((a) => a.id === store.selected);
   select(needs[(i + 1) % needs.length].id);

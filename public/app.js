@@ -24,8 +24,9 @@ import { select } from './app/selection.js';
 import { hover } from './app/tooltip.js';
 import { unlockAudio, chime, answer } from './app/notify.js';
 import { bindMusic } from './app/music.js';
-import { bindOptions } from './app/options.js';
+import { bindOptions, applyLayoutMode } from './app/options.js';
 import { loadPromptDays, loadSavedOrder, bindLastPrompts } from './app/promptpop.js';
+import { readAlerts } from './app/alertlog.js';
 import { bindTicker } from './app/ticker.js';
 import { bindLaunch } from './app/launch.js';
 import { bindFolders } from './app/folders.js';
@@ -62,7 +63,7 @@ const store = {
   daylight: load('malkuth.daylight', 'clock'), // the time of day on the map: your clock's, or always day
   look: load('malkuth.look', 'dark'), // the panels' colours, apart from the map's time of day: 'dark', 'light', or 'system' (the desktop's)
   ctrlGroups: load('malkuth.ctrlGroups', {}), // '1'..'9' -> agent ids, as the game's control groups (Ctrl+number)
-  alerts: [], // the agents pinged lately, newest last: Space goes back through them
+  alerts: readAlerts(load('malkuth.alerts', [])), // (§10: last 8 pinged, kind + time, persisted) Space goes back through them
   drag: load('malkuth.drag', 'select'), // a left drag on the map: a box to pick agents out, or moving the map
   promptDays: loadPromptDays(),
   savedOrder: loadSavedOrder(), // the Saved tab's order: used | name | newest // the prompt history popover's day headers: on | off
@@ -226,6 +227,7 @@ store.pinned = load('malkuth.pinned', []); // agent ids, in pin order
 // agent id → what a pinned chat keeps over a reload: its view ('tall' | 'wide'), a width you dragged it to, its title
 store.pinMeta = load('malkuth.pinMeta', {});
 store.pinExpand = load('malkuth.pinExpand', 'split'); // expanding beside pinned chats: 'split' (it widens, they stay beside it), or 'solo'
+store.layout = load('malkuth.layout', 'row'); // more-layouts option (§5): row | map (grid/bleed later)
 store.pinsRestored = false;
 
 const panel = new Panel(makePanelRoot(), panelHooks);
@@ -325,6 +327,7 @@ window.malkuth = { world, store, panel, pins, applyTheme, flag: (id, kind = 'don
 
 applyTheme(store.theme, { persist: !new URLSearchParams(location.search).has('theme') });
 dressLook(store.look);
+applyLayoutMode('none');
 updateInsets();
 render();
 connect();

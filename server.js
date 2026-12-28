@@ -171,14 +171,16 @@ function broadcastFeeds(active) {
       // Fresh epoch (new session / restart): tell clients to reset, and give them the current window.
       feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
       const events = f.since(0);
-      broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: true, gap: false, seq: f.seq, events }));
+      const hasMoreBefore = events.length ? events[0].seq > f.oldestSeq() : false;
+      broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: true, gap: false, seq: f.seq, events, hasMoreBefore }));
       continue;
     }
     if (f.seq === cur.seq) continue;
     const gap = f.gap(cur.seq); // we fell behind the ring: client must catch up
     const events = f.since(cur.seq);
     feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
-    broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: false, gap, seq: f.seq, events }));
+    const hasMoreBefore = events.length ? events[0].seq > f.oldestSeq() : f.seq + 1 > f.oldestSeq();
+    broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: false, gap, seq: f.seq, events, hasMoreBefore }));
   }
   for (const id of feedCursors.keys()) if (!active.has(id)) feedCursors.delete(id);
 }
@@ -420,7 +422,9 @@ function watchAgents(list, next, now) {
     recent.push({ id: snap.id, name: snap.title || snap.name, files: w.recentFiles(now) });
     const q = orders.list(snap.key);
     snap.orders = q.length ? q.map((o) => ({ id: o.id, text: o.text })) : null;
-    snap.ordersStatus = q.length ? orders.readiness(snap, now)?.why || null : null;
+    const readiness = q.length ? orders.readiness(snap, now) : null;
+    snap.ordersStatus = readiness?.why || null;
+    snap.ordersNowBlocked = readiness?.nowBlocked || null; // (§7.3: why its "now" button is disabled, if it is)
   }
   for (const id of watches.keys()) if (!next.has(id)) watches.delete(id);
   const c = conflicts(recent);
@@ -960,10 +964,29 @@ const server = http.createServer(async (req, res) => {
       if (!tr && id.startsWith('sleep:')) tr = sessions.dormant(recordFor(id.slice(6)));
       if (!tr) { sendJson(res, 404, { error: 'agent not found' }); return; }
       const feed = tr.feed;
+      const before = Number(url.searchParams.get('before') || 0);
+      const limit = Math.max(1, Math.min(500, Number(url.searchParams.get('limit') || (before ? 200 : 400))));
+      // Backward page (the one depth path — §3): events older than `before`, in seq order.
+      if (before > 0) {
+        const events = feed.before(before, limit);
+        const oldest = feed.oldestSeq();
+        const first = events.length ? events[0].seq : before;
+        sendJson(res, 200, {
+          epoch: feed.epoch, reset: false, gap: false, seq: feed.seq,
+          events, before, oldestSeq: oldest, hasMoreBefore: first > oldest,
+        });
+        return;
+      }
       const reset = url.searchParams.get('epoch') !== feed.epoch;
       const after = reset ? 0 : Number(url.searchParams.get('after') || 0);
       const gap = feed.gap(after);
-      sendJson(res, 200, { epoch: feed.epoch, reset, gap, seq: feed.seq, events: feed.since(after) });
+      const events = feed.since(after, limit);
+      const oldest = feed.oldestSeq();
+      const first = events.length ? events[0].seq : (feed.seq + 1);
+      sendJson(res, 200, {
+        epoch: feed.epoch, reset, gap, seq: feed.seq, events,
+        oldestSeq: oldest, hasMoreBefore: first > oldest,
+      });
       return;
     }
     if ((m = p.match(/^\/api\/agents\/([^/]+)\/commands$/)) && req.method === 'GET') {

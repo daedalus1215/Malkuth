@@ -28,6 +28,34 @@ test('orders: the queue waits while its next order is on its way', () => {
   assert.equal(o.readiness(idle(now), now).ready, true);
 });
 
+test('orders §7.3: a Form, permission or Menu up blocks "now" honestly', () => {
+  const o = fresh();
+  const now = Date.now();
+  o.add('k', 'hello');
+  const base = idle(now);
+  for (const [extra, why] of [
+    [{ form: { id: 'f' } }, 'Paused: answer its question first'],
+    [{ permission: { id: 'p' } }, 'Paused: allow or reject its permission first'],
+    [{ menu: { options: [] } }, 'Paused: answer its menu first'],
+    [{ state: 'blocked' }, 'Waiting: it needs your answer first'],
+  ]) {
+    const r = o.readiness({ ...base, ...extra }, now);
+    assert.equal(r.ready, false);
+    assert.equal(r.why, why);
+    assert.equal(r.nowBlocked, why, 'the "now" button disables with this reason');
+    assert.ok(!r.why.includes('send the next order now'), 'readiness stops promising "send now"');
+  }
+  // a Form beats a trailing question: no "or send the next order now" promise
+  const withForm = o.readiness({ ...base, form: { id: 'f' }, question: 'Which one?' }, now);
+  assert.equal(withForm.nowBlocked, 'Paused: answer its question first');
+  // busy / errored / idle-with-a-question: "now" stays the override it always was
+  assert.equal(o.readiness({ ...base, state: 'tool' }, now).nowBlocked, null);
+  assert.equal(o.readiness({ ...base, state: 'error' }, now).nowBlocked, null);
+  assert.match(o.readiness({ ...base, question: 'Which one?' }, now).why, /send the next order now/);
+  assert.equal(o.readiness({ ...base, question: 'Which one?' }, now).nowBlocked, null);
+  assert.equal(o.readiness(base, now).nowBlocked, null);
+});
+
 test('orders: shift takes the sent order off even after it was moved down', () => {
   const o = fresh();
   const a = o.add('k', 'first');

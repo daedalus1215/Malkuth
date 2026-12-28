@@ -15,9 +15,13 @@ export function chatsOf(range, groups = []) {
   const sessions = new Map(); // key -> { key, name, project, cwd, last, prompts }
   for (const d of range?.days || []) {
     for (const s of d.sessions || []) {
-      const e = sessions.get(s.key) || { key: s.key, name: null, project: s.project, cwd: s.cwd, lot: s.lot || s.cwd, last: 0, prompts: [] };
+      const e = sessions.get(s.key) || { key: s.key, name: null, project: s.project, cwd: s.cwd, lot: s.lot || s.cwd, last: 0, prompts: [], turns: [] };
       e.name = s.name || s.title || e.name || s.key;
+      // session meta a dormant (sleep:) record is rebuilt from, when an agent row is picked (§9)
+      Object.assign(e, { harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, model: s.model, title: s.title, branch: s.branch });
       for (const t of s.turns || []) {
+        // every text-bearing turn, for searching the Feed too (§9): you-rows drop shell lines as prompts do
+        e.turns.push({ t: t.t, key: s.key, prompt: t.prompt && !isShell(t.prompt) ? t.prompt : null, reply: t.reply || null });
         if (!t.prompt || isShell(t.prompt)) continue;
         e.prompts.push({ t: t.t, text: t.prompt });
         e.last = Math.max(e.last, t.t || 0);
@@ -46,13 +50,14 @@ export function chatsOf(range, groups = []) {
   const out = [];
   for (const c of chats.values()) {
     const prompts = c.sessions.flatMap((s) => s.prompts).sort((a, b) => a.t - b.t);
+    const turns = c.sessions.flatMap((s) => s.turns).sort((a, b) => a.t - b.t);
     if (!prompts.length) continue;
     const g = c.id.startsWith('group:') ? groups.find((x) => `group:${x.id}` === c.id) : null;
     const newest = [...c.sessions].sort((a, b) => b.last - a.last)[0];
     const current = g ? newest : sessions.get(c.id) || newest; // a chain's current session is its end
     out.push({
       id: c.id, keys: c.keys, name: current.name, project: current.project, cwd: current.cwd, lot: current.lot, hue: g?.hue ?? null,
-      groupName: g?.name ?? null, joined: g ? 'group' : c.keys.length > 1 ? 'clear' : null, prompts,
+      groupName: g?.name ?? null, joined: g ? 'group' : c.keys.length > 1 ? 'clear' : null, prompts, turns, sessions: c.sessions,
     });
   }
   return out.sort((a, b) => b.prompts.at(-1).t - a.prompts.at(-1).t);
@@ -74,6 +79,28 @@ export function promptRows(chats, { scope = 'chat', key = null, q = '', max = NE
       || (scope === 'all' && String(r.chat.name || '').toLowerCase().includes(words)));
   }
   rows.sort((a, b) => b.t - a.t);
+  return { rows: rows.slice(0, max), total: rows.length };
+}
+
+/**
+ * What the popover searches (§9): prompts and replies merged, newest first. Rows are
+ * { kind: 'you' | 'agent', t, text, chat, key } — `key` is the session a reply row jumps
+ * from. `filter` is 'both' (default), 'you' or 'agents'. As promptRows, the search matches
+ * the chat's name too in scope 'all'.
+ */
+export function searchRows(chats, { scope = 'chat', key = null, q = '', filter = 'both', max = NEWEST } = {}) {
+  const words = String(q || '').trim().toLowerCase();
+  const from = scope === 'chat' ? [chatFor(chats, key)].filter(Boolean) : chats;
+  const hits = (r) => !words || r.text.toLowerCase().includes(words)
+    || (scope === 'all' && String(r.chat.name || '').toLowerCase().includes(words));
+  let rows = [];
+  if (filter !== 'agents') rows.push(...from.flatMap((chat) => chat.prompts.map((p) => ({ kind: 'you', t: p.t, text: p.text, chat, key: null }))));
+  if (filter !== 'you') {
+    rows.push(...from.flatMap((chat) => (chat.turns || [])
+      .filter((t) => t.reply)
+      .map((t) => ({ kind: 'agent', t: t.t, text: t.reply, chat, key: t.key }))));
+  }
+  rows = rows.filter(hits).sort((a, b) => b.t - a.t);
   return { rows: rows.slice(0, max), total: rows.length };
 }
 

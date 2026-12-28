@@ -1,7 +1,7 @@
 // Drawing a list cut into sections (public/panel.js): the one header shape, the rows under it, and a History row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headHtml, renderSections, historyRow, filterRows, rowHtml } from '../public/panel.js';
+import { headHtml, renderSections, historyRow, filterRows, rowHtml, renderDay } from '../public/panel.js';
 import { agentSections, historySections, layout } from '../public/app/sections.js';
 
 const agent = (id, o = {}) => ({ id, key: `claude:${id}`, harness: 'claude', vs: 'idle', name: id, project: 'web', ...o });
@@ -69,6 +69,23 @@ test('a History row keeps its outcome tag, or says it is running', () => {
   assert.match(live, /class="agent-row sel" data-id="a1"/);
   assert.match(live, /<span class="live-tag">running<\/span>/);
   assert.doesNotMatch(live, /<kbd>/); // no numbered keys in History
+});
+
+test('a Day row carries its session outcome tag (§11), or running for a live one', () => {
+  const t0 = new Date(2026, 11, 16, 9).getTime();
+  const day = {
+    totals: { sessions: 2, projects: 1, agentMs: 3600e3, wallMs: 3600e3 },
+    projects: [{ cwd: '/p/web', project: 'web', agentMs: 3600e3, wallMs: 3600e3, sessions: ['k1', 'k2'] }],
+    sessions: [
+      { key: 'k1', harness: 'claude', cwd: '/p/web', project: 'web', name: 'One', first: t0, last: t0 + 1800e3, activeMs: 1800e3, outcome: 'asked', question: 'Which port?', turns: [{ t: t0, prompt: 'go', reply: 'Which port?' }] },
+      { key: 'k2', harness: 'claude', cwd: '/p/web', project: 'web', name: 'Two', first: t0, last: t0 + 1800e3, activeMs: 1800e3, outcome: 'finished', liveId: 'live2', turns: [{ t: t0, prompt: 'go', reply: 'done' }] },
+    ],
+  };
+  const body = el(); const sum = el();
+  renderDay(body, sum, day, null, t0 + 3600e3);
+  assert.match(body.innerHTML, /<span class="oc"[^>]*title="Which port\?">asked you<\/span>/);
+  assert.match(body.innerHTML, /<span class="live-tag">running<\/span>/);
+  assert.doesNotMatch(body.innerHTML, />finished</);
 });
 
 test('the filter narrows on what a row shows', () => {

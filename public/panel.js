@@ -4,8 +4,13 @@ import { ansiToHtml } from './ansi.js';
 import { PromptHistory } from './history.js';
 import { SlashMenu } from './slash.js';
 import { trackDrag } from './drag.js';
+import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
+import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
+import { finishedMarkerText, changesEmptyText } from './app/verify.js';
+import { jumpTargetSeq, jumpSettled, jumpNeedsPaging } from './app/feedjump.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
+const FEED_MAX_ROWS = 1000; // windowed Feed (§3): the DOM keeps at most this many rows; the rest stays re-fetchable
 const FONT_MIN = 0.7; // feed text scale, A− / A+
 const FONT_MAX = 1.8;
 
@@ -226,7 +231,8 @@ export function dayRecord(s) {
     harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, cwd: s.cwd, project: s.project,
     name: s.name, title: s.title, ownTitle: s.ownTitle, renamed: s.renamed, model: s.model, branch: s.branch,
     lastPrompt: [...(s.turns || [])].reverse().find((t) => t.prompt)?.prompt || null,
-    activity: last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
+    outcome: s.outcome || 'finished', question: s.question || null, // (§11)
+    activity: s.outcome === 'asked' && s.question ? `Asked: ${s.question}` : last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
     lastActivityAt: s.last, stateSince: s.last, subagents: [], control: null, window: null,
   };
 }
@@ -249,7 +255,12 @@ export function renderDay(el, sumEl, day, selected, now) {
         ...dayRecord(s), id: s.liveId || `sleep:${s.key}`, vs: s.liveId ? 'idle' : 'asleep',
         activity: `${hhmm(s.first)}–${hhmm(s.last)} · ${duration(s.activeMs)} working · ${prompts} prompt${prompts === 1 ? '' : 's'}`,
       };
-      return rowHtml(a, { selected, now, extra: s.liveId ? ' <span class="live-tag">running</span>' : s.kept ? ' <span class="oc" title="Its log is gone; kept by malkuth">kept</span>' : '' });
+      // (§11: how it ended, History's tag; a running session says running, a kept day its log is gone)
+      const [olabel, ocolor] = (!s.liveId && OUTCOME[s.outcome]) || ['', ''];
+      const tag = s.liveId ? '<span class="live-tag">running</span>'
+        : olabel ? `<span class="oc" style="--oc:${ocolor}"${s.question ? ` title="${esc(s.question)}"` : ''}>${olabel}</span>`
+          : s.kept ? ' <span class="oc" title="Its log is gone; kept by malkuth">kept</span>' : '';
+      return rowHtml(a, { selected, now, extra: ` ${tag}` });
     }).join('');
   }).join('');
 }
@@ -381,6 +392,10 @@ export class Panel {
     this.epoch = '';
     this.seq = 0;
     this.toolEls = new Map();
+    this.pendingEchoes = []; // optimistic echoes awaiting reconciliation (§4)
+    this.finishedMarkerEl = null; // the Feed completion marker (§8): page-local, one per panel
+    this.finishedPending = new Set(); // Chats that finished while another was open here: marker on its open (§8)
+    this._markerSeq = 0; // invalidates an in-flight marker count fetch
     this.timer = null;
     this.screenTimer = null;
     this.stick = true;
@@ -510,6 +525,7 @@ export class Panel {
       if (opt) { this.formPick(opt); return; }
       if (e.target.closest('[data-form-submit]')) { this.submitForm(); return; }
       if (e.target.closest('[data-form-cancel]')) { this.cancelForm(); return; }
+      if (e.target.closest('[data-term-fallback]')) { this.openTermFallback(); return; }
       const pdec = e.target.closest('[data-permission-decision]');
       if (pdec) { this.decidePermission(pdec.dataset.permissionDecision); return; }
       if (e.target.closest('[data-permission-cancel]')) { this.cancelPermissionReject(); return; }
@@ -596,7 +612,13 @@ export class Panel {
     this.setFont(Number(localStorage.getItem('malkuth.feedScale')) || 1);
     this.feed.addEventListener('click', (e) => {
       const btn = e.target.closest?.('.cpy-btn');
-      if (btn) copyBlock(btn);
+      if (btn) { copyBlock(btn); return; }
+      if (e.target.closest?.('.fm-review')) { this.setTab('changes'); return; } // (§8: the same act as G)
+      const retry = e.target.closest?.('.echo-retry');
+      if (retry) {
+        const evEl = retry.closest('.ev.user');
+        if (evEl) void this.retryPendingEcho(evEl);
+      }
     });
     this.feed.addEventListener('contextmenu', (e) => {
       const ev = e.target.closest?.('.ev');
@@ -607,6 +629,8 @@ export class Panel {
     this.feed.addEventListener('scroll', () => {
       this.stick = this.feed.scrollHeight - this.feed.scrollTop - this.feed.clientHeight < 80;
       if (this.stick) this.newPill.hidden = true;
+      // Scroll-up load-older (the one depth path — §3). Near the top => fetch the next older page.
+      if (this.feed.scrollTop < 120 && this.hasMoreBefore && !this.loadingBefore) this.loadBefore();
     });
     this.term.addEventListener('scroll', () => {
       const was = this.termStick;
@@ -636,8 +660,15 @@ export class Panel {
       this.id = a.id;
       this.epoch = '';
       this.seq = 0;
+      this.oldestSeq = 0;
+      this.hasMoreBefore = false;
+      this.loadingBefore = false;
+      this._recovering = false;
       this.feed.innerHTML = '';
       this.toolEls.clear();
+      this.clearPendingEchoes();
+      this.finishedMarkerEl = null; // feed was cleared above; a pending marker (§8) survives the switch
+      this._markerSeq++;
       this.stick = true;
       this.newPill.hidden = true;
       this.root.querySelector('#p-toast').textContent = '';
@@ -678,6 +709,7 @@ export class Panel {
     this.poll();
     this.pollScreen();
     if (this.tab === 'changes') this.pollChanges();
+    if (this.finishedPending.has(a.id)) this.showFinishedMarker(a); // (§8: it finished while another Chat was open here)
   }
 
   close() {
@@ -959,33 +991,46 @@ export class Panel {
     const qbtn = this.root.querySelector('#c-queue');
     btn.disabled = true;
     qbtn.disabled = true;
+    // Optimistic echo (§4): appears at the Feed tail on submit (not for queued Orders).
+    const echo = queue ? null : this.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
     try {
       // Upload first, then send the paths with the text: Claude Code turns each into an attached image.
-      const paths = [];
-      // an agent on an outpost reads the picture there, so it's saved on that box
+      // an agent on an outpost reads the picture there, so it's saved on that box.
+      // Pictures upload in parallel (§7.4); per-box paths are cached on each pic for a retry.
       const box = this.agent?.host || '';
       const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
-      for (const p of pics) {
-        p.paths ||= {};
-        if (!p.paths[box]) {
-          const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
-            .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
-          if (!r.ok) { this.toast(r.error || 'Could not attach that picture', true); return; }
-          p.paths[box] = r.path; // a retry after a failed send doesn't upload it again
-        }
-        paths.push(p.paths[box]);
+      const up = await uploadPictures(pics, box, (p) => fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+        .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' })));
+      if (up.error) {
+        if (echo) this.failPendingEcho(echo, up.error);
+        else this.toast(up.error, true);
+        return;
       }
+      const paths = up.paths;
       const msg = [text.trim(), ...paths].filter(Boolean).join(' ');
-      const r = queue ? await this.postOrder(this.agent, { action: 'add', text: msg }) : await this.input({ action: 'send', text: msg });
-      // the rest of a group get it too: sent or queued the same way, each in its own terminal
+      if (echo) this.setPendingEchoMessage(echo, msg);
+      const r = queue
+        ? await this.postOrder(this.agent, { action: 'add', text: msg })
+        : await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+      if (!queue) { setTimeout(() => this.pollScreen(), 250); setTimeout(() => this.poll(), 600); }
+      // the rest of a group get it too: sent or queued the same way, each in its own terminal.
+      // Per-chat echoes first (§4), then the sends themselves in parallel (§7.4).
       const others = r.ok ? this.groupTargets() : [];
       let missed = 0;
-      for (const g of others) {
+      const allPanels = [window.malkuth?.panel, ...(window.malkuth?.pins || [])].filter(Boolean);
+      const jobs = others.map((g) => {
+        const gp = allPanels.find((p) => p.id === g.id) || null;
+        const gEcho = queue ? null : gp?.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
+        if (gEcho) this.setPendingEchoMessage(gEcho, msg);
+        return { g, gp, gEcho };
+      });
+      missed = (await sendToMany(jobs, async ({ g, gp, gEcho }) => {
         const x = queue
           ? await this.postOrder(g, { action: 'add', text: msg }, true)
-          : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false }));
-        if (!x.ok) missed++;
-      }
+          : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+        if (!x.ok && gEcho && gp) gp.failPendingEcho(gEcho, x.error || 'error');
+        return x;
+      })).missed;
       if (r.ok) {
         this.history.add(text);
         this.history.done();
@@ -1000,6 +1045,10 @@ export class Panel {
         const to = others.length ? ` to ${others.length + 1 - missed} agents${missed ? ` (${missed} refused)` : ''}` : '';
         this.toast(`${verb}${to}${pics.length ? ` with ${pics.length} picture${pics.length === 1 ? '' : 's'}` : ''}`, missed > 0);
         this.hooks.onSent?.();
+      } else if (echo) {
+        this.failPendingEcho(echo, r.error || 'error'); // inline, silent (§4, §10)
+      } else if (!queue) {
+        this.toast(r.error || 'That did not go through', true);
       }
     } finally {
       this.sending = false;
@@ -1040,7 +1089,8 @@ export class Panel {
 
   renderOrders(a) {
     const q = a.orders || [];
-    const key = JSON.stringify([q, a.ordersStatus]);
+    const nowBlocked = a.ordersNowBlocked || null; // (§7.3: a Form/Menu/permission is up, so "now" would be refused)
+    const key = JSON.stringify([q, a.ordersStatus, nowBlocked]);
     if (key === this.ordersKey) return;
     this.ordersKey = key;
     this.ordersEl.hidden = !q.length;
@@ -1050,7 +1100,7 @@ export class Panel {
       <ol class="co-list">${q.map((o, i) => `<li class="co-item" title="${esc(o.text)}"><span class="co-n">${i + 1}</span><span class="co-t">${esc(line(o.text))}</span>`
         + `<button data-act="move" data-id="${o.id}" data-by="-1" title="Earlier"${i ? '' : ' disabled'}>↑</button>`
         + `<button data-act="move" data-id="${o.id}" data-by="1" title="Later"${i < q.length - 1 ? '' : ' disabled'}>↓</button>`
-        + `<button data-act="send" data-id="${o.id}" title="Send it now, without waiting"${this.ordersSending.has(o.id) ? ' disabled' : ''}>now</button>`
+        + `<button data-act="send" data-id="${o.id}" title="${esc(nowBlocked || 'Send it now, without waiting')}"${this.ordersSending.has(o.id) || nowBlocked ? ' disabled' : ''}>now</button>`
         + `<button data-act="remove" data-id="${o.id}" title="Drop it">✕</button></li>`).join('')}</ol>`;
   }
 
@@ -1111,9 +1161,7 @@ export class Panel {
     const STATUS = { '??': 'new', A: 'add', D: 'del', R: 'ren', M: 'mod' };
     let html = '';
     if (!shown.length) {
-      html += `<div class="ch-empty">${j.scope === 'mine'
-        ? (j.files.length ? `None of the ${j.files.length} uncommitted file${j.files.length === 1 ? '' : 's'} here came from its edit tools. Changes it made through the shell show under <b>All uncommitted</b>.` : 'Nothing uncommitted in this repository.')
-        : 'Nothing uncommitted in this repository.'}</div>`;
+      html += `<div class="ch-empty">${changesEmptyText(j.scope, j.files.length, j.settled?.length || 0)}</div>`; // (§8: counts only, no unescaped input)
     } else {
       html += `<ul class="ch-files">${shown.map((f) => `<li data-file="${esc(f.path)}" class="${j.scope === 'all' && !f.mine && j.tracked ? 'other' : ''}" title="${esc(f.path)}">`
         + `<span class="st">${esc(STATUS[f.status] || f.status)}</span><span class="pa">${esc(f.path)}</span>${f.mine && j.scope === 'all' ? '<span class="mine">its edit</span>' : ''}${nums(f)}</li>`).join('')}</ul>`;
@@ -1520,15 +1568,28 @@ export class Panel {
     }
   }
 
+  /** The unread-Menu fallback (§7.1): jump to the terminal tab, focused, and type there. */
+  openTermFallback() {
+    this.setTab('term');
+    this.term.focus?.({ preventScroll: true });
+  }
+
   renderMenu(menu) {
     if (this.permission || this.form) return; // a card (permission or question) owns this box while it is up
     if (this.choosing) return; // keep the buttons disabled until the answer has landed
-    const key = menu ? JSON.stringify(menu) : '';
+    // A Menu is up but parseMenu read nothing as buttons: offer its terminal instead of a dead end (§7.1).
+    const fallback = !menu && menuFallback(this.agent, menu);
+    const key = menu ? JSON.stringify(menu) : fallback ? 'term-fallback' : '';
     if (key === this.menuKey) return;
     this.menuKey = key;
     this.menu = menu;
-    this.menuEl.hidden = !menu;
-    if (!menu) { this.menuEl.innerHTML = ''; return; }
+    this.menuEl.hidden = !menu && !fallback;
+    if (!menu) {
+      this.menuEl.innerHTML = fallback
+        ? `<div class="m-title">The agent is waiting for you to choose</div><div class="m-perm-note">Malkuth couldn't read its Menu as buttons.</div><div class="m-actions"><button type="button" class="m-submit" data-term-fallback>type in its terminal</button></div>`
+        : '';
+      return;
+    }
     const tone = (l) => (/^(no|deny|reject|cancel|don't)\b/i.test(l) ? 'no' : /^(yes|allow|approve|proceed|accept|ok)\b/i.test(l) ? 'yes' : '');
     // Show what's being approved (the command, the file): every permission prompt has the same options.
     const ctx = (menu.context || []).slice(-6);
@@ -1546,6 +1607,7 @@ export class Panel {
     this.agent = a;
     this.renderPermission(a.permission || null);
     this.renderForm(a.form || null);
+    if (!this.permission && !this.form) this.renderMenu(this.menu || null); // shows/hides the unread-Menu fallback (§7.1) as state changes
     const $ = (s) => this.root.querySelector(s);
     const H = HARNESS[a.harness] || HARNESS.claude;
     const st = STATE[a.vs] || STATE.idle;
@@ -1737,14 +1799,21 @@ export class Panel {
         if (j.reset) {
           this.feed.innerHTML = '';
           this.toolEls.clear();
+          this.clearPendingEchoes();
+          this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+          this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
+          this.oldestSeq = 0;
           this.dropCatchup();
         }
         this.epoch = j.epoch;
         this.seq = j.seq;
-        this.append(j.events);
+        if (j.reset) this.hasMoreBefore = !!j.hasMoreBefore;
+        else if (j.hasMoreBefore) this.hasMoreBefore = true;
+        this.append(j.events || []);
+        this.syncLoadEarlier();
       }
     } catch { /* server restarting; try again shortly */ } finally {
       this.polling = false;
@@ -1764,8 +1833,12 @@ export class Panel {
     if (msg.reset || (msg.epoch && msg.epoch !== this.epoch)) {
       this.epoch = msg.epoch || this.epoch;
       this.seq = 0;
+      this.oldestSeq = 0;
       this.feed.innerHTML = '';
       this.toolEls.clear();
+      this.clearPendingEchoes();
+      this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+      this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
       this.stick = true;
       this.history.clear();
       this.history.seed(this.chain);
@@ -1773,6 +1846,8 @@ export class Panel {
       const events = (msg.events || []).filter((ev) => ev.seq > 0);
       if (events.length) { this.seq = msg.seq ?? events[events.length - 1].seq; this.append(events); this.touchLast(events); }
       else { this.seq = typeof msg.seq === 'number' ? msg.seq : 0; }
+      this.hasMoreBefore = !!msg.hasMoreBefore;
+      this.syncLoadEarlier();
       return;
     }
     if (!msg.epoch || msg.epoch !== this.epoch) return;
@@ -1813,28 +1888,372 @@ export class Panel {
   }
 
   recoverFeedGap() {
-    // Hook point (Slice 1): §3 wires full recovery through the backward-paging depth path.
-    // Pre-§3, refetch the ring from the endpoint so the feed is never stuck.
+    // §3: recover through the one depth path — refetch the tail, then let scroll-up/load-earlier
+    // page backward. "Catching up…" is transient (dropped when the tail lands).
     if (this._recovering) return;
     this._recovering = true;
     clearTimeout(this.timer);
     this.seq = 0;
     this.epoch = '';
+    this.clearPendingEchoes(); // epoch reset clears pending echoes (§4)
+    this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+    this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
     this.polling = false; // allow the recovery poll to run
     this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }
 
+  // Backward-paging depth path (§3): load events older than the oldest rendered seq.
+  async loadBefore() {
+    if (this.loadingBefore || !this.hasMoreBefore || !this.id || !this.oldestSeq) return;
+    this.loadingBefore = true;
+    const id = this.id;
+    const before = this.oldestSeq;
+    const epoch = this.epoch;
+    const prevH = this.feed.scrollHeight;
+    const prevTop = this.feed.scrollTop;
+    try {
+      const r = await fetch(`/api/agents/${encodeURIComponent(id)}/feed?before=${before}&epoch=${encodeURIComponent(epoch)}&limit=200`);
+      if (!r.ok || id !== this.id || epoch !== this.epoch) return;
+      const j = await r.json();
+      if (j.epoch !== this.epoch) return; // epoch changed under us; normal poll/reset will handle it
+      this.hasMoreBefore = !!j.hasMoreBefore;
+      this.prepend(j.events || []);
+      // preserve the reader's position (content grew above the viewport)
+      this.feed.scrollTop = prevTop + (this.feed.scrollHeight - prevH);
+      this.syncLoadEarlier();
+    } catch { /* transient; next scroll will retry */ } finally {
+      this.loadingBefore = false;
+      this.syncLoadEarlier(); // (the in-try sync ran while still loading, leaving the button disabled)
+    }
+  }
+
+  /**
+   * Jump the Feed to a moment (§9 search pick): page backward through the one depth
+   * path until the moment is rendered, then centre it, flashed. Gives up at the
+   * oldest retained event (flashing that) or if this panel moves to another Chat.
+   */
+  async jumpToTime(t) {
+    const id = this.id;
+    if (!id || !t) return;
+    this.setTab('feed');
+    this.stick = false;
+    const renderedRows = () => [...this.feed.querySelectorAll('[data-seq]')]
+      .map((el) => ({ el, seq: Number(el.dataset.seq), t: Number(el.dataset.t || 0) }));
+    const flash = (el) => {
+      if (!el) return;
+      el.classList.add('jump-flash');
+      el.scrollIntoView({ block: 'center' });
+      setTimeout(() => el.classList.remove('jump-flash'), 2500);
+    };
+    // the first feed load (open's poll) has to land before the window means anything
+    for (let i = 0; i < 100 && this.id === id && !this.feed.querySelector('[data-seq]'); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    let stale = 0;
+    for (let guard = 0; guard < 250 && this.id === id; guard++) {
+      const rows = renderedRows();
+      const seq = jumpTargetSeq(rows, t);
+      // a hit only counts once the window actually starts at/before the moment: when it starts
+      // after it, jumpTargetSeq returns the window's first row, and we must keep paging back (§3)
+      if (seq != null && !jumpNeedsPaging(rows, t, this.hasMoreBefore)) { flash(rows.find((r) => r.seq === seq)?.el); return; }
+      if (jumpSettled(rows, t, this.hasMoreBefore)) {
+        // the depth path ran out (or the moment is past the tail): flash the nearest rendered row
+        const near = rows.length && rows[0].t > t ? rows[0] : (rows.find((r) => r.seq === seq) || rows[rows.length - 1]);
+        flash(near?.el);
+        return;
+      }
+      const beforeOldest = this.oldestSeq;
+      await this.loadBefore();
+      if (this.oldestSeq === beforeOldest) {
+        // loadBefore no-op'd (already loading, or an empty page): don't spin the guard away
+        if (++stale >= 3) { flash(rows[0]?.el); return; }
+        await new Promise((r) => setTimeout(r, 100));
+      } else stale = 0;
+    }
+  }
+
+  prepend(events) {
+    if (!events.length) { this.syncLoadEarlier(); return; }
+    // drop any that would duplicate what's already rendered
+    const fresh = events.filter((ev) => ev.seq > 0 && ev.seq < this.oldestSeq);
+    if (!fresh.length) { this.syncLoadEarlier(); return; }
+    const frag = document.createDocumentFragment();
+    for (const ev of fresh) {
+      if (ev.kind === 'user') this.history.add(ev.text);
+      const el = this.render(ev);
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq); // (jump/trim read [data-seq]; append does the same)
+        frag.appendChild(el);
+      }
+    }
+    const anchor = this.loadEarlierEl || this.feed.firstChild;
+    this.feed.insertBefore(frag, anchor);
+    this.oldestSeq = fresh[0].seq;
+    this.trimFeed();
+    if (!this.stick) this.trimFeedBottom(); // reading back up: bound the window from the tail instead
+    this.syncLoadEarlier();
+  }
+
+  syncLoadEarlier() {
+    // Session-start / gap hand-off into the depth path (§3): a small control at the top.
+    if (this.hasMoreBefore) {
+      if (!this.loadEarlierEl) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'feed-load-earlier';
+        el.textContent = 'Load earlier messages';
+        el.addEventListener('click', () => this.loadBefore());
+        this.loadEarlierEl = el;
+      }
+      this.loadEarlierEl.disabled = !!this.loadingBefore;
+      this.loadEarlierEl.textContent = this.loadingBefore ? 'Loading…' : 'Load earlier messages';
+      if (!this.loadEarlierEl.isConnected) this.feed.prepend(this.loadEarlierEl);
+    } else if (this.loadEarlierEl?.isConnected) {
+      this.loadEarlierEl.remove();
+    }
+  }
+
+  trimFeed() {
+    // Windowed rendering (§3): keep a bounded DOM (~1000 rows) but never discard reachability.
+    // Trim only from the top while stuck to bottom; oldest rows remain re-fetchable via the
+    // backward depth path. (Reading back upward, prepend trims the tail instead: trimFeedBottom.)
+    const MAX = FEED_MAX_ROWS;
+    if (!this.stick) return;
+    while (this.feed.childElementCount > MAX) {
+      const first = this.loadEarlierEl?.isConnected ? this.loadEarlierEl.nextElementSibling : this.feed.firstElementChild;
+      if (!first || first === this.loadEarlierEl) break;
+      const seq = Number(first.dataset?.seq || 0);
+      first.remove();
+      if (seq > 0) this.oldestSeq = seq + 1;
+      else {
+        const next = [...this.feed.children].find((n) => n.dataset?.seq);
+        if (next) this.oldestSeq = Number(next.dataset.seq);
+      }
+      this.hasMoreBefore = true; // trimmed top => older exists by definition
+    }
+    const firstSeqEl = [...this.feed.children].find((n) => n.dataset?.seq);
+    if (firstSeqEl) this.oldestSeq = Number(firstSeqEl.dataset.seq);
+  }
+
+  /**
+   * The other half of the window (§3): while the reader is back up the Feed (not stuck), prepends
+   * would grow the DOM without bound, so excess rows come off the tail instead of never being
+   * trimmed. `seq` rolls back to the last retained row, so the next poll simply re-fetches the
+   * trimmed tail (append only takes events after `seq`) — nothing is lost, the window just slides.
+   */
+  trimFeedBottom() {
+    let trimmed = false;
+    while (this.feed.childElementCount > FEED_MAX_ROWS) {
+      let el = null;
+      for (let n = this.feed.lastElementChild; n; n = n.previousElementSibling) {
+        if (n === this.loadEarlierEl || n === this.finishedMarkerEl) continue;
+        el = n;
+        break;
+      }
+      if (!el) break;
+      el.remove();
+      trimmed = true;
+    }
+    if (!trimmed) return;
+    const rows = this.feed.querySelectorAll('[data-seq]');
+    if (rows.length) this.seq = Number(rows[rows.length - 1].dataset.seq);
+  }
+
+  clearPendingEchoes() {
+    for (const p of this.pendingEchoes) clearTimeout(p.timer);
+    this.pendingEchoes = [];
+  }
+
+  // ---------- the completion marker (§8) ----------
+
+  /** A Chat just finished (busy → idle, wherever this panel was looking): marker now, or on its open. */
+  noteFinished(a) {
+    if (!a?.id) return;
+    if (this.id === a.id) this.showFinishedMarker(a);
+    else this.finishedPending.add(a.id);
+  }
+
+  /** Page-local (§8): cleared by reload or an epoch reset, never persisted to the day transcript. */
+  clearFinishedMarker() {
+    this.finishedMarkerEl?.remove();
+    this.finishedMarkerEl = null;
+    this.finishedPending.clear();
+    this._markerSeq++;
+  }
+
+  showFinishedMarker(a) {
+    this.finishedPending.delete(a.id);
+    const id = a.id;
+    let el = this.finishedMarkerEl;
+    if (!el || !el.isConnected) {
+      el = document.createElement('div');
+      el.className = 'ev system finished-marker';
+      el.innerHTML = `<span class="fm-text">${esc(finishedMarkerText(null))}</span> <button type="button" class="fm-review">Review changes</button>`;
+      this.finishedMarkerEl = el;
+    }
+    this.feed.appendChild(el); // to the tail (moves the one marker there on a re-finish)
+    const textEl = el.querySelector('.fm-text');
+    textEl.textContent = finishedMarkerText(null);
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    const seq = (this._markerSeq = (this._markerSeq || 0) + 1);
+    fetch(`/api/agents/${encodeURIComponent(id)}/changes?scope=all`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (seq !== this._markerSeq || !el.isConnected) return;
+        textEl.textContent = finishedMarkerText(j?.root ? (j.files?.length || 0) : 0);
+      })
+      .catch(() => { /* leave the plain "Finished" */ });
+  }
+
+  addPendingEcho(displayText, { rawText = '', pics = [] } = {}) {
+    const rec = {
+      displayText,
+      rawText,
+      pics,
+      matchKey: null, // set when the composed message is known
+      el: null,
+      timer: null,
+      state: 'pending', // pending | grace | failed | resolved
+    };
+    const el = document.createElement('div');
+    el.className = 'ev user pending';
+    el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag">Sending…</span></div><div class="body">${esc(displayText)}</div>`;
+    el.dataset.t = String(Date.now()); // (§9: search jumps by time; reconciled to the event's own t below)
+    rec.el = el;
+    rec.timer = setTimeout(() => {
+      if (rec.state !== 'pending') return;
+      rec.state = 'grace'; // drop tag; late matches still absorbed silently (§4)
+      el.classList.remove('pending');
+      el.querySelector('.echo-tag')?.remove();
+    }, ECHO_GRACE_MS);
+    this.pendingEchoes.push(rec);
+    this.feed.appendChild(el);
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.newPill.hidden = false;
+    return rec;
+  }
+
+  setPendingEchoMessage(rec, msg) {
+    if (!rec || rec.state === 'resolved' || rec.state === 'failed') return;
+    rec.displayText = msg;
+    rec.matchKey = echoMatchKey(msg);
+    // keep the visible body in sync with what was actually sent (includes uploaded pic paths)
+    const body = rec.el?.querySelector('.body');
+    if (body) body.textContent = msg;
+  }
+
+  failPendingEcho(rec, reason) {
+    if (!rec || rec.state === 'resolved') return;
+    clearTimeout(rec.timer);
+    rec.state = 'failed';
+    rec.reason = reason || 'error';
+    const el = rec.el;
+    if (!el) return;
+    el.className = 'ev user send-failed';
+    el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag fail">Not sent · ${esc(rec.reason)}</span></div><div class="body">${esc(rec.displayText || '')}</div><div class="echo-actions"><button type="button" class="echo-retry">Retry</button></div>`;
+  }
+
+  reconcilePendingEcho(ev) {
+    if (ev.kind !== 'user') return false;
+    const i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && echoMatchesEvent(p.matchKey, ev.text));
+    if (i < 0) return false;
+    const [rec] = this.pendingEchoes.splice(i, 1);
+    clearTimeout(rec.timer);
+    const el = rec.el;
+    if (rec.state === 'grace') {
+      // Tag already dropped; absorb the real event silently (§4). Keep the element, anchor it.
+      rec.state = 'resolved';
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq);
+        if (ev.msg) el.dataset.msg = ev.msg;
+        if (ev.t != null) el.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
+        el.title = clock(ev.t);
+      }
+      return true;
+    }
+    // Upgrade in place (§4).
+    rec.state = 'resolved';
+    if (el) {
+      el.className = 'ev user';
+      if (ev.seq) el.dataset.seq = String(ev.seq);
+      if (ev.msg) el.dataset.msg = ev.msg;
+      if (ev.t != null) el.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
+      el.title = clock(ev.t);
+      el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
+    }
+    return true;
+  }
+
+  async retryPendingEcho(el) {
+    const rec = this.pendingEchoes.find((p) => p.el === el && p.state === 'failed');
+    if (!rec || this.sending || !this.agent) return;
+    // Reuse the original uploads (§4): the pic objects keep their cached paths.
+    this.sending = true;
+    const btn = this.root.querySelector('#c-send');
+    const qbtn = this.root.querySelector('#c-queue');
+    btn.disabled = true;
+    qbtn.disabled = true;
+    try {
+      // Put the echo back into pending/sending state.
+      rec.state = 'pending';
+      rec.reason = null;
+      rec.el.className = 'ev user pending';
+      rec.el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag">Sending…</span></div><div class="body">${esc(rec.displayText || '')}</div>`;
+      clearTimeout(rec.timer);
+      rec.timer = setTimeout(() => {
+        if (rec.state !== 'pending') return;
+        rec.state = 'grace';
+        rec.el.classList.remove('pending');
+        rec.el.querySelector('.echo-tag')?.remove();
+      }, ECHO_GRACE_MS);
+
+      const box = this.agent?.host || '';
+      const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
+      const up = await uploadPictures(rec.pics || [], box, (p) => fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+        .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' })));
+      if (up.error) { this.failPendingEcho(rec, up.error); return; }
+      const paths = up.paths;
+      const msg = [String(rec.rawText || '').trim(), ...paths].filter(Boolean).join(' ') || rec.displayText;
+      this.setPendingEchoMessage(rec, msg);
+      const r = await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+      setTimeout(() => this.pollScreen(), 250);
+      setTimeout(() => this.poll(), 600);
+      if (!r.ok) {
+        this.failPendingEcho(rec, r.error || 'error');
+      } else {
+        this.toast('Sent');
+        this.hooks.onSent?.();
+      }
+    } finally {
+      this.sending = false;
+      btn.disabled = false;
+      qbtn.disabled = false;
+    }
+  }
+
   append(events) {
-    if (!events.length) return;
+    if (!events.length) { this.syncLoadEarlier(); return; }
     const frag = document.createDocumentFragment();
     for (const ev of events) {
-      if (ev.kind === 'user') this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
+      if (ev.kind === 'user') {
+        this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
+        if (this.reconcilePendingEcho(ev)) continue; // upgraded/absorbed in place (§4)
+      }
       const el = this.render(ev);
-      if (el) frag.appendChild(el);
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq);
+        frag.appendChild(el);
+      }
     }
     this.feed.appendChild(frag);
-    // keep the DOM bounded on very long sessions
-    while (this.feed.childElementCount > 700) this.feed.firstElementChild.remove();
+    if (!this.oldestSeq) {
+      const first = events.find((ev) => ev.seq > 0);
+      if (first) this.oldestSeq = first.seq;
+    }
+    // Windowed rendering (§3): keep the DOM bounded but re-fetchable (top trimmed => hasMoreBefore).
+    this.trimFeed();
+    this.syncLoadEarlier();
+    if (this.finishedMarkerEl) this.feed.appendChild(this.finishedMarkerEl); // (§8: the completion marker stays at the tail, even if trimmed)
     if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
     else this.newPill.hidden = false;
   }
@@ -1845,6 +2264,7 @@ export class Panel {
       d.className = cls;
       d.innerHTML = html;
       d.title = clock(ev.t);
+      if (ev.t != null) d.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
       if (ev.msg) d.dataset.msg = ev.msg; // where a fork from before this message would cut
       return d;
     };
@@ -1857,6 +2277,7 @@ export class Panel {
         const d = document.createElement('details');
         d.className = 'ev thinking';
         d.innerHTML = `<summary>Thinking · ${esc(firstLine(ev.text, 90))}</summary><div class="body">${esc(ev.text)}</div>`;
+        if (ev.t != null) d.dataset.t = String(ev.t);
         if (ev.msg) d.dataset.msg = ev.msg;
         return d;
       }

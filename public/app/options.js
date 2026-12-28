@@ -71,6 +71,7 @@ function openOptions() {
   f.drag.value = store.drag;
   f.groupsOnMap.value = store.groupsOnMap;
   f.pinExpand.value = store.pinExpand;
+  f.layout.value = store.layout || 'row';
   f.look.value = store.look;
   f.theme.innerHTML = themeSelect.innerHTML;
   f.theme.value = store.theme;
@@ -142,6 +143,7 @@ function bindOptions() {
     set('groupsOnMap', f.groupsOnMap.value);
     world.setGroupsOnMap(store.groupsOnMap);
     if (f.pinExpand.value !== store.pinExpand) { set('pinExpand', f.pinExpand.value); updateInsets('smooth'); }
+    if ((f.layout.value || 'row') !== (store.layout || 'row')) { set('layout', f.layout.value || 'row'); applyLayoutMode(); }
     if (f.look.value !== store.look) setLook(f.look.value);
     set('artStyle', f.artStyle.value);
     getTheme().setArt?.(store.artStyle);
@@ -206,4 +208,12 @@ function bindOptions() {
   $('#btn-options').addEventListener('click', () => openOptions());
 }
 
-export { openOptions, stepBox, bindOptions, flipLook };
+function applyLayoutMode(refit = 'smooth') {
+  const layout = store.layout || 'row';
+  document.body.classList.toggle('map-focus', layout === 'map');
+  document.body.classList.toggle('layout-grid', layout === 'grid');
+  document.body.classList.toggle('layout-bleed', layout === 'bleed');
+  updateInsets(refit);
+}
+
+export { openOptions, stepBox, bindOptions, flipLook, applyLayoutMode };
