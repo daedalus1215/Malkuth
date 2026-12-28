@@ -1,6 +1,7 @@
 // The Drawer (§6.1): a transient inbox of what needs you, dropped from the top-bar chip.
 import { store } from '../app.js';
-import { $, esc, ago } from '../util.js';
+import { $ } from './util.js';
+import { esc, ago } from '../panel.js';
 import { select } from './selection.js';
 import { attentionKind, attentionList, attentionWhy, attentionAgeMs } from './needs.js';
 const KIND_COLOR = {

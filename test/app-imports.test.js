@@ -54,3 +54,17 @@ test('every bare call in the app\'s modules to a name public/ exports is importe
   }
   assert.deepEqual([...new Set(missing)], []);
 });
+
+test('every relative import in public/ resolves to a file that exists', () => {
+  // A wrong path (drawer.js once imported '../util.js', which is not there) 404s in the browser
+  // and takes the whole module graph down with it, while node tests that never import the module pass.
+  const missing = [];
+  for (const f of ALL) {
+    const raw = fs.readFileSync(f, 'utf8');
+    for (const m of raw.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]|^\s*import\s+['"](\.[^'"]+)['"]/gm)) {
+      const spec = m[1] || m[2];
+      if (!fs.existsSync(path.resolve(path.dirname(f), spec))) missing.push(`${path.relative(ROOT, f)}: ${spec}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
