@@ -6,6 +6,7 @@ import { SlashMenu } from './slash.js';
 import { trackDrag } from './drag.js';
 import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
 import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
+import { finishedMarkerText, changesEmptyText } from './app/verify.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
 const FONT_MIN = 0.7; // feed text scale, A− / A+
@@ -384,6 +385,9 @@ export class Panel {
     this.seq = 0;
     this.toolEls = new Map();
     this.pendingEchoes = []; // optimistic echoes awaiting reconciliation (§4)
+    this.finishedMarkerEl = null; // the Feed completion marker (§8): page-local, one per panel
+    this.finishedPending = null; // a Chat that finished while another was open here: marker on its open (§8)
+    this._markerSeq = 0; // invalidates an in-flight marker count fetch
     this.timer = null;
     this.screenTimer = null;
     this.stick = true;
@@ -601,6 +605,7 @@ export class Panel {
     this.feed.addEventListener('click', (e) => {
       const btn = e.target.closest?.('.cpy-btn');
       if (btn) { copyBlock(btn); return; }
+      if (e.target.closest?.('.fm-review')) { this.setTab('changes'); return; } // (§8: the same act as G)
       const retry = e.target.closest?.('.echo-retry');
       if (retry) {
         const evEl = retry.closest('.ev.user');
@@ -654,6 +659,8 @@ export class Panel {
       this.feed.innerHTML = '';
       this.toolEls.clear();
       this.clearPendingEchoes();
+      this.finishedMarkerEl = null; // feed was cleared above; a pending marker (§8) survives the switch
+      this._markerSeq++;
       this.stick = true;
       this.newPill.hidden = true;
       this.root.querySelector('#p-toast').textContent = '';
@@ -694,6 +701,7 @@ export class Panel {
     this.poll();
     this.pollScreen();
     if (this.tab === 'changes') this.pollChanges();
+    if (this.finishedPending === a.id) this.showFinishedMarker(a); // (§8: it finished while another Chat was open here)
   }
 
   close() {
@@ -1145,9 +1153,7 @@ export class Panel {
     const STATUS = { '??': 'new', A: 'add', D: 'del', R: 'ren', M: 'mod' };
     let html = '';
     if (!shown.length) {
-      html += `<div class="ch-empty">${j.scope === 'mine'
-        ? (j.files.length ? `None of the ${j.files.length} uncommitted file${j.files.length === 1 ? '' : 's'} here came from its edit tools. Changes it made through the shell show under <b>All uncommitted</b>.` : 'Nothing uncommitted in this repository.')
-        : 'Nothing uncommitted in this repository.'}</div>`;
+      html += `<div class="ch-empty">${changesEmptyText(j.scope, j.files.length, j.settled?.length || 0)}</div>`; // (§8: counts only, no unescaped input)
     } else {
       html += `<ul class="ch-files">${shown.map((f) => `<li data-file="${esc(f.path)}" class="${j.scope === 'all' && !f.mine && j.tracked ? 'other' : ''}" title="${esc(f.path)}">`
         + `<span class="st">${esc(STATUS[f.status] || f.status)}</span><span class="pa">${esc(f.path)}</span>${f.mine && j.scope === 'all' ? '<span class="mine">its edit</span>' : ''}${nums(f)}</li>`).join('')}</ul>`;
@@ -1786,6 +1792,7 @@ export class Panel {
           this.feed.innerHTML = '';
           this.toolEls.clear();
           this.clearPendingEchoes();
+          this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
@@ -1820,6 +1827,7 @@ export class Panel {
       this.feed.innerHTML = '';
       this.toolEls.clear();
       this.clearPendingEchoes();
+      this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
       this.stick = true;
       this.history.clear();
       this.history.seed(this.chain);
@@ -1870,6 +1878,7 @@ export class Panel {
     this.seq = 0;
     this.epoch = '';
     this.clearPendingEchoes(); // epoch reset clears pending echoes (§4)
+    this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
     this.polling = false; // allow the recovery poll to run
     this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }
@@ -1960,6 +1969,47 @@ export class Panel {
   clearPendingEchoes() {
     for (const p of this.pendingEchoes) clearTimeout(p.timer);
     this.pendingEchoes = [];
+  }
+
+  // ---------- the completion marker (§8) ----------
+
+  /** A Chat just finished (busy → idle, wherever this panel was looking): marker now, or on its open. */
+  noteFinished(a) {
+    if (!a?.id) return;
+    if (this.id === a.id) this.showFinishedMarker(a);
+    else this.finishedPending = a.id;
+  }
+
+  /** Page-local (§8): cleared by reload or an epoch reset, never persisted to the day transcript. */
+  clearFinishedMarker() {
+    this.finishedMarkerEl?.remove();
+    this.finishedMarkerEl = null;
+    this.finishedPending = null;
+    this._markerSeq++;
+  }
+
+  showFinishedMarker(a) {
+    this.finishedPending = null;
+    const id = a.id;
+    let el = this.finishedMarkerEl;
+    if (!el || !el.isConnected) {
+      el = document.createElement('div');
+      el.className = 'ev system finished-marker';
+      el.innerHTML = `<span class="fm-text">${esc(finishedMarkerText(null))}</span> <button type="button" class="fm-review">Review changes</button>`;
+      this.finishedMarkerEl = el;
+    }
+    this.feed.appendChild(el); // to the tail (moves the one marker there on a re-finish)
+    const textEl = el.querySelector('.fm-text');
+    textEl.textContent = finishedMarkerText(null);
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    const seq = (this._markerSeq = (this._markerSeq || 0) + 1);
+    fetch(`/api/agents/${encodeURIComponent(id)}/changes?scope=all`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (seq !== this._markerSeq || !el.isConnected) return;
+        textEl.textContent = finishedMarkerText(j?.root ? (j.files?.length || 0) : 0);
+      })
+      .catch(() => { /* leave the plain "Finished" */ });
   }
 
   addPendingEcho(displayText, { rawText = '', pics = [] } = {}) {
@@ -2107,6 +2157,7 @@ export class Panel {
     // Windowed rendering (§3): keep the DOM bounded but re-fetchable (top trimmed => hasMoreBefore).
     this.trimFeed();
     this.syncLoadEarlier();
+    if (this.finishedMarkerEl) this.feed.appendChild(this.finishedMarkerEl); // (§8: the completion marker stays at the tail, even if trimmed)
     if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
     else this.newPill.hidden = false;
   }
