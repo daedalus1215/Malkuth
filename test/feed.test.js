@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Feed } from '../lib/feed.js';
+
+test('Feed: push assigns monotonic seq and retains a window', () => {
+  const f = new Feed(3);
+  const a = f.push({ kind: 'user', text: 'a' });
+  const b = f.push({ kind: 'assistant', text: 'b' });
+  assert.equal(a.seq, 1);
+  assert.equal(b.seq, 2);
+  assert.equal(f.seq, 2);
+  assert.deepEqual(f.since(0).map((e) => e.seq), [1, 2]);
+  assert.deepEqual(f.since(1).map((e) => e.seq), [2]);
+  assert.deepEqual(f.since(2).map((e) => e.seq), []);
+});
+
+test('Feed: since() is bounded and oldestSeq/gap track ring eviction', () => {
+  const f = new Feed(3); // trims when length > max*1.25 (3.75) => keeps 3 after 5th push
+  for (let i = 1; i <= 5; i++) f.push({ kind: 'user', text: String(i) });
+  // Ring keeps the newest 3 (seq 3,4,5); seq 1-2 were evicted.
+  assert.equal(f.seq, 5);
+  assert.equal(f.oldestSeq(), 3);
+  assert.equal(f.gap(0), false);
+  assert.equal(f.gap(1), true);   // saw seq 1, but seq 2 was evicted (oldest is 3) => missed
+  assert.equal(f.gap(2), false);  // saw seq 2, next retained is 3 => contiguous
+  assert.equal(f.gap(3), false);
+  assert.equal(f.gap(4), false);
+  const events = f.since(1);
+  assert.deepEqual(events.map((e) => e.seq), [3, 4, 5]); // retained window; caller uses gap()
+});
+
+test('Feed: epoch is a stable id until replaced by a new Feed', () => {
+  const f = new Feed();
+  const e = f.epoch;
+  f.push({ kind: 'system', text: 'hi' });
+  assert.equal(f.epoch, e);
+  const g = new Feed();
+  assert.notEqual(g.epoch, e);
+  assert.equal(g.seq, 0);
+  assert.deepEqual(g.since(0), []);
+});

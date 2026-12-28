@@ -129,6 +129,8 @@ let gitJson = '{}'; // { cwd: { root, changed } }: uncommitted files per lot, fo
 const windows = new Map(); // pid -> located window
 const streams = new Set();
 const warned = new Set();
+// Drop slow SSE clients instead of buffering without bound (a pushed feed makes this reachable).
+const MAX_SSE_BUFFER = 256 * 1024;
 
 function warnOnce(key, e) {
   if (warned.has(key)) return;
@@ -136,8 +138,15 @@ function warnOnce(key, e) {
   console.warn(`[malkuth] ${key}: ${errMsg(e)}`);
 }
 
+function sseWrite(res, msg) {
+  if (res.writableLength > MAX_SSE_BUFFER) { try { res.end(); } catch {} streams.delete(res); return false; }
+  try { res.write(msg); } catch { streams.delete(res); return false; }
+  return true;
+}
+
 function broadcast(event, data) {
-  for (const res of streams) if (!res.own) res.write(`event: ${event}\ndata: ${data}\n\n`);
+  const msg = `event: ${event}\ndata: ${data}\n\n`;
+  for (const res of [...streams]) if (!res.own) sseWrite(res, msg);
 }
 
 /** To hubs watching this box (their stream asked for own=1): this box's own, never what it has from its outposts. */
@@ -146,8 +155,56 @@ function broadcastOwn(kind, value) {
   const json = JSON.stringify(value);
   if (json === sentOwn[kind]) return;
   sentOwn[kind] = json;
-  for (const res of streams) if (res.own) res.write(`event: ${kind}\ndata: ${json}\n\n`);
+  const msg = `event: ${kind}\ndata: ${json}\n\n`;
+  for (const res of [...streams]) if (res.own) sseWrite(res, msg);
 }
+
+// Feed push (Slice 1 / #132 #133): delivery-side only. The feed log (seq+epoch) is the source of truth;
+// we broadcast deltas over the existing /api/stream and keep the poll endpoint as bootstrap/fallback.
+const feedCursors = new Map(); // agent id -> { epoch, seq }
+function broadcastFeeds(active) {
+  for (const [id, tr] of active) {
+    const f = tr.feed;
+    if (!f) continue;
+    const cur = feedCursors.get(id);
+    if (!cur || cur.epoch !== f.epoch) {
+      // Fresh epoch (new session / restart): tell clients to reset, and give them the current window.
+      feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
+      const events = f.since(0);
+      broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: true, gap: false, seq: f.seq, events }));
+      continue;
+    }
+    if (f.seq === cur.seq) continue;
+    const gap = f.gap(cur.seq); // we fell behind the ring: client must catch up
+    const events = f.since(cur.seq);
+    feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
+    broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: false, gap, seq: f.seq, events }));
+  }
+  for (const id of feedCursors.keys()) if (!active.has(id)) feedCursors.delete(id);
+}
+
+// Scan-wake seam (Slice 1 / #142): pluggable, delivery-side. A future fs.watch/inotify hook calls
+// trigger() to break the 1s floor without touching harness adapters or the feed/transport. Debounced
+// so a burst of file events coalesces into one existing discovery pass.
+const scanWake = (() => {
+  let timer = null;
+  const watchers = new Map(); // dir -> FSWatcher
+  const trigger = (ms = 150) => {
+    if (timer) return;
+    timer = setTimeout(() => { timer = null; try { scan(); } catch (e) { console.error('[malkuth] scan wake:', errMsg(e)); } }, ms);
+    if (timer.unref) timer.unref();
+  };
+  const watchDir = (dir) => {
+    if (!dir || watchers.has(dir)) return;
+    try {
+      const w = fs.watch(dir, { persistent: false }, () => trigger());
+      w.on('error', () => { watchers.delete(dir); try { w.close(); } catch {} });
+      watchers.set(dir, w);
+    } catch { /* best-effort: the 1s scan floor remains */ }
+  };
+  const close = () => { for (const w of watchers.values()) try { w.close(); } catch {} watchers.clear(); clearTimeout(timer); timer = null; };
+  return { trigger, watchDir, close, get size() { return watchers.size; } };
+})();
 
 // ---------- this box and its outposts, as one map ----------
 
@@ -335,6 +392,9 @@ function scan() {
   keyById = keys;
   agents = list;
   unplaced = waiting;
+  // Delivery-side seam: watch transcript file dirs so a future wake can break the 1s floor (#142).
+  for (const tr of next.values()) { const f = tr.file; if (typeof f === 'string' && f) scanWake.watchDir(path.dirname(f)); }
+  broadcastFeeds(next);
   memory.observe(list, now); // (before the publish: it adds up each agent's workedMs, which goes out with the scan)
   const json = JSON.stringify(list);
   if (json !== agentsJson) {
@@ -902,7 +962,8 @@ const server = http.createServer(async (req, res) => {
       const feed = tr.feed;
       const reset = url.searchParams.get('epoch') !== feed.epoch;
       const after = reset ? 0 : Number(url.searchParams.get('after') || 0);
-      sendJson(res, 200, { epoch: feed.epoch, reset, seq: feed.seq, events: feed.since(after) });
+      const gap = feed.gap(after);
+      sendJson(res, 200, { epoch: feed.epoch, reset, gap, seq: feed.seq, events: feed.since(after) });
       return;
     }
     if ((m = p.match(/^\/api\/agents\/([^/]+)\/commands$/)) && req.method === 'GET') {

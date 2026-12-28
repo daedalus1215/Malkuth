@@ -1733,12 +1733,14 @@ export class Panel {
       // (and only onto the feed it was asked from: not another agent's since, nor one cleared and refilled meanwhile)
       if (r.ok && id === this.id && after === this.seq && epoch === this.epoch) {
         const j = await r.json();
+        if (j.gap) { this.showCatchup(); this.recoverFeedGap(); return; }
         if (j.reset) {
           this.feed.innerHTML = '';
           this.toolEls.clear();
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
+          this.dropCatchup();
         }
         this.epoch = j.epoch;
         this.seq = j.seq;
@@ -1752,6 +1754,74 @@ export class Panel {
       return this.poll();
     }
     this.timer = setTimeout(() => this.poll(), hidden() ? 10000 : this.agent?.asleep ? 6000 : 1500);
+  }
+
+  // A pushed feed delta from /api/stream (Slice 1). The feed log (seq+epoch) is the source of truth;
+  // pushes are best-effort delivery and the poll endpoint remains the bootstrap/fallback.
+  applyFeedPush(msg) {
+    if (!msg || msg.id !== this.id) return;
+    if (this._recovering && !msg.reset) return; // let the recovery poll resync; a delta would be misread as reset
+    if (msg.reset || (msg.epoch && msg.epoch !== this.epoch)) {
+      this.epoch = msg.epoch || this.epoch;
+      this.seq = 0;
+      this.feed.innerHTML = '';
+      this.toolEls.clear();
+      this.stick = true;
+      this.history.clear();
+      this.history.seed(this.chain);
+      this.dropCatchup();
+      const events = (msg.events || []).filter((ev) => ev.seq > 0);
+      if (events.length) { this.seq = msg.seq ?? events[events.length - 1].seq; this.append(events); this.touchLast(events); }
+      else { this.seq = typeof msg.seq === 'number' ? msg.seq : 0; }
+      return;
+    }
+    if (!msg.epoch || msg.epoch !== this.epoch) return;
+    if (typeof msg.seq === 'number' && msg.seq <= this.seq) return;
+    const events = (msg.events || []).filter((ev) => ev.seq > this.seq);
+    if (!events.length) {
+      // seq moved but nothing to apply (should be rare): resync via the fallback poll.
+      if (typeof msg.seq === 'number' && msg.seq > this.seq + 1) { this.showCatchup(); this.recoverFeedGap(); }
+      return;
+    }
+    if (this.seq > 0 && events[0].seq > this.seq + 1) { this.showCatchup(); this.recoverFeedGap(); return; }
+    this.seq = msg.seq ?? events[events.length - 1].seq;
+    this.append(events);
+    this.touchLast(events);
+  }
+
+  touchLast(events) {
+    const last = [...events].reverse().find((e) => (e.kind === 'assistant' || e.kind === 'system') && e.t) || events[events.length - 1];
+    this.lastAt = last ? (last.kind === 'user' ? now() : (last.t || now())) : now();
+    this.setAge();
+  }
+
+  showCatchup() {
+    if (this.catchingUp) return;
+    this.catchingUp = true;
+    if (!this.feed.querySelector('.catchup')) {
+      const el = document.createElement('div');
+      el.className = 'ev system catchup';
+      el.textContent = 'Catching up…';
+      this.feed.appendChild(el);
+      if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    }
+  }
+
+  dropCatchup() {
+    this.catchingUp = false;
+    this.feed.querySelectorAll('.catchup').forEach((el) => el.remove());
+  }
+
+  recoverFeedGap() {
+    // Hook point (Slice 1): §3 wires full recovery through the backward-paging depth path.
+    // Pre-§3, refetch the ring from the endpoint so the feed is never stuck.
+    if (this._recovering) return;
+    this._recovering = true;
+    clearTimeout(this.timer);
+    this.seq = 0;
+    this.epoch = '';
+    this.polling = false; // allow the recovery poll to run
+    this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }
 
   append(events) {

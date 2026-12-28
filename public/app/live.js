@@ -89,6 +89,14 @@ function connect() {
   es.addEventListener('outposts', (ev) => {
     try { showOutposts(JSON.parse(ev.data)); } catch (err) { console.error(err); }
   });
+  // Feed push (Slice 1): per-agent deltas over the existing stream. Poll stays as bootstrap/fallback.
+  es.addEventListener('feed', (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (panel?.id === msg.id) panel.applyFeedPush(msg);
+      for (const p of pins) if (p.id === msg.id) p.applyFeedPush(msg);
+    } catch (err) { console.error(err); }
+  });
   es.onerror = () => {
     conn.textContent = 'reconnecting…';
     conn.className = 'conn bad';

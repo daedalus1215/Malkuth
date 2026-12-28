@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { events } from './fixture.mjs';
+import { events, feeds } from './fixture.mjs';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 const TYPES = {
@@ -36,11 +36,21 @@ export function start(port = 0) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
+    let m;
     if (p === '/api/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.write(`retry: 60000\n\n${events(zones, { area: withArea, supply: withSupply, railway: withRailway }).map(([k, v]) => `event: ${k}\ndata: ${JSON.stringify(v)}\n\n`).join('')}event: golden-ready\ndata: {}\n\n`); // (the last: the page's stream is loaded once it's heard, freeze.mjs)
       streams.add(res);
       req.on('close', () => streams.delete(res));
+      return;
+    }
+    // (prototype malkuth#138: each agent's scripted transcript, so the tiled-pin and full-bleed variants have
+    // real last lines; ?after=seq behaves as the real server's does)
+    if ((m = p.match(/^\/api\/agents\/([^/]+)\/feed$/)) && req.method === 'GET') {
+      const f = feeds().get(decodeURIComponent(m[1]));
+      const after = Number(url.searchParams.get('after') || 0);
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ epoch: f?.epoch ?? 'stub', reset: false, seq: f?.seq ?? 0, events: f ? f.events.filter((e) => e.seq > after) : [] }));
       return;
     }
     if (p.startsWith('/api/')) { // (anything else the page asks or tells: taken, and nothing kept)

@@ -16,6 +16,54 @@ _Avoid_: look (that's a tower's chosen kind and crown), visual style
 The art style City, Asia, Ancient and Park share: flat-faced, each thing outlined in a darker shade of its own colour (never black), going darker and bluer at night, like an inked field guide. It belongs to no one theme. City, Asia, Ancient and Park draw it in 2D, in code; Asia's modelled people add 3D solids lit in the same light bands and outlined in the same ink. Its shared 2D code, the line (`ink.js`) and the night tint (`dim.js`), lives in `public/fieldguide/`; its shared 3D code, three.js (vendored), the renderer (`solid.js`) and the bake cache (`bake.js`), lives in `public/solid/`, used by Asia's modelled people; each theme sets its zoom and darkness.
 _Avoid_: City's art style, City style, inked style
 
+**Chat**:
+One agent's conversation with you: the unit the **roster** lists, the **panel** shows and the **Feed** belongs to. A chat outlives its sessions — a `/clear` doesn't end it, and its **Prompt history** follows it across.
+_Avoid_: session (a harness-internal stretch of one; a chat spans them), window, tab
+
+**Feed**:
+A **Chat**'s transcript: everything it has said and done, newest last. The **panel** shows it; scrolling back deepens it across the day.
+_Avoid_: log, history (History is the **roster**'s list of sessions; what you said is your **Prompt history**)
+
+**roster**:
+The page's left column: every **Chat**, in foldable sections, with your **Prompt history** browsable from it. Chats are picked into the **panel** from here.
+_Avoid_: sidebar, nav, list
+
+**History**:
+The **roster**'s tab of recent sessions: what ran, how each session ended, and the last prompt each carried. A row reads that session back in the **panel**, and from there it can be resumed, forked or rolled back.
+_Avoid_: archive (it is recent and resumable), Prompt history (that is what you said)
+
+**Day**:
+The **roster**'s tab of one day of agent work — per project, the agent time and the sessions that worked there, each with how it ended — and the week around it. Reading the day back: where the time went. Its Draft notes button starts the agent that writes your end-of-day notes from the day's **Digest**.
+_Avoid_: timeline, calendar (it records work, not dates)
+
+**Digest**:
+A day's record of what the agents did: each project's sessions, the prompts they were given and how each ended, and what they touched. Kept as a file and read by the agent that drafts your end-of-day notes — the notes' raw material, never the notes themselves.
+_Avoid_: summary, report (those are what the notes agent drafts from it)
+
+**panel**:
+The page's main window: one **Chat** at a time — its **Feed**, its message box and its controls — shown over the **Map**. **Pins** keep other chats beside it.
+_Avoid_: window, tab, viewer
+
+**pin**:
+A **Chat** kept open beside the **panel**, in its own column, so several chats stay in view at once.
+_Avoid_: tab, tile (a tile belongs to the tiled grid — a different thing)
+
+**console**:
+The strip along the page's bottom: the selected **Chat**'s portrait, talking while it writes, and a command card of what you can do with it — every command a **panel** button, pressed for you, so the two never disagree. Themes dress it as they like, and some wear none.
+_Avoid_: toolbar, HUD
+
+**Drawer**:
+A transient overlay listing everything that needs you, opened from the count chip in the top bar and closed once handled — a fast view of the roster's needs-you sections, the same set one click away.
+_Avoid_: inbox, rail (it's transient, not a persistent column)
+
+**Menu**:
+A selection list an agent shows on its own screen while it waits for a pick — numbered options, or a ❯ cursor over them. The panel reads it off the screen and offers its options as buttons; the agent's terminal still takes the keys.
+_Avoid_: the page's own menus (the slash menu, the chat menu, Options) — those are the page's, never an agent's
+
+**Form**:
+opencode's structured question: a card of fields — choices, free text, multiple picks — answered all at once through opencode's service, never off the screen. Only opencode agents have them.
+_Avoid_: menu (a form comes from the service, never a screen scrape)
+
 **Group**:
 Chats you've put together and named, kept on the server so they outlast a reload, sleep and `/clear`. A chat is in one group at most. Shown in the roster as a folding header.
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
