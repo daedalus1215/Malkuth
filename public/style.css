@@ -1014,6 +1014,14 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #console .c-hgrip:hover { background: color-mix(in srgb, #f6c843 18%, transparent); }
 body.resizing-console, body.resizing-console * { cursor: ns-resize !important; user-select: none !important; }
 
+/* Map-focus layout (§5.5): opt-in, map is the focus. */
+body.map-focus #roster { display: none !important; }
+body.map-focus .panel { display: none !important; }
+body.map-focus #console { display: none !important; }
+body.map-focus #map-focus-hint { display: block; }
+#map-focus-hint { display: none; position: fixed; top: 68px; left: 12px; z-index: 3; padding: 6px 10px; font-size: 11px; color: var(--muted);
+  background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); backdrop-filter: blur(8px); pointer-events: none; }
+
 /* Dense mode (§5.4): automatic fallback when space is tight. Never overwrites saved settings. */
 body.dense-pad #feed { padding: 2px 8px 10px; }
 body.dense-pad .panel .p-head { padding: 8px 10px; gap: 8px; }

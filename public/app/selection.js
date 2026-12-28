@@ -13,6 +13,11 @@ import { pickOutLot } from './buildings.js';
  * picking one of its own from the console's grid keeps it.
  */
 function select(id, { keepGroup = false, hall = null } = {}) {
+  if (id && store.layout === 'map') {
+    store.layout = 'row';
+    document.body.classList.remove('map-focus');
+    try { localStorage.setItem('malkuth.layout', 'row'); } catch { /* ignore */ }
+  }
   if (!keepGroup || !id || !store.group?.includes(id)) setGroup(null);
   if (store.lot) pickOutLot();
   store.hall = hall; // picked out by its lot's hall: the console shows the hall

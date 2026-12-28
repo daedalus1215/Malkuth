@@ -7,7 +7,7 @@ import { $, save } from './util.js';
 import { lookup } from './boxes.js';
 import { activePanel, toast, unpin, pinCurrent, stepActive, movePin } from './panels.js';
 import { markUnread } from './needs.js';
-import { picked, pickOut } from './chrome.js';
+import { picked, pickOut, updateInsets } from './chrome.js';
 import { select, cycle, nextNeeding, focusTerminal } from './selection.js';
 import { openOptions, stepBox, flipLook } from './options.js';
 import { openLaunch } from './launch.js';
@@ -140,8 +140,15 @@ function bindKeys() {
     else if (k === 'Escape') {
       // a building lifted: Esc drops it back, silently (§7.5); placing a site: Esc just stops that; then a map view,
       // back to the normal map; then the park's build menu; then a hall picked out (its menu first, if that's open);
-      // otherwise the chat the keys go to closes
+      // map-focus: back to row (§5.5); otherwise the chat the keys go to closes
       if (!world.cancelLift() && !world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) {
+        if (store.layout === 'map') {
+          store.layout = 'row';
+          document.body.classList.remove('map-focus');
+          try { localStorage.setItem('malkuth.layout', 'row'); } catch { /* ignore */ }
+          updateInsets('smooth');
+          return;
+        }
         const ap = activePanel();
         if (store.lot && !store.selected) { if (lotPop.hidden) pickOutLot(); }
         else if (!ap || ap === panel) select(null);

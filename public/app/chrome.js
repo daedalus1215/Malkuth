@@ -430,6 +430,14 @@ function updateDense() {
 
 function updateInsets(refit = 'none') {
   updateDense();
+  if (store.layout === 'map') {
+    document.documentElement.style.setProperty('--map-left', '12px');
+    document.documentElement.style.setProperty('--console-right', '12px');
+    document.documentElement.style.setProperty('--console-h', '0px');
+    world.setInsets({ left: 12, right: 0, top: document.body.classList.contains('has-banner') ? 118 : 64, bottom: 8 });
+    if (refit !== 'none' && !world.userMoved) { if (store.selected) world.focusOn(store.selected); else world.fit(refit === 'smooth'); }
+    return;
+  }
   const roster = $('#roster');
   // offsetParent is always null for position:fixed, so ask for layout boxes instead
   const rosterRight = roster.getClientRects().length ? roster.getBoundingClientRect().right : 0;

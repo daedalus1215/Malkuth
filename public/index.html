@@ -26,6 +26,7 @@
   </header>
 
   <div id="banner" hidden></div>
+  <div id="map-focus-hint">Map focus · <kbd>Esc</kbd> back to chats</div>
 
   <nav id="box-rail" hidden aria-label="Boxes"></nav>
   <aside id="roster">
@@ -230,6 +231,10 @@
         <label class="o-range">Expanding a chat beside pinned ones <select name="pinExpand" aria-label="What expanding a chat does when others are pinned">
           <option value="split">widens it beside them</option>
           <option value="solo">shows it alone (the others wait)</option>
+        </select></label>
+        <label class="o-range">Layout <select name="layout" aria-label="How chats and the map share the screen">
+          <option value="row">row (chats over the map)</option>
+          <option value="map">map focus (the map)</option>
         </select></label>
         <label class="o-range">Theme <select name="theme" aria-label="Theme"></select></label>
         <label class="o-range" id="o-era-wrap" hidden><span id="o-era-name">Era</span> <select name="era" aria-label="Era: which of the theme's times the town is drawn in"></select></label>
