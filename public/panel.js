@@ -1760,6 +1760,7 @@ export class Panel {
   // pushes are best-effort delivery and the poll endpoint remains the bootstrap/fallback.
   applyFeedPush(msg) {
     if (!msg || msg.id !== this.id) return;
+    if (this._recovering && !msg.reset) return; // let the recovery poll resync; a delta would be misread as reset
     if (msg.reset || (msg.epoch && msg.epoch !== this.epoch)) {
       this.epoch = msg.epoch || this.epoch;
       this.seq = 0;
@@ -1770,7 +1771,7 @@ export class Panel {
       this.history.seed(this.chain);
       this.dropCatchup();
       const events = (msg.events || []).filter((ev) => ev.seq > 0);
-      if (events.length) { this.seq = msg.seq ?? events[events.length - 1].seq; this.append(events); }
+      if (events.length) { this.seq = msg.seq ?? events[events.length - 1].seq; this.append(events); this.touchLast(events); }
       else { this.seq = typeof msg.seq === 'number' ? msg.seq : 0; }
       return;
     }
@@ -1785,6 +1786,13 @@ export class Panel {
     if (this.seq > 0 && events[0].seq > this.seq + 1) { this.showCatchup(); this.recoverFeedGap(); return; }
     this.seq = msg.seq ?? events[events.length - 1].seq;
     this.append(events);
+    this.touchLast(events);
+  }
+
+  touchLast(events) {
+    const last = [...events].reverse().find((e) => (e.kind === 'assistant' || e.kind === 'system') && e.t) || events[events.length - 1];
+    this.lastAt = last ? (last.kind === 'user' ? now() : (last.t || now())) : now();
+    this.setAge();
   }
 
   showCatchup() {
