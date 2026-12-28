@@ -16,6 +16,8 @@ import { pickOutLot, lotCard } from './buildings.js';
 import { openLaunch, openLaunchOn } from './launch.js';
 import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml, frameGroup } from './groups.js';
 import { renderLayoutMode } from './layouts.js';
+import { renderDrawer, bindDrawer } from './drawer.js';
+import { attentionList } from './needs.js';
 
 const NEEDS = new Set(['blocked', 'done']); // the rows a folded Agents section still shows
 const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
@@ -161,13 +163,15 @@ function render() {
   markActiveRow(); // (last: every list has been drawn, and the chat the keys go to may have changed)
   renderBanner();
   const c = summarize(store.agents);
+  const attn = attentionList(store.agents);
+  renderDrawer();
   $('#counts').innerHTML = [
     `<button class="count" data-filter="working" style="--c:${STATE.tool.color}"><b>${c.working}</b> ${shortLabel('working')}</button>`,
     `<button class="count${c.needs ? ' hot' : ''}" data-filter="needs" style="--c:${STATE.blocked.color}" title="Jump to the next agent that needs you (N)"><b>${c.needs}</b> ${shortLabel('needs')}</button>`,
     `<button class="count" data-filter="idle" style="--c:${STATE.idle.color}"><b>${c.idle}</b> ${shortLabel('idle')}</button>`,
     c.error ? `<button class="count" data-filter="error" style="--c:${STATE.error.color}"><b>${c.error}</b> ${shortLabel('error')}</button>` : '',
   ].join('');
-  document.title = c.needs ? `(${c.needs}) Malkuth` : 'Malkuth';
+  document.title = attn.length ? `(${attn.length}) Malkuth` : 'Malkuth';
   $('#empty').hidden = store.agents.length > 0 || store.sleepers.length > 0;
   $('#btn-sound').textContent = store.sound ? '🔔' : '🔕';
   $('#btn-sound').setAttribute('aria-pressed', String(store.sound));
@@ -578,6 +582,7 @@ function bindChrome() {
     const i = list.findIndex((a) => a.id === store.selected);
     select(list[(i + 1) % list.length].id);
   });
+  bindDrawer();
 }
 
 export { render, setGroup, picked, pickOut, showConsole, revealInList, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets, bindChrome,

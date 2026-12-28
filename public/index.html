@@ -14,6 +14,7 @@
     <button id="btn-roster" class="icon" title="Toggle the agent list (R)" aria-label="Toggle agent list">☰</button>
     <div class="brand">Malkuth</div>
     <div id="counts"></div>
+    <button id="btn-drawer" class="drawer-chip" title="What needs you — open the inbox" aria-label="What needs you" aria-expanded="false" aria-haspopup="dialog" hidden><span id="drawer-count">0</span> need you</button>
     <div class="spacer"></div>
     <span id="conn" class="conn">connecting…</span>
     <button id="btn-build" class="build" title="Build scenery and rides of your own, with tickets your agents earn (B)" hidden>🏗️ Build <span id="tickets"></span></button>
@@ -26,6 +27,10 @@
   </header>
 
   <div id="banner" hidden></div>
+  <div id="drawer" class="drawer" hidden role="dialog" aria-label="Needs you">
+    <div class="drawer-head"><span class="drawer-title">Needs you</span><span class="drawer-hint">Esc to close</span></div>
+    <ul id="drawer-list" class="drawer-list"></ul>
+  </div>
   <div id="map-focus-hint">Map focus · <kbd>Esc</kbd> back to chats</div>
 
   <nav id="box-rail" hidden aria-label="Boxes"></nav>

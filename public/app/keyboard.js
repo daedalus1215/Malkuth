@@ -19,6 +19,7 @@ import { terminalHere, filesHere } from './lots.js';
 import { stepMapView, endMapView } from './views.js';
 import { toggleMapKey } from './mapkey.js';
 import { openOnSelected } from './chatmenu.js';
+import { closeDrawer } from './drawer.js';
 
 let alertStep = 0; // how far back Space has gone through the alerts
 let groupTap = { k: null, at: 0 }; // the control group's number last pressed, and when: twice quickly centres on it
@@ -138,6 +139,8 @@ function bindKeys() {
     else if (k === '-' || k === '=' || k === '+') { const ap = activePanel(); if (ap) ap.stepFont(k === '-' ? -1 : 1); }
     else if (k === '/' || k === 'i') { const ap = activePanel(); if (ap?.focusComposer()) e.preventDefault(); }
     else if (k === 'Escape') {
+      // The Drawer (§6.1): a transient inbox — Esc closes it first.
+      if (closeDrawer()) return;
       // a building lifted: Esc drops it back, silently (§7.5); placing a site: Esc just stops that; then a map view,
       // back to the normal map; then the park's build menu; then a hall picked out (its menu first, if that's open);
       // map-focus: back to row (§5.5); otherwise the chat the keys go to closes

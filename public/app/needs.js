@@ -12,6 +12,7 @@ import { select } from './selection.js';
 import { chime } from './notify.js';
 import { alertFor } from './music.js';
 import { startBuild } from './town.js';
+import { attentionKind, attentionList, attentionWhy } from './attention.js';
 
 function finishedAt(a) {
   if (store.finished.has(a.id)) return store.finished.get(a.id);
@@ -24,6 +25,15 @@ function visualState(a) {
   // A finished agent stops shouting after a while; one that asked you something waits until you look.
   const fresh = a.question || Date.now() - f < DONE_WINDOW_MS;
   return f > 0 && fresh && f > (store.acked[a.id] || 0) ? 'done' : 'idle';
+}
+
+
+/** When this agent entered its attention state (ms timestamp), for the drawer's age label. */
+function attentionAgeMs(a) {
+  const kind = attentionKind(a);
+  if (kind === 'stuck') return a.stuck?.since || a.stateSince || 0;
+  if (kind === 'done') return finishedAt(a) || a.stateSince || 0;
+  return a.stateSince || a.lastActivityAt || 0;
 }
 
 function ack(id) {
@@ -183,4 +193,4 @@ function bindNeeds() {
   }, 1000);
 }
 
-export { visualState, ack, showRenamed, canUnread, markUnread, onAgents, bindNeeds };
+export { visualState, ack, showRenamed, canUnread, markUnread, onAgents, bindNeeds, attentionKind, attentionList, attentionAgeMs, attentionWhy, finishedAt };

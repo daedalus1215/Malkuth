@@ -22,6 +22,7 @@ import { select } from './selection.js';
 import { pins, unpin } from './panels.js';
 import { $ } from './util.js';
 import { esc } from '../panel.js';
+import { attentionKind } from './needs.js';
 
 const VARIANTS = [
   ['row', 'row — today’s dock'],
@@ -120,11 +121,12 @@ const trunc = (s, n) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 function tileHtml(a) {
   const st = STATE[a.vs] || {};
   const color = st.color || 'var(--dim)';
-  const need = a.vs === 'blocked' || !!a.question;
+  const kind = attentionKind(a);
+  const need = !!kind;
   const fore = store.selected === a.id;
-  const flag = a.vs === 'blocked' ? (a.question ? 'Has a question' : 'Needs you')
-    : a.vs === 'done' ? 'Finished' : a.vs === 'error' ? 'Error' : '';
-  const state = STATE_LABEL[a.vs] || a.vs || '?';
+  const flag = kind === 'blocked' ? (a.question ? 'Has a question' : 'Needs you')
+    : kind === 'stuck' ? 'Stuck' : kind === 'error' ? 'Error' : kind === 'done' ? 'Finished' : '';
+  const state = kind === 'stuck' ? 'stuck' : (STATE_LABEL[a.vs] || a.vs || '?');
   const activity = a.activity && a.activity !== a.vs ? a.activity : '';
   const line = lastLines.get(a.id)?.line || '';
   return `<div class="proto-tile${need ? ' need' : ''}${fore ? ' fore' : ''}" data-id="${esc(a.id)}" style="--st:${color}"
@@ -165,7 +167,7 @@ function renderGrid() {
   Object.assign(gridEl.style, { left: `${r.left}px`, right: `${right}px`, top: `${r.top}px`, bottom: `${r.bottom}px` });
   gridEl.hidden = false;
   const agents = liveAgents();
-  const needs = agents.filter((a) => a.vs === 'blocked' || a.vs === 'done' || a.question).length; // (as the app's own tally: blocked and done)
+  const needs = agents.filter((a) => attentionKind(a)).length; // same set as the Drawer (§6.1): blocked + stuck + error + done
   gridEl.querySelector('.proto-head').innerHTML =
     `<b>${agents.length} chat${agents.length === 1 ? '' : 's'}</b>${needs ? ` · ${needs} need${needs === 1 ? 's' : ''} you` : ''}` +
     '<span class="proto-hint">click a tile to bring its chat up · Esc puts it back · no cap: as many as fit, the rest scroll</span>';
