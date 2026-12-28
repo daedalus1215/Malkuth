@@ -5,6 +5,7 @@ import { PromptHistory } from './history.js';
 import { SlashMenu } from './slash.js';
 import { trackDrag } from './drag.js';
 import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
+import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
 const FONT_MIN = 0.7; // feed text scale, A− / A+
@@ -512,6 +513,7 @@ export class Panel {
       if (opt) { this.formPick(opt); return; }
       if (e.target.closest('[data-form-submit]')) { this.submitForm(); return; }
       if (e.target.closest('[data-form-cancel]')) { this.cancelForm(); return; }
+      if (e.target.closest('[data-term-fallback]')) { this.openTermFallback(); return; }
       const pdec = e.target.closest('[data-permission-decision]');
       if (pdec) { this.decidePermission(pdec.dataset.permissionDecision); return; }
       if (e.target.closest('[data-permission-cancel]')) { this.cancelPermissionReject(); return; }
@@ -977,46 +979,42 @@ export class Panel {
     const echo = queue ? null : this.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
     try {
       // Upload first, then send the paths with the text: Claude Code turns each into an attached image.
-      const paths = [];
-      // an agent on an outpost reads the picture there, so it's saved on that box
+      // an agent on an outpost reads the picture there, so it's saved on that box.
+      // Pictures upload in parallel (§7.4); per-box paths are cached on each pic for a retry.
       const box = this.agent?.host || '';
       const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
-      for (const p of pics) {
-        p.paths ||= {};
-        if (!p.paths[box]) {
-          const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
-            .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
-          if (!r.ok) {
-            const err = r.error || 'Could not attach that picture';
-            if (echo) this.failPendingEcho(echo, err);
-            else this.toast(err, true);
-            return;
-          }
-          p.paths[box] = r.path; // a retry after a failed send doesn't upload it again
-        }
-        paths.push(p.paths[box]);
+      const up = await uploadPictures(pics, box, (p) => fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+        .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' })));
+      if (up.error) {
+        if (echo) this.failPendingEcho(echo, up.error);
+        else this.toast(up.error, true);
+        return;
       }
+      const paths = up.paths;
       const msg = [text.trim(), ...paths].filter(Boolean).join(' ');
       if (echo) this.setPendingEchoMessage(echo, msg);
       const r = queue
         ? await this.postOrder(this.agent, { action: 'add', text: msg })
         : await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
       if (!queue) { setTimeout(() => this.pollScreen(), 250); setTimeout(() => this.poll(), 600); }
-      // the rest of a group get it too: sent or queued the same way, each in its own terminal
+      // the rest of a group get it too: sent or queued the same way, each in its own terminal.
+      // Per-chat echoes first (§4), then the sends themselves in parallel (§7.4).
       const others = r.ok ? this.groupTargets() : [];
       let missed = 0;
       const allPanels = [window.malkuth?.panel, ...(window.malkuth?.pins || [])].filter(Boolean);
-      for (const g of others) {
-        const gEcho = queue ? null : allPanels.find((p) => p.id === g.id)?.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
+      const jobs = others.map((g) => {
+        const gp = allPanels.find((p) => p.id === g.id) || null;
+        const gEcho = queue ? null : gp?.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
         if (gEcho) this.setPendingEchoMessage(gEcho, msg);
+        return { g, gp, gEcho };
+      });
+      missed = (await sendToMany(jobs, async ({ g, gp, gEcho }) => {
         const x = queue
           ? await this.postOrder(g, { action: 'add', text: msg }, true)
           : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
-        if (!x.ok) {
-          missed++;
-          if (gEcho) allPanels.find((p) => p.id === g.id)?.failPendingEcho(gEcho, x.error || 'error');
-        }
-      }
+        if (!x.ok && gEcho && gp) gp.failPendingEcho(gEcho, x.error || 'error');
+        return x;
+      })).missed;
       if (r.ok) {
         this.history.add(text);
         this.history.done();
@@ -1075,7 +1073,8 @@ export class Panel {
 
   renderOrders(a) {
     const q = a.orders || [];
-    const key = JSON.stringify([q, a.ordersStatus]);
+    const nowBlocked = a.ordersNowBlocked || null; // (§7.3: a Form/Menu/permission is up, so "now" would be refused)
+    const key = JSON.stringify([q, a.ordersStatus, nowBlocked]);
     if (key === this.ordersKey) return;
     this.ordersKey = key;
     this.ordersEl.hidden = !q.length;
@@ -1085,7 +1084,7 @@ export class Panel {
       <ol class="co-list">${q.map((o, i) => `<li class="co-item" title="${esc(o.text)}"><span class="co-n">${i + 1}</span><span class="co-t">${esc(line(o.text))}</span>`
         + `<button data-act="move" data-id="${o.id}" data-by="-1" title="Earlier"${i ? '' : ' disabled'}>↑</button>`
         + `<button data-act="move" data-id="${o.id}" data-by="1" title="Later"${i < q.length - 1 ? '' : ' disabled'}>↓</button>`
-        + `<button data-act="send" data-id="${o.id}" title="Send it now, without waiting"${this.ordersSending.has(o.id) ? ' disabled' : ''}>now</button>`
+        + `<button data-act="send" data-id="${o.id}" title="${esc(nowBlocked || 'Send it now, without waiting')}"${this.ordersSending.has(o.id) || nowBlocked ? ' disabled' : ''}>now</button>`
         + `<button data-act="remove" data-id="${o.id}" title="Drop it">✕</button></li>`).join('')}</ol>`;
   }
 
@@ -1555,15 +1554,28 @@ export class Panel {
     }
   }
 
+  /** The unread-Menu fallback (§7.1): jump to the terminal tab, focused, and type there. */
+  openTermFallback() {
+    this.setTab('term');
+    this.term.focus?.({ preventScroll: true });
+  }
+
   renderMenu(menu) {
     if (this.permission || this.form) return; // a card (permission or question) owns this box while it is up
     if (this.choosing) return; // keep the buttons disabled until the answer has landed
-    const key = menu ? JSON.stringify(menu) : '';
+    // A Menu is up but parseMenu read nothing as buttons: offer its terminal instead of a dead end (§7.1).
+    const fallback = !menu && menuFallback(this.agent, menu);
+    const key = menu ? JSON.stringify(menu) : fallback ? 'term-fallback' : '';
     if (key === this.menuKey) return;
     this.menuKey = key;
     this.menu = menu;
-    this.menuEl.hidden = !menu;
-    if (!menu) { this.menuEl.innerHTML = ''; return; }
+    this.menuEl.hidden = !menu && !fallback;
+    if (!menu) {
+      this.menuEl.innerHTML = fallback
+        ? `<div class="m-title">The agent is waiting for you to choose</div><div class="m-perm-note">Malkuth couldn't read its Menu as buttons.</div><div class="m-actions"><button type="button" class="m-submit" data-term-fallback>type in its terminal</button></div>`
+        : '';
+      return;
+    }
     const tone = (l) => (/^(no|deny|reject|cancel|don't)\b/i.test(l) ? 'no' : /^(yes|allow|approve|proceed|accept|ok)\b/i.test(l) ? 'yes' : '');
     // Show what's being approved (the command, the file): every permission prompt has the same options.
     const ctx = (menu.context || []).slice(-6);
@@ -1581,6 +1593,7 @@ export class Panel {
     this.agent = a;
     this.renderPermission(a.permission || null);
     this.renderForm(a.form || null);
+    if (!this.permission && !this.form) this.renderMenu(this.menu || null); // shows/hides the unread-Menu fallback (§7.1) as state changes
     const $ = (s) => this.root.querySelector(s);
     const H = HARNESS[a.harness] || HARNESS.claude;
     const st = STATE[a.vs] || STATE.idle;
@@ -2048,19 +2061,12 @@ export class Panel {
         rec.el.querySelector('.echo-tag')?.remove();
       }, ECHO_GRACE_MS);
 
-      const paths = [];
       const box = this.agent?.host || '';
       const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
-      for (const p of (rec.pics || [])) {
-        p.paths ||= {};
-        if (!p.paths[box]) {
-          const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
-            .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
-          if (!r.ok) { this.failPendingEcho(rec, r.error || 'Could not attach that picture'); return; }
-          p.paths[box] = r.path;
-        }
-        paths.push(p.paths[box]);
-      }
+      const up = await uploadPictures(rec.pics || [], box, (p) => fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+        .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' })));
+      if (up.error) { this.failPendingEcho(rec, up.error); return; }
+      const paths = up.paths;
       const msg = [String(rec.rawText || '').trim(), ...paths].filter(Boolean).join(' ') || rec.displayText;
       this.setPendingEchoMessage(rec, msg);
       const r = await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));

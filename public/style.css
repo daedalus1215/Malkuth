@@ -615,6 +615,7 @@ body.resizing .panel { transition: none; }
 .panel.active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent), 0 12px 40px rgba(0, 0, 0, 0.5); }
 
 #term:not([hidden]) { flex: 1; overflow: auto; background: var(--term-bg, #0b0e16); border-top: 1px solid var(--line); }
+#term:focus { outline: none; } /* focused by the unread-Menu fallback (§7.1), not tabbed to */
 #screen { margin: 0; padding: 8px 10px; font-family: var(--mono); line-height: 1.22; color: #d6dae5; white-space: pre; font-size: 12px; }
 
 #composer { position: relative; border-top: 1px solid var(--line); padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
