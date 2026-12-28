@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatsOf, chatFor, promptRows, daySections, lastPrompts, chainPrompts } from '../public/prompthistory.js';
+import { chatsOf, chatFor, promptRows, searchRows, daySections, lastPrompts, chainPrompts } from '../public/prompthistory.js';
 import { PromptHistory } from '../public/history.js';
 
 const T = (h, m = 0, day = 16) => new Date(2026, 11, day, h, m).getTime();
@@ -59,6 +59,47 @@ test('rows: this chat or all chats, newest first, searching text and (all chats)
   assert.deepEqual(promptRows(chats, { scope: 'all', q: 'wayFINDER' }).rows.map((r) => r.text), ['Fix the build'], 'the chat name matches in all chats');
   assert.equal(promptRows(chats, { scope: 'chat', key: 'a', q: 'wayfinder' }).total, 0, 'but not in this chat');
   assert.equal(promptRows(chats, { scope: 'chat', key: 'nobody' }).total, 0);
+});
+
+test('searchRows §9: prompts and replies merged behind You/Agents/Both, newest first', () => {
+  const range = {
+    succession: {},
+    days: [{
+      date: '2026-12-16', sessions: [
+        sess('a', [
+          { t: T(9), prompt: 'fix the build', reply: 'The build was broken by a stale cache' },
+          { t: T(10), prompt: '!ls', reply: 'shell output about the build cache' },
+          { t: T(11), prompt: null, reply: 'continuing reply, no prompt this day' },
+        ], { name: 'Alpha' }),
+        sess('b', [{ t: T(12), prompt: 'another thing', reply: 'agent answer about cats' }], { name: 'Wayfinder' }),
+      ],
+    }],
+  };
+  const chats = chatsOf(range, []);
+  // turns are retained with their session key and reply; a shell line is no prompt but its reply still counts
+  const alpha = chats.find((c) => c.name === 'Alpha');
+  assert.deepEqual(alpha.turns.map((t) => [t.prompt, t.reply]), [
+    ['fix the build', 'The build was broken by a stale cache'],
+    [null, 'shell output about the build cache'],
+    [null, 'continuing reply, no prompt this day'],
+  ]);
+  assert.equal(alpha.sessions[0].key, 'a');
+  const both = searchRows(chats, { scope: 'all', q: 'build' });
+  assert.deepEqual(both.rows.map((r) => [r.kind, r.text]), [
+    ['agent', 'shell output about the build cache'],
+    ['you', 'fix the build'], // same turn time as its reply; the prompt sorts first (stable)
+    ['agent', 'The build was broken by a stale cache'],
+  ]);
+  assert.equal(both.rows[0].key, 'a', 'an agent row carries the session it jumps from');
+  assert.deepEqual(searchRows(chats, { scope: 'all', q: 'build', filter: 'you' }).rows.map((r) => r.kind), ['you']);
+  assert.deepEqual(searchRows(chats, { scope: 'all', q: 'build', filter: 'agents' }).rows.map((r) => r.kind), ['agent', 'agent']);
+  // this chat only, and the chat name matching in all chats as prompts do
+  assert.equal(searchRows(chats, { scope: 'chat', key: 'b', q: 'build' }).total, 0);
+  assert.ok(searchRows(chats, { scope: 'all', q: 'wayfinder' }).total >= 1);
+  // an unsearched listing is the merged feed, newest first, capped like the prompts
+  const all = searchRows(chats, { scope: 'all' });
+  assert.equal(all.rows[0].text, 'another thing');
+  assert.equal(searchRows(chats, { scope: 'all', filter: 'you' }).total, promptRows(chats, { scope: 'all' }).total);
 });
 
 test('day sections: Today, Yesterday, then the weekday and date', () => {
