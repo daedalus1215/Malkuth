@@ -25,6 +25,14 @@ const lotKeyOf = (a) => a.lot || a.cwd || '?';
 const lotNameOf = (key) => world.plots.get(key)?.name || store.lots.find((l) => l.cwd === key)?.project
   || key.replace(/^[^/:]+:(?=\/)/, '').split('/').filter(Boolean).pop() || key;
 
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+function applyRosterWidth(px) {
+  const w = clamp(Math.round(px), 240, 480);
+  document.documentElement.style.setProperty('--roster-w', `${w}px`);
+  return w;
+}
+
 /** A section header of the Agents list: the one shape, with what its axis adds. */
 function agentHead(s, folded) {
   const c = summarize(s.rows);
@@ -368,8 +376,51 @@ function bindChrome() {
     render();
   });
   $('#btn-fit').addEventListener('click', () => world.fit(true));
+  const rosterFolded = (() => { try { return localStorage.getItem('malkuth.rosterFolded') === '1'; } catch { return false; } })();
+  document.body.classList.toggle('roster-collapsed', rosterFolded);
   $('#btn-roster').addEventListener('click', () => {
-    document.body.classList.toggle('roster-collapsed');
+    const folded = document.body.classList.toggle('roster-collapsed');
+    try { localStorage.setItem('malkuth.rosterFolded', folded ? '1' : '0'); } catch { /* ignore */ }
+    updateInsets('smooth');
+  });
+
+  // Roster width grip (§5.2): draggable 240–480px, remembered, rAF-coalesced.
+  const savedRosterW = Number((() => { try { return localStorage.getItem('malkuth.rosterW'); } catch { return ''; } })());
+  if (savedRosterW) applyRosterWidth(savedRosterW);
+  const rosterGrip = $('#roster-grip');
+  rosterGrip?.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    rosterGrip.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = $('#roster').getBoundingClientRect().width;
+    let pending = null;
+    let lastW = startW;
+    document.body.classList.add('resizing-roster');
+    const move = (ev) => {
+      lastW = clamp(startW + ev.clientX - startX, 240, 480);
+      if (pending != null) return;
+      pending = requestAnimationFrame(() => {
+        pending = null;
+        applyRosterWidth(lastW);
+        updateInsets();
+      });
+    };
+    const end = () => {
+      rosterGrip.removeEventListener('pointermove', move);
+      if (pending != null) { cancelAnimationFrame(pending); pending = null; }
+      const w = applyRosterWidth(lastW);
+      document.body.classList.remove('resizing-roster');
+      try { localStorage.setItem('malkuth.rosterW', String(w)); } catch { /* ignore */ }
+      updateInsets('smooth');
+    };
+    rosterGrip.addEventListener('pointermove', move);
+    rosterGrip.addEventListener('pointerup', end, { once: true });
+    rosterGrip.addEventListener('pointercancel', end, { once: true });
+  });
+  rosterGrip?.addEventListener('dblclick', () => {
+    document.documentElement.style.removeProperty('--roster-w');
+    try { localStorage.removeItem('malkuth.rosterW'); } catch { /* ignore */ }
     updateInsets('smooth');
   });
 

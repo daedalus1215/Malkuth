@@ -75,8 +75,68 @@ export class Console {
       <div class="c-info" style="${box(c.info)}"></div>
       <div class="c-group" style="${box(c.info)}" hidden></div>
       ${slots.map((s, i) => `<button class="c-cmd" data-slot="${i}" style="${box(s)}" hidden></button>`).join('')}
-      <div class="c-tip" hidden></div>`;
+      <div class="c-tip" hidden></div>
+      <div class="c-hgrip" title="Drag to set the console height · double-click to reset"></div>`;
     this.built = c;
+    this.applySavedHeight();
+    this.wireHeightGrip();
+  }
+
+  applySavedHeight() {
+    const saved = Number((() => { try { return localStorage.getItem('malkuth.consoleH'); } catch { return ''; } })());
+    if (saved) this.setConsoleHeight(saved);
+  }
+
+  setConsoleHeight(px) {
+    const h = Math.max(144, Math.min(Math.round(px), Math.round(window.innerHeight * 0.45)));
+    this.root.style.height = `${h}px`;
+    this.root.style.width = 'auto';
+    return h;
+  }
+
+  clearConsoleHeight() {
+    this.root.style.height = '';
+    this.root.style.width = '';
+  }
+
+  wireHeightGrip() {
+    const grip = this.root.querySelector('.c-hgrip');
+    if (!grip) return;
+    grip.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      const startY = e.clientY;
+      const startH = this.root.getBoundingClientRect().height;
+      let pending = null;
+      let lastH = startH;
+      document.body.classList.add('resizing-console');
+      const move = (ev) => {
+        lastH = Math.max(144, Math.min(startH + (startY - ev.clientY), Math.round(window.innerHeight * 0.45)));
+        if (pending != null) return;
+        pending = requestAnimationFrame(() => {
+          pending = null;
+          this.setConsoleHeight(lastH);
+          this.hooks.layout?.();
+        });
+      };
+      const end = () => {
+        grip.removeEventListener('pointermove', move);
+        if (pending != null) { cancelAnimationFrame(pending); pending = null; }
+        const h = this.setConsoleHeight(lastH);
+        document.body.classList.remove('resizing-console');
+        try { localStorage.setItem('malkuth.consoleH', String(h)); } catch { /* ignore */ }
+        this.hooks.layout?.();
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', end, { once: true });
+      grip.addEventListener('pointercancel', end, { once: true });
+    });
+    grip.addEventListener('dblclick', () => {
+      this.clearConsoleHeight();
+      try { localStorage.removeItem('malkuth.consoleH'); } catch { /* ignore */ }
+      this.hooks.layout?.();
+    });
   }
 
   /**

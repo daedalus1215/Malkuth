@@ -88,6 +88,9 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
   overflow: hidden;
 }
 .roster-collapsed #roster { display: none; }
+.roster-grip { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: ew-resize; z-index: 3; touch-action: none; }
+.roster-grip:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+body.resizing-roster, body.resizing-roster * { cursor: ew-resize !important; user-select: none !important; }
 #roster-list { list-style: none; margin: 0; padding: 6px; overflow: auto; }
 /* the lists are for clicking (open, Shift+click to pin), not for selecting: a Shift+click would stretch a selection and scroll */
 #roster-list, #history-list { user-select: none; -webkit-user-select: none; }
@@ -196,7 +199,7 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
   border-top: 1px solid var(--line); color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
 }
 .feed-head label { text-transform: none; letter-spacing: 0; display: flex; gap: 5px; align-items: center; cursor: pointer; }
-#feed { flex: 1; overflow: auto; padding: 4px 12px 16px; border-top: 1px solid var(--line); }
+#feed { flex: 1; overflow: auto; padding: 4px 12px 16px; border-top: 1px solid var(--line); contain: content; }
 #feed > * { zoom: var(--feed-scale, 1); }
 #new-pill {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -1007,6 +1010,9 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #console .c-tip-title { color: #fff3cf; font-weight: 700; }
 #console .c-tip-title b { color: #f6c843; }
 #console .c-tip-body { color: #c9b283; }
+#console .c-hgrip { position: absolute; left: 10%; right: 10%; top: -4px; height: 10px; cursor: ns-resize; z-index: 4; touch-action: none; }
+#console .c-hgrip:hover { background: color-mix(in srgb, #f6c843 18%, transparent); }
+body.resizing-console, body.resizing-console * { cursor: ns-resize !important; user-select: none !important; }
 @media (max-width: 900px) { #console { display: none; } }
 
 /* a group in the console: each unit's icon, its state and its team colour under it, the one to the fore framed */
