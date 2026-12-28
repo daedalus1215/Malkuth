@@ -126,6 +126,7 @@ test('readDay reads Claude logs, saveDay keeps them, and a deleted log stays in 
   assert.equal(s.project, 'demo');
   assert.equal(s.activeMs, MIN);
   assert.equal(s.turns[0].prompt, 'add a health check endpoint');
+  assert.equal(s.outcome, 'finished', '§11: the day session carries how it ended');
 
   const files = day.saveDay(d);
   const md = fs.readFileSync(files.md, 'utf8');
@@ -138,7 +139,25 @@ test('readDay reads Claude logs, saveDay keeps them, and a deleted log stays in 
   const again = day.readDay(today);
   assert.equal(again.sessions.length, 1, 'kept after its log is gone');
   assert.equal(again.sessions[0].kept, true);
+  assert.equal(again.sessions[0].outcome, 'finished', 'and its outcome with it (§11)');
   assert.equal(again.totals.agentMs, MIN);
+});
+
+test('readDay §11: a session whose last reply trails a question ended asked, question and all', () => {
+  const today = day.dateKey();
+  const t0 = Math.max(day.bounds(today)[0], Date.now() - 3 * MIN);
+  const dir = path.join(process.env.HOME, '.claude/projects/-work-ask');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, '99999999-8888-7777-6666-555555555555.jsonl');
+  const line = (o, dt) => JSON.stringify({ cwd: '/work/ask', timestamp: new Date(t0 + dt).toISOString(), ...o });
+  fs.writeFileSync(file, [
+    line({ type: 'user', message: { role: 'user', content: 'add a health check' } }, 0),
+    line({ type: 'assistant', message: { model: 'claude-test', content: [{ type: 'text', text: 'Which port should the health check use?' }] } }, MIN),
+  ].join('\n') + '\n');
+  const s = day.readDay(today).sessions.find((x) => x.key === 'claude:99999999-8888-7777-6666-555555555555');
+  assert.equal(s.outcome, 'asked');
+  assert.match(s.question, /Which port should the health check use\?/);
+  fs.rmSync(file);
 });
 
 test('weekDates: Monday to Sunday around any day', () => {
@@ -221,12 +240,14 @@ test('summarizeRange: prompts, tools, git actions, and breakdowns by harness, mo
 });
 
 test('metricsSession: prompts, tools, actions and links survive; reply texts do not', () => {
-  const s = day.metricsSession({ key: 'a', harness: 'claude', cwd: '/p/x', lot: '/p/x', model: 'opus', first: 0, last: 1, activeMs: 5, spans: [[0, 5]], turns: [{ t: 0, prompt: 'go', reply: 'done' }, { t: 1, reply: 'again' }], tools: { shell: 3 }, actions: [{ t: 2, text: 'git commit -m x' }], links: ['https://github.com/a/b/pull/1'] });
+  const s = day.metricsSession({ key: 'a', harness: 'claude', cwd: '/p/x', lot: '/p/x', model: 'opus', first: 0, last: 1, activeMs: 5, spans: [[0, 5]], turns: [{ t: 0, prompt: 'go', reply: 'done' }, { t: 1, reply: 'again' }], tools: { shell: 3 }, actions: [{ t: 2, text: 'git commit -m x' }], links: ['https://github.com/a/b/pull/1'], outcome: 'asked', question: 'Which port?' });
   assert.deepEqual(s.turns, [{ t: 0, prompt: true }]);
   assert.deepEqual(s.tools, { shell: 3 });
   assert.equal(s.actions.length, 1);
   assert.equal(s.links.length, 1);
   assert.equal(s.reply, undefined);
+  assert.equal(s.outcome, 'asked', '§11: the outcome crosses boxes with the metrics');
+  assert.equal(s.question, 'Which port?');
 });
 
 test('workSince: the prompts and tool calls of the saved days from a date on, and today\'s', () => {
