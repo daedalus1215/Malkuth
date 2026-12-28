@@ -607,6 +607,8 @@ export class Panel {
     this.feed.addEventListener('scroll', () => {
       this.stick = this.feed.scrollHeight - this.feed.scrollTop - this.feed.clientHeight < 80;
       if (this.stick) this.newPill.hidden = true;
+      // Scroll-up load-older (the one depth path — §3). Near the top => fetch the next older page.
+      if (this.feed.scrollTop < 120 && this.hasMoreBefore && !this.loadingBefore) this.loadBefore();
     });
     this.term.addEventListener('scroll', () => {
       const was = this.termStick;
@@ -636,6 +638,10 @@ export class Panel {
       this.id = a.id;
       this.epoch = '';
       this.seq = 0;
+      this.oldestSeq = 0;
+      this.hasMoreBefore = false;
+      this.loadingBefore = false;
+      this._recovering = false;
       this.feed.innerHTML = '';
       this.toolEls.clear();
       this.stick = true;
@@ -1740,11 +1746,15 @@ export class Panel {
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
+          this.oldestSeq = 0;
           this.dropCatchup();
         }
         this.epoch = j.epoch;
         this.seq = j.seq;
-        this.append(j.events);
+        if (j.reset) this.hasMoreBefore = !!j.hasMoreBefore;
+        else if (j.hasMoreBefore) this.hasMoreBefore = true;
+        this.append(j.events || []);
+        this.syncLoadEarlier();
       }
     } catch { /* server restarting; try again shortly */ } finally {
       this.polling = false;
@@ -1763,6 +1773,7 @@ export class Panel {
     if (msg.reset || (msg.epoch && msg.epoch !== this.epoch)) {
       this.epoch = msg.epoch || this.epoch;
       this.seq = 0;
+      this.oldestSeq = 0;
       this.feed.innerHTML = '';
       this.toolEls.clear();
       this.stick = true;
@@ -1772,6 +1783,8 @@ export class Panel {
       const events = (msg.events || []).filter((ev) => ev.seq > 0);
       if (events.length) { this.seq = msg.seq ?? events[events.length - 1].seq; this.append(events); }
       else { this.seq = typeof msg.seq === 'number' ? msg.seq : 0; }
+      this.hasMoreBefore = !!msg.hasMoreBefore;
+      this.syncLoadEarlier();
       return;
     }
     if (!msg.epoch || msg.epoch !== this.epoch) return;
@@ -1805,8 +1818,8 @@ export class Panel {
   }
 
   recoverFeedGap() {
-    // Hook point (Slice 1): §3 wires full recovery through the backward-paging depth path.
-    // Pre-§3, refetch the ring from the endpoint so the feed is never stuck.
+    // §3: recover through the one depth path — refetch the tail, then let scroll-up/load-earlier
+    // page backward. "Catching up…" is transient (dropped when the tail lands).
     if (this._recovering) return;
     this._recovering = true;
     clearTimeout(this.timer);
@@ -1816,17 +1829,108 @@ export class Panel {
     this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }
 
+  // Backward-paging depth path (§3): load events older than the oldest rendered seq.
+  async loadBefore() {
+    if (this.loadingBefore || !this.hasMoreBefore || !this.id || !this.oldestSeq) return;
+    this.loadingBefore = true;
+    const id = this.id;
+    const before = this.oldestSeq;
+    const epoch = this.epoch;
+    const prevH = this.feed.scrollHeight;
+    const prevTop = this.feed.scrollTop;
+    try {
+      const r = await fetch(`/api/agents/${encodeURIComponent(id)}/feed?before=${before}&epoch=${encodeURIComponent(epoch)}&limit=200`);
+      if (!r.ok || id !== this.id || epoch !== this.epoch) return;
+      const j = await r.json();
+      if (j.epoch !== this.epoch) return; // epoch changed under us; normal poll/reset will handle it
+      this.hasMoreBefore = !!j.hasMoreBefore;
+      this.prepend(j.events || []);
+      // preserve the reader's position (content grew above the viewport)
+      this.feed.scrollTop = prevTop + (this.feed.scrollHeight - prevH);
+      this.syncLoadEarlier();
+    } catch { /* transient; next scroll will retry */ } finally {
+      this.loadingBefore = false;
+    }
+  }
+
+  prepend(events) {
+    if (!events.length) { this.syncLoadEarlier(); return; }
+    // drop any that would duplicate what's already rendered
+    const fresh = events.filter((ev) => ev.seq > 0 && ev.seq < this.oldestSeq);
+    if (!fresh.length) { this.syncLoadEarlier(); return; }
+    const frag = document.createDocumentFragment();
+    for (const ev of fresh) {
+      if (ev.kind === 'user') this.history.add(ev.text);
+      const el = this.render(ev);
+      if (el) frag.appendChild(el);
+    }
+    const anchor = this.loadEarlierEl || this.feed.firstChild;
+    this.feed.insertBefore(frag, anchor);
+    this.oldestSeq = fresh[0].seq;
+    this.trimFeed();
+    this.syncLoadEarlier();
+  }
+
+  syncLoadEarlier() {
+    // Session-start / gap hand-off into the depth path (§3): a small control at the top.
+    if (this.hasMoreBefore) {
+      if (!this.loadEarlierEl) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'feed-load-earlier';
+        el.textContent = 'Load earlier messages';
+        el.addEventListener('click', () => this.loadBefore());
+        this.loadEarlierEl = el;
+      }
+      this.loadEarlierEl.disabled = !!this.loadingBefore;
+      this.loadEarlierEl.textContent = this.loadingBefore ? 'Loading…' : 'Load earlier messages';
+      if (!this.loadEarlierEl.isConnected) this.feed.prepend(this.loadEarlierEl);
+    } else if (this.loadEarlierEl?.isConnected) {
+      this.loadEarlierEl.remove();
+    }
+  }
+
+  trimFeed() {
+    // Windowed rendering (§3): keep a bounded DOM (~1000 rows) but never discard reachability.
+    // Trim only from the top while stuck to bottom; oldest rows remain re-fetchable via the
+    // backward depth path. (Don't trim the bottom while the user is reading back upward.)
+    const MAX = 1000;
+    if (!this.stick) return;
+    while (this.feed.childElementCount > MAX) {
+      const first = this.loadEarlierEl?.isConnected ? this.loadEarlierEl.nextElementSibling : this.feed.firstElementChild;
+      if (!first || first === this.loadEarlierEl) break;
+      const seq = Number(first.dataset?.seq || 0);
+      first.remove();
+      if (seq > 0) this.oldestSeq = seq + 1;
+      else {
+        const next = [...this.feed.children].find((n) => n.dataset?.seq);
+        if (next) this.oldestSeq = Number(next.dataset.seq);
+      }
+      this.hasMoreBefore = true; // trimmed top => older exists by definition
+    }
+    const firstSeqEl = [...this.feed.children].find((n) => n.dataset?.seq);
+    if (firstSeqEl) this.oldestSeq = Number(firstSeqEl.dataset.seq);
+  }
+
   append(events) {
-    if (!events.length) return;
+    if (!events.length) { this.syncLoadEarlier(); return; }
     const frag = document.createDocumentFragment();
     for (const ev of events) {
       if (ev.kind === 'user') this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
       const el = this.render(ev);
-      if (el) frag.appendChild(el);
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq);
+        frag.appendChild(el);
+      }
     }
     this.feed.appendChild(frag);
-    // keep the DOM bounded on very long sessions
-    while (this.feed.childElementCount > 700) this.feed.firstElementChild.remove();
+    if (!this.oldestSeq) {
+      const first = events.find((ev) => ev.seq > 0);
+      if (first) this.oldestSeq = first.seq;
+    }
+    // Windowed rendering (§3): keep the DOM bounded but re-fetchable (top trimmed => hasMoreBefore).
+    this.trimFeed();
+    this.syncLoadEarlier();
     if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
     else this.newPill.hidden = false;
   }
