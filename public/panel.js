@@ -4,6 +4,7 @@ import { ansiToHtml } from './ansi.js';
 import { PromptHistory } from './history.js';
 import { SlashMenu } from './slash.js';
 import { trackDrag } from './drag.js';
+import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
 const FONT_MIN = 0.7; // feed text scale, A− / A+
@@ -381,6 +382,7 @@ export class Panel {
     this.epoch = '';
     this.seq = 0;
     this.toolEls = new Map();
+    this.pendingEchoes = []; // optimistic echoes awaiting reconciliation (§4)
     this.timer = null;
     this.screenTimer = null;
     this.stick = true;
@@ -596,7 +598,12 @@ export class Panel {
     this.setFont(Number(localStorage.getItem('malkuth.feedScale')) || 1);
     this.feed.addEventListener('click', (e) => {
       const btn = e.target.closest?.('.cpy-btn');
-      if (btn) copyBlock(btn);
+      if (btn) { copyBlock(btn); return; }
+      const retry = e.target.closest?.('.echo-retry');
+      if (retry) {
+        const evEl = retry.closest('.ev.user');
+        if (evEl) void this.retryPendingEcho(evEl);
+      }
     });
     this.feed.addEventListener('contextmenu', (e) => {
       const ev = e.target.closest?.('.ev');
@@ -644,6 +651,7 @@ export class Panel {
       this._recovering = false;
       this.feed.innerHTML = '';
       this.toolEls.clear();
+      this.clearPendingEchoes();
       this.stick = true;
       this.newPill.hidden = true;
       this.root.querySelector('#p-toast').textContent = '';
@@ -965,6 +973,8 @@ export class Panel {
     const qbtn = this.root.querySelector('#c-queue');
     btn.disabled = true;
     qbtn.disabled = true;
+    // Optimistic echo (§4): appears at the Feed tail on submit (not for queued Orders).
+    const echo = queue ? null : this.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
     try {
       // Upload first, then send the paths with the text: Claude Code turns each into an attached image.
       const paths = [];
@@ -976,21 +986,36 @@ export class Panel {
         if (!p.paths[box]) {
           const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
             .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
-          if (!r.ok) { this.toast(r.error || 'Could not attach that picture', true); return; }
+          if (!r.ok) {
+            const err = r.error || 'Could not attach that picture';
+            if (echo) this.failPendingEcho(echo, err);
+            else this.toast(err, true);
+            return;
+          }
           p.paths[box] = r.path; // a retry after a failed send doesn't upload it again
         }
         paths.push(p.paths[box]);
       }
       const msg = [text.trim(), ...paths].filter(Boolean).join(' ');
-      const r = queue ? await this.postOrder(this.agent, { action: 'add', text: msg }) : await this.input({ action: 'send', text: msg });
+      if (echo) this.setPendingEchoMessage(echo, msg);
+      const r = queue
+        ? await this.postOrder(this.agent, { action: 'add', text: msg })
+        : await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+      if (!queue) { setTimeout(() => this.pollScreen(), 250); setTimeout(() => this.poll(), 600); }
       // the rest of a group get it too: sent or queued the same way, each in its own terminal
       const others = r.ok ? this.groupTargets() : [];
       let missed = 0;
+      const allPanels = [window.malkuth?.panel, ...(window.malkuth?.pins || [])].filter(Boolean);
       for (const g of others) {
+        const gEcho = queue ? null : allPanels.find((p) => p.id === g.id)?.addPendingEcho(text.trim() || (pics.length ? '(picture)' : ''), { rawText: text, pics });
+        if (gEcho) this.setPendingEchoMessage(gEcho, msg);
         const x = queue
           ? await this.postOrder(g, { action: 'add', text: msg }, true)
-          : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false }));
-        if (!x.ok) missed++;
+          : await postJson(`/api/agents/${encodeURIComponent(g.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+        if (!x.ok) {
+          missed++;
+          if (gEcho) allPanels.find((p) => p.id === g.id)?.failPendingEcho(gEcho, x.error || 'error');
+        }
       }
       if (r.ok) {
         this.history.add(text);
@@ -1006,6 +1031,10 @@ export class Panel {
         const to = others.length ? ` to ${others.length + 1 - missed} agents${missed ? ` (${missed} refused)` : ''}` : '';
         this.toast(`${verb}${to}${pics.length ? ` with ${pics.length} picture${pics.length === 1 ? '' : 's'}` : ''}`, missed > 0);
         this.hooks.onSent?.();
+      } else if (echo) {
+        this.failPendingEcho(echo, r.error || 'error'); // inline, silent (§4, §10)
+      } else if (!queue) {
+        this.toast(r.error || 'That did not go through', true);
       }
     } finally {
       this.sending = false;
@@ -1743,6 +1772,7 @@ export class Panel {
         if (j.reset) {
           this.feed.innerHTML = '';
           this.toolEls.clear();
+          this.clearPendingEchoes();
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
@@ -1776,6 +1806,7 @@ export class Panel {
       this.oldestSeq = 0;
       this.feed.innerHTML = '';
       this.toolEls.clear();
+      this.clearPendingEchoes();
       this.stick = true;
       this.history.clear();
       this.history.seed(this.chain);
@@ -1825,6 +1856,7 @@ export class Panel {
     clearTimeout(this.timer);
     this.seq = 0;
     this.epoch = '';
+    this.clearPendingEchoes(); // epoch reset clears pending echoes (§4)
     this.polling = false; // allow the recovery poll to run
     this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }
@@ -1912,11 +1944,149 @@ export class Panel {
     if (firstSeqEl) this.oldestSeq = Number(firstSeqEl.dataset.seq);
   }
 
+  clearPendingEchoes() {
+    for (const p of this.pendingEchoes) clearTimeout(p.timer);
+    this.pendingEchoes = [];
+  }
+
+  addPendingEcho(displayText, { rawText = '', pics = [] } = {}) {
+    const rec = {
+      displayText,
+      rawText,
+      pics,
+      matchKey: null, // set when the composed message is known
+      el: null,
+      timer: null,
+      state: 'pending', // pending | grace | failed | resolved
+    };
+    const el = document.createElement('div');
+    el.className = 'ev user pending';
+    el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag">Sending…</span></div><div class="body">${esc(displayText)}</div>`;
+    rec.el = el;
+    rec.timer = setTimeout(() => {
+      if (rec.state !== 'pending') return;
+      rec.state = 'grace'; // drop tag; late matches still absorbed silently (§4)
+      el.classList.remove('pending');
+      el.querySelector('.echo-tag')?.remove();
+    }, ECHO_GRACE_MS);
+    this.pendingEchoes.push(rec);
+    this.feed.appendChild(el);
+    if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.newPill.hidden = false;
+    return rec;
+  }
+
+  setPendingEchoMessage(rec, msg) {
+    if (!rec || rec.state === 'resolved' || rec.state === 'failed') return;
+    rec.displayText = msg;
+    rec.matchKey = echoMatchKey(msg);
+    // keep the visible body in sync with what was actually sent (includes uploaded pic paths)
+    const body = rec.el?.querySelector('.body');
+    if (body) body.textContent = msg;
+  }
+
+  failPendingEcho(rec, reason) {
+    if (!rec || rec.state === 'resolved') return;
+    clearTimeout(rec.timer);
+    rec.state = 'failed';
+    rec.reason = reason || 'error';
+    const el = rec.el;
+    if (!el) return;
+    el.className = 'ev user send-failed';
+    el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag fail">Not sent · ${esc(rec.reason)}</span></div><div class="body">${esc(rec.displayText || '')}</div><div class="echo-actions"><button type="button" class="echo-retry">Retry</button></div>`;
+  }
+
+  reconcilePendingEcho(ev) {
+    if (ev.kind !== 'user') return false;
+    const i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && echoMatchesEvent(p.matchKey, ev.text));
+    if (i < 0) return false;
+    const [rec] = this.pendingEchoes.splice(i, 1);
+    clearTimeout(rec.timer);
+    const el = rec.el;
+    if (rec.state === 'grace') {
+      // Tag already dropped; absorb the real event silently (§4). Keep the element, anchor it.
+      rec.state = 'resolved';
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq);
+        if (ev.msg) el.dataset.msg = ev.msg;
+        el.title = clock(ev.t);
+      }
+      return true;
+    }
+    // Upgrade in place (§4).
+    rec.state = 'resolved';
+    if (el) {
+      el.className = 'ev user';
+      if (ev.seq) el.dataset.seq = String(ev.seq);
+      if (ev.msg) el.dataset.msg = ev.msg;
+      el.title = clock(ev.t);
+      el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
+    }
+    return true;
+  }
+
+  async retryPendingEcho(el) {
+    const rec = this.pendingEchoes.find((p) => p.el === el && p.state === 'failed');
+    if (!rec || this.sending || !this.agent) return;
+    // Reuse the original uploads (§4): the pic objects keep their cached paths.
+    this.sending = true;
+    const btn = this.root.querySelector('#c-send');
+    const qbtn = this.root.querySelector('#c-queue');
+    btn.disabled = true;
+    qbtn.disabled = true;
+    try {
+      // Put the echo back into pending/sending state.
+      rec.state = 'pending';
+      rec.reason = null;
+      rec.el.className = 'ev user pending';
+      rec.el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag">Sending…</span></div><div class="body">${esc(rec.displayText || '')}</div>`;
+      clearTimeout(rec.timer);
+      rec.timer = setTimeout(() => {
+        if (rec.state !== 'pending') return;
+        rec.state = 'grace';
+        rec.el.classList.remove('pending');
+        rec.el.querySelector('.echo-tag')?.remove();
+      }, ECHO_GRACE_MS);
+
+      const paths = [];
+      const box = this.agent?.host || '';
+      const forId = box ? `?for=${encodeURIComponent(this.agent.id)}` : '';
+      for (const p of (rec.pics || [])) {
+        p.paths ||= {};
+        if (!p.paths[box]) {
+          const r = await fetch(`/api/uploads${forId}`, { method: 'POST', headers: { 'x-malkuth': '1', 'content-type': p.file.type }, body: p.file })
+            .then((x) => x.json()).catch(() => ({ ok: false, error: 'Server unreachable' }));
+          if (!r.ok) { this.failPendingEcho(rec, r.error || 'Could not attach that picture'); return; }
+          p.paths[box] = r.path;
+        }
+        paths.push(p.paths[box]);
+      }
+      const msg = [String(rec.rawText || '').trim(), ...paths].filter(Boolean).join(' ') || rec.displayText;
+      this.setPendingEchoMessage(rec, msg);
+      const r = await postJson(`/api/agents/${encodeURIComponent(this.agent.id)}/input`, { action: 'send', text: msg }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+      setTimeout(() => this.pollScreen(), 250);
+      setTimeout(() => this.poll(), 600);
+      if (!r.ok) {
+        this.failPendingEcho(rec, r.error || 'error');
+      } else {
+        this.toast('Sent');
+        this.hooks.onSent?.();
+      }
+    } finally {
+      this.sending = false;
+      btn.disabled = false;
+      qbtn.disabled = false;
+    }
+  }
+
   append(events) {
     if (!events.length) { this.syncLoadEarlier(); return; }
     const frag = document.createDocumentFragment();
     for (const ev of events) {
-      if (ev.kind === 'user') this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
+      if (ev.kind === 'user') {
+        this.history.add(ev.text); // typed here or in its terminal: either comes back on ↑
+        if (this.reconcilePendingEcho(ev)) continue; // upgraded/absorbed in place (§4)
+      }
       const el = this.render(ev);
       if (el) {
         if (ev.seq) el.dataset.seq = String(ev.seq);

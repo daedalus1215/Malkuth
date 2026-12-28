@@ -211,6 +211,13 @@ select option:checked { background-color: #2f3a4d; color: #fff; }
 .ev.user .who { font-size: 11px; color: var(--accent); font-weight: 600; margin-bottom: 2px; }
 .ev.user .who .t { color: var(--dim); font-weight: 400; margin-left: 4px; }
 .ev.user .body { max-height: 220px; overflow: auto; }
+.ev.user .echo-tag { color: var(--dim); font-weight: 400; margin-left: 6px; font-style: italic; }
+.ev.user .echo-tag.fail { color: var(--error); font-style: normal; }
+.ev.user.pending { opacity: 0.92; }
+.ev.user.send-failed { border-color: color-mix(in srgb, var(--error) 35%, transparent); }
+.ev.user .echo-actions { margin-top: 6px; }
+.ev.user .echo-retry { font: inherit; font-size: 11px; color: var(--fg); background: transparent; border: 1px solid var(--line-strong); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.ev.user .echo-retry:hover { border-color: var(--accent); color: var(--accent); }
 .ev.assistant .body { line-height: 1.5; }
 .md code { background: var(--hi-strong); border-radius: 4px; padding: 0 4px; font-size: 12px; }
 .md pre, .ev pre {
