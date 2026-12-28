@@ -39,3 +39,27 @@ test('Feed: epoch is a stable id until replaced by a new Feed', () => {
   assert.equal(g.seq, 0);
   assert.deepEqual(g.since(0), []);
 });
+
+test('Feed: before() pages backward and hasBefore() reports older retained events', () => {
+  const f = new Feed(100);
+  for (let i = 1; i <= 5; i++) f.push({ kind: 'user', text: String(i) });
+  // newest-first window returned in seq order
+  assert.deepEqual(f.before(4, 2).map((e) => e.seq), [2, 3]);
+  assert.deepEqual(f.before(6, 2).map((e) => e.seq), [4, 5]);
+  assert.deepEqual(f.before(2, 10).map((e) => e.seq), [1]);
+  assert.deepEqual(f.before(1, 10).map((e) => e.seq), []);
+  assert.deepEqual(f.before(0, 10).map((e) => e.seq), []);
+  assert.equal(f.hasBefore(3), true);
+  assert.equal(f.hasBefore(1), false);
+  assert.equal(f.hasBefore(6), true);
+});
+
+test('Feed: before() works after ring eviction', () => {
+  const f = new Feed(3); // keeps newest 3 after 5th push (seq 3,4,5)
+  for (let i = 1; i <= 5; i++) f.push({ kind: 'user', text: String(i) });
+  assert.deepEqual(f.before(5, 10).map((e) => e.seq), [3, 4]);
+  assert.deepEqual(f.before(4, 10).map((e) => e.seq), [3]);
+  assert.deepEqual(f.before(3, 10).map((e) => e.seq), []);
+  assert.equal(f.hasBefore(3), false); // 3 is the oldest retained
+  assert.equal(f.hasBefore(4), true);
+});
