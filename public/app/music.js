@@ -7,6 +7,7 @@ import { toast } from './panels.js';
 import { select } from './selection.js';
 import { audio, chime } from './notify.js';
 import { setAlertStep } from './keyboard.js';
+import { recordAlert } from './alertlog.js';
 
 // A theme with music (theme.music: its tracks) plays them in turn, quietly, while the music's on. Off by default.
 // One that makes its own (theme.score(audio, out): it plays into out and gives back what stops it, as the park's band
@@ -64,14 +65,16 @@ function playMusic() {
 function alertFor(a, kind, other = null) {
   chime(kind === 'stuck' || kind === 'conflict' ? 'error' : kind, a.id);
   world.ping?.(a.id, kind); // and it's pinged on the map, where it is
-  store.alerts = [...store.alerts.filter((x) => x !== a.id), a.id].slice(-8);
+  store.alerts = recordAlert(store.alerts, { id: a.id, kind, at: Date.now() });
+  save('malkuth.alerts', store.alerts); // (§10: kind + timestamp persist across reload)
   setAlertStep(0);
   if (!store.notify) return;
   if (document.visibilityState === 'visible' && document.hasFocus()) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const who = a.title || a.name;
   const title = kind === 'blocked' ? `${who} needs you` : kind === 'stuck' ? `${who} looks stuck`
-    : kind === 'conflict' ? `${who} and ${other?.name || 'another agent'} are editing the same files` : a.question ? `${who} has a question` : `${who} finished`;
+    : kind === 'conflict' ? `${who} and ${other?.name || 'another agent'} are editing the same files`
+      : kind === 'error' ? `${who} errored` : a.question ? `${who} has a question` : `${who} finished`;
   const body = kind === 'stuck' ? a.stuck?.text : kind === 'conflict' ? (other?.files || []).join(', ') : a.activity;
   const n = new Notification(title, {
     body: body || '',

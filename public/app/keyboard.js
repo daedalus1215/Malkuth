@@ -20,6 +20,7 @@ import { stepMapView, endMapView } from './views.js';
 import { toggleMapKey } from './mapkey.js';
 import { openOnSelected } from './chatmenu.js';
 import { closeDrawer } from './drawer.js';
+import { alertIds } from './alertlog.js';
 
 let alertStep = 0; // how far back Space has gone through the alerts
 let groupTap = { k: null, at: 0 }; // the control group's number last pressed, and when: twice quickly centres on it
@@ -107,7 +108,7 @@ function bindKeys() {
     if (k === ' ') {
       // Space: the camera to the last agent pinged, and on back through the ones before it, as the game's
       e.preventDefault();
-      const live = store.alerts.filter((id) => lookup(id));
+      const live = alertIds(store.alerts).filter((id) => lookup(id));
       if (!live.length) return toast('No alerts lately');
       world.focusOn(live[live.length - 1 - (alertStep++ % live.length)]);
       return;

@@ -14,6 +14,7 @@ import { alertFor } from './music.js';
 import { startBuild } from './town.js';
 import { attentionKind as attentionKindOf, attentionList as attentionListOf, attentionWhy as attentionWhyOf } from './attention.js';
 import { isFinishedUnacked } from './verify.js';
+import { escalationSteps, dueEscalations } from './escalate.js';
 
 function finishedAt(a) {
   if (store.finished.has(a.id)) return store.finished.get(a.id);
@@ -47,9 +48,42 @@ function attentionAgeMs(a) {
   return a.stateSince || a.lastActivityAt || 0;
 }
 
+// Escalation episodes (§10): session-only — a reload forgets them, and the drawer is the visual return.
+const escalations = new Map(); // `${id}:${kind}` -> { id, kind, at, fired, pair?, other? }
+
+function startEscalation(a, kind, extra = {}) {
+  if (!escalationSteps(kind).length) return; // done/error never escalate
+  escalations.set(`${a.id}:${kind}`, { id: a.id, kind, at: Date.now(), fired: 0, ...extra });
+}
+
+/** Stops a Chat's escalations: on ack/open, and on its Feed's epoch reset (via panels' hook). */
+function stopEscalations(id) {
+  if (!id) return;
+  for (const key of escalations.keys()) if (key.startsWith(`${id}:`)) escalations.delete(key);
+}
+
+const escalationApplies = (a, ep) => {
+  if (ep.kind === 'blocked') return a.vs === 'blocked';
+  if (ep.kind === 'stuck') return !!a.stuck;
+  if (ep.kind === 'conflict') return (a.conflicts || []).some((c) => [a.id, c.id].sort().join('|') === ep.pair);
+  return false;
+};
+
+/** Fires each due repeat (§10) through alertFor — same toggles, same unfocused-only notification. */
+function tickEscalations(now = Date.now()) {
+  for (const [key, ep] of [...escalations]) {
+    const a = lookup(ep.id);
+    if (!a || !escalationApplies(a, ep)) { escalations.delete(key); continue; } // state change stops it
+    const due = dueEscalations(ep, now);
+    while (ep.fired < due) { ep.fired++; alertFor(a, ep.kind, ep.other || null); }
+    if (ep.fired >= escalationSteps(ep.kind).length) escalations.delete(key); // then quiet forever
+  }
+}
+
 function ack(id) {
   store.acked[id] = Date.now();
   save('malkuth.acked', store.acked);
+  stopEscalations(id); // (§10: ack/open stops escalation)
 }
 
 /**
@@ -104,9 +138,9 @@ function onAgents(list) {
     const before = store.byId.get(a.id)?.vs;
     a.vs = visualState(a);
     if (!store.first && before !== a.vs) {
-      if (a.vs === 'blocked') alertFor(a, 'blocked');
+      if (a.vs === 'blocked') { alertFor(a, 'blocked'); startEscalation(a, 'blocked'); }
       else if (a.vs === 'done') alertFor(a, 'done');
-      else if (a.vs === 'error' && before) { chime('error', a.id); world.ping?.(a.id, 'error'); }
+      else if (a.vs === 'error' && before) alertFor(a, 'error'); // (§10: error gains the desktop alert + Space cycle)
     }
     if (!store.first) {
       // an open chat you're not in: it finished, asked, or needs you (a watched one is seen at once, so no alert)
@@ -116,11 +150,11 @@ function onAgents(list) {
     if (!store.first && !prevById.has(a.id) && !a.id.startsWith('sleep:')) arrivals++;
     // newly stuck, or newly editing the same files as another (told once per pair, not once per side)
     const wasStuck = prevById.get(a.id)?.stuck?.kind;
-    if (!store.first && a.stuck && a.stuck.kind !== wasStuck) alertFor(a, 'stuck');
+    if (!store.first && a.stuck && a.stuck.kind !== wasStuck) { alertFor(a, 'stuck'); startEscalation(a, 'stuck'); }
     for (const c of a.conflicts || []) {
       if (c.kind !== 'file') continue;
       const pair = [a.id, c.id].sort().join('|');
-      if (!store.clashes.has(pair) && !store.first) alertFor(a, 'conflict', c);
+      if (!store.clashes.has(pair) && !store.first) { alertFor(a, 'conflict', c); startEscalation(a, 'conflict', { pair, other: c }); }
       store.clashes.add(pair);
     }
     store.prev.set(a.id, a.state);
@@ -197,6 +231,7 @@ function bindNeeds() {
       const vs = visualState(a);
       if (vs !== a.vs) { a.vs = vs; changed = true; }
     }
+    tickEscalations(); // (§10 repeats: +5/+15/+60 needs-you, +15 stuck/conflict, then quiet)
     if (changed) pushWorld();
     if (store.selected && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
     for (const p of pins) { const a = lookup(p.id); if (a) p.update(a, Date.now()); } // the pinned chats' "for Xm" labels
@@ -204,4 +239,4 @@ function bindNeeds() {
   }, 1000);
 }
 
-export { visualState, ack, showRenamed, canUnread, markUnread, onAgents, bindNeeds, attentionKind, attentionList, attentionAgeMs, attentionWhy, finishedAt };
+export { visualState, ack, showRenamed, canUnread, markUnread, onAgents, bindNeeds, attentionKind, attentionList, attentionAgeMs, attentionWhy, finishedAt, stopEscalations };

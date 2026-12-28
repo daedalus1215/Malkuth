@@ -1794,6 +1794,7 @@ export class Panel {
           this.toolEls.clear();
           this.clearPendingEchoes();
           this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+          this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
           this.stick = true;
           this.history.clear();
           this.history.seed(this.chain);
@@ -1829,6 +1830,7 @@ export class Panel {
       this.toolEls.clear();
       this.clearPendingEchoes();
       this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+      this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
       this.stick = true;
       this.history.clear();
       this.history.seed(this.chain);
@@ -1880,6 +1882,7 @@ export class Panel {
     this.epoch = '';
     this.clearPendingEchoes(); // epoch reset clears pending echoes (§4)
     this.clearFinishedMarker(); // (§8: epoch reset clears the marker)
+    this.hooks.onEpochReset?.(this); // (§10: epoch reset stops escalation)
     this.polling = false; // allow the recovery poll to run
     this.poll().finally(() => { this._recovering = false; this.dropCatchup(); });
   }

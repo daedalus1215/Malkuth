@@ -26,6 +26,7 @@ import { unlockAudio, chime, answer } from './app/notify.js';
 import { bindMusic } from './app/music.js';
 import { bindOptions, applyLayoutMode } from './app/options.js';
 import { loadPromptDays, loadSavedOrder, bindLastPrompts } from './app/promptpop.js';
+import { readAlerts } from './app/alertlog.js';
 import { bindTicker } from './app/ticker.js';
 import { bindLaunch } from './app/launch.js';
 import { bindFolders } from './app/folders.js';
@@ -63,7 +64,7 @@ const store = {
   daylight: load('malkuth.daylight', 'clock'), // the time of day on the map: your clock's, or always day
   look: load('malkuth.look', 'dark'), // the panels' colours, apart from the map's time of day: 'dark', 'light', or 'system' (the desktop's)
   ctrlGroups: load('malkuth.ctrlGroups', {}), // '1'..'9' -> agent ids, as the game's control groups (Ctrl+number)
-  alerts: [], // the agents pinged lately, newest last: Space goes back through them
+  alerts: readAlerts(load('malkuth.alerts', [])), // (§10: last 8 pinged, kind + time, persisted) Space goes back through them
   drag: load('malkuth.drag', 'select'), // a left drag on the map: a box to pick agents out, or moving the map
   promptDays: loadPromptDays(),
   savedOrder: loadSavedOrder(), // the Saved tab's order: used | name | newest // the prompt history popover's day headers: on | off
