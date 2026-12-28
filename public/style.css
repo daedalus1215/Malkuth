@@ -1013,6 +1013,17 @@ button.menu { font: inherit; font-size: 12px; color: var(--muted); background: v
 #console .c-hgrip { position: absolute; left: 10%; right: 10%; top: -4px; height: 10px; cursor: ns-resize; z-index: 4; touch-action: none; }
 #console .c-hgrip:hover { background: color-mix(in srgb, #f6c843 18%, transparent); }
 body.resizing-console, body.resizing-console * { cursor: ns-resize !important; user-select: none !important; }
+
+/* Dense mode (§5.4): automatic fallback when space is tight. Never overwrites saved settings. */
+body.dense-pad #feed { padding: 2px 8px 10px; }
+body.dense-pad .panel .p-head { padding: 8px 10px; gap: 8px; }
+body.dense-pad .panel .composer { padding: 6px 8px 8px; }
+body.dense-pad #feed > * { zoom: min(var(--feed-scale, 1), 0.7); }
+body.dense-details .panel .p-meta,
+body.dense-details .panel .p-prompt,
+body.dense-details .panel .p-sub,
+body.dense-details .panel .p-bar,
+body.dense-details .panel .p-alerts { display: none !important; }
 @media (max-width: 900px) { #console { display: none; } }
 
 /* a group in the console: each unit's icon, its state and its team colour under it, the one to the fore framed */

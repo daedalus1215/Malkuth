@@ -261,7 +261,7 @@ function layoutPanels(rosterRight) {
   const small = vw <= 900;
   const cols = dockColumns(); // left to right
   const all = cols.flat();
-  const expanded = all.find((p) => p.reading === 'wide');
+  const expanded = denseLevel < 2 ? all.find((p) => p.reading === 'wide') : null;
   const avail = vw - rosterRight - 8 - 12; // clear of the roster, and the right margin
   let placed = []; // { col, w }, left to right
   if (small) {
@@ -297,7 +297,7 @@ function layoutPanels(rosterRight) {
     // a width you dragged a chat to (its grip, on its left edge) is the one its column wants, shrinking with the others to fit
     const main = cols.find((c) => c.includes(panel)) || cols[cols.length - 1];
     const room = avail - (cols.length - 1) * (PIN_W + 8);
-    const natural = main.includes(panel) ? Math.max(460, Math.min(foreWidth(panel), room)) : 460;
+    const natural = main.includes(panel) ? Math.max(540, Math.min(foreWidth(panel), room)) : 540;
     const mainW = Math.min(colWidth(main) || natural, avail);
     let others = cols.filter((c) => c !== main);
     for (;;) {
@@ -344,7 +344,92 @@ function layoutPanels(rosterRight) {
 }
 
 /** Tell the world how much of the screen the panels cover; refit: 'none' | 'instant' | 'smooth'. */
+const DENSE_MAP_BAND = 260;
+const DENSE_DEADBAND = 80;
+let denseLevel = 0;
+let denseRosterFolded = false;
+
+function manualRosterFolded() {
+  try { return localStorage.getItem('malkuth.rosterFolded') === '1'; } catch { return false; }
+}
+function naturalRosterW() {
+  if (manualRosterFolded() || denseRosterFolded) {
+    // dense fold is not "natural"; manual fold is.
+    if (manualRosterFolded()) return 0;
+  }
+  const saved = Number((() => { try { return localStorage.getItem('malkuth.rosterW'); } catch { return ''; } })());
+  return clamp(Math.round(saved || 300), 240, 480);
+}
+function naturalRosterWForDeficit() {
+  // Deficit uses natural widths; dense's own reductions never feed back (§5.4).
+  if (manualRosterFolded()) return 0;
+  const saved = Number((() => { try { return localStorage.getItem('malkuth.rosterW'); } catch { return ''; } })());
+  return clamp(Math.round(saved || 300), 240, 480);
+}
+function naturalPanelW(p) {
+  if (p.userW) return p.userW;
+  if (p === panel) return p.reading === 'wide' ? Math.min(READ_MAX, innerWidth - 24) : 540;
+  return PIN_W;
+}
+
+function applyDenseLevel(level) {
+  denseLevel = Math.max(0, Math.min(5, level));
+  document.body.classList.toggle('dense-pad', denseLevel >= 1);
+  // step 2 (reading view wide->tall->off) is handled as a compact CSS nudge (row-mode only).
+  document.body.classList.toggle('dense-reading', denseLevel >= 2);
+  document.body.classList.toggle('dense-details', denseLevel >= 3);
+
+  // step 5: roster fold (only dense's own fold auto-reverses; never overwrite saved setting)
+  if (denseLevel >= 5 && !manualRosterFolded() && !denseRosterFolded) {
+    denseRosterFolded = true;
+    document.body.classList.add('roster-collapsed');
+  } else if (denseLevel < 5 && denseRosterFolded) {
+    denseRosterFolded = false;
+    if (!manualRosterFolded()) document.body.classList.remove('roster-collapsed');
+  }
+
+  // step 4: roster width (never overwrite saved setting)
+  if (!manualRosterFolded() && !denseRosterFolded) {
+    if (denseLevel >= 4) {
+      document.documentElement.style.setProperty('--roster-w', '240px');
+    } else {
+      const saved = Number((() => { try { return localStorage.getItem('malkuth.rosterW'); } catch { return ''; } })());
+      if (saved) applyRosterWidth(saved);
+      else document.documentElement.style.removeProperty('--roster-w');
+    }
+  }
+}
+
+function updateDense() {
+  const vw = innerWidth;
+  if (vw <= 900) { if (denseLevel || denseRosterFolded) applyDenseLevel(0); return; }
+  // Natural widths only (§5.4): ignore dense's own reductions.
+  const rosterW = naturalRosterWForDeficit();
+  const openCols = dockColumns().filter((c) => c.some((p) => p.isOpen));
+  if (!openCols.length) { if (denseLevel || denseRosterFolded) applyDenseLevel(0); return; }
+  let total = 0;
+  for (const col of openCols) total += Math.max(...col.map((p) => naturalPanelW(p)), 0);
+  const gaps = Math.max(0, openCols.length - 1) * 8;
+  const deficit = (rosterW + (rosterW ? 8 : 0) + total + gaps + DENSE_MAP_BAND) - vw;
+  // Hysteresis (§5.4): engage when > 0, release when < -DENSE_DEADBAND.
+  if (deficit <= 0 && deficit >= -DENSE_DEADBAND && denseLevel > 0) return; // hold
+  if (deficit < -DENSE_DEADBAND) { applyDenseLevel(0); return; }
+  // Ladder by deficit magnitude (natural deficit is constant, so no feedback/flap).
+  // 1 pad/scale, 2 reading compact (CSS), 3 header details, 4 roster narrow, 5 roster fold.
+  // Steps 6/7 (pin/panel shrink, oldest wait for room) are handled by layout itself.
+  let next = 0;
+  if (deficit > 0) next = 1;
+  if (deficit > 120) next = 2;
+  if (deficit > 220) next = 3;
+  if (deficit > 320) next = 4;
+  if (deficit > 320 + Math.max(0, rosterW - 40)) next = 5;
+  // Never overwrite a saved setting (§5.4 ceiling rule): only dense's own fold reverses.
+  if (next === denseLevel) return;
+  applyDenseLevel(next);
+}
+
 function updateInsets(refit = 'none') {
+  updateDense();
   const roster = $('#roster');
   // offsetParent is always null for position:fixed, so ask for layout boxes instead
   const rosterRight = roster.getClientRects().length ? roster.getBoundingClientRect().right : 0;
@@ -380,6 +465,7 @@ function bindChrome() {
   document.body.classList.toggle('roster-collapsed', rosterFolded);
   $('#btn-roster').addEventListener('click', () => {
     const folded = document.body.classList.toggle('roster-collapsed');
+    if (!folded) denseRosterFolded = false; // user manually unfolded; don't let dense fight back
     try { localStorage.setItem('malkuth.rosterFolded', folded ? '1' : '0'); } catch { /* ignore */ }
     updateInsets('smooth');
   });
