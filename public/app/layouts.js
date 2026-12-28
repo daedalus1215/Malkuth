@@ -1,5 +1,5 @@
 // More-layouts (§5.3): tiled grid and full-bleed. Opt-in, row stays default.
-// Prototype reference: prototype/watch-many-chats (public/app/proto.js), never merged.
+// Based on the prototype on branch prototype/watch-many-chats (never merged there).
 import { STATE, HARNESS } from '../world.js';
 import { store, panel } from '../app.js';
 import { $ } from './util.js';
@@ -15,7 +15,8 @@ const trunc = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 let gridEl = null;
 let stripEl = null;
-const lastLines = new Map(); // agent id -> line
+const lastLines = new Map(); // agent id -> the Feed's last line (§5.3)
+const lineSeen = new Map(); // agent id -> when its last line was fetched (throttle)
 let feedTimer = null;
 
 function liveAgents() { return (store.agents || []).filter((a) => !a.asleep); }
@@ -115,7 +116,38 @@ function renderStrip() {
   el.innerHTML = agents.map(tileHtml).join('') || '<div class="proto-head">No live chats</div>';
 }
 
-function startFeedTimer() { /* last line uses activity/lastPrompt; no extra polling */ }
+function lastLineOf(evs) {
+  for (let i = evs.length - 1; i >= 0; i--) {
+    const e = evs[i];
+    if (e.kind === 'tool') return `▸ ${e.name} · ${e.summary || ''}`;
+    const text = (e.text || '').split('\n')[0];
+    if (text) return text;
+  }
+  return '';
+}
+
+/** Each tile shows its chat's newest Feed line (§5.3): fetch (throttled per chat), not the roster's activity. */
+async function refreshLines() {
+  for (const a of liveAgents()) {
+    const seen = lineSeen.get(a.id);
+    if (seen && Date.now() - seen < 30e3) continue;
+    lineSeen.set(a.id, Date.now());
+    try {
+      const r = await fetch(`/api/agents/${encodeURIComponent(a.id)}/feed?after=0`);
+      const j = await r.json();
+      lastLines.set(a.id, lastLineOf(j.events || []));
+    } catch { /* server restarting; the fallback line stands */ }
+  }
+}
+
+function startFeedTimer() {
+  if (feedTimer) return;
+  refreshLines();
+  feedTimer = setInterval(refreshLines, 2500);
+}
+function stopFeedTimer() {
+  if (feedTimer) { clearInterval(feedTimer); feedTimer = null; }
+}
 
 export function renderLayoutMode() {
   const layout = store.layout || 'row';
@@ -135,6 +167,7 @@ export function renderLayoutMode() {
     }
     renderStrip(); startFeedTimer();
   }
+  if (!grid && !bleed) stopFeedTimer();
 }
 
 export function layoutModeActive() {

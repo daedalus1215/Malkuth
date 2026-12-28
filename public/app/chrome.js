@@ -239,8 +239,9 @@ const READ_MAX = 1100; // an expanded chat's widest
 const EXPAND_MIN = 640; // an expanded chat's narrowest, beside others
 const STACK_MIN = 300; // the shortest a chat goes, stacked with others in a column (its feed and message box still showing)
 
-/** A panel's natural width at the fore (rightmost): its own view's. */
-const foreWidth = (p) => p.reading === 'wide' ? Math.min(READ_MAX, innerWidth - 24)
+/** A panel's natural width at the fore (rightmost): its own view's (dense step 2 folds 'wide' to 'tall'). */
+const foreWidth = (p) => denseLevel >= 2 ? 540
+  : p.reading === 'wide' ? Math.min(READ_MAX, innerWidth - 24)
   : p.root.classList.contains('wide') && !p.pinned ? Math.min(1040, innerWidth - 340)
   : 460;
 
@@ -285,6 +286,11 @@ function layoutPanels(rosterRight) {
   }
   const cols = dockColumns(); // left to right
   const all = cols.flat();
+  // dense step 7 (§5.4): a pin column won't shrink below its natural width — the leftmost
+  // (oldest) columns wait for room instead of every column squeezing past PIN_MIN.
+  const pinFloor = denseLevel >= 7 ? PIN_W : PIN_MIN;
+  // dense step 6 (§5.4): the fore panel itself may shrink toward PIN_MIN (pins shrink first, in the loops below).
+  const mainFloor = denseLevel >= 6 ? PIN_MIN : 540;
   const expanded = denseLevel < 2 ? all.find((p) => p.reading === 'wide') : null;
   const avail = vw - rosterRight - 8 - 12; // clear of the roster, and the right margin
   let placed = []; // { col, w }, left to right
@@ -309,7 +315,7 @@ function layoutPanels(rosterRight) {
         side = Math.floor((avail - EXPAND_MIN - 8 * n) / n);
         wide = Math.min(READ_MAX, avail - n * (side + 8));
       }
-      if (!n || side >= PIN_MIN) {
+      if (!n || side >= pinFloor) {
         placed = cols.filter((c) => c.includes(expanded) || others.includes(c))
           .map((c) => (c.includes(expanded) ? { col: [expanded], w: wide } : { col: c, w: side }));
         break;
@@ -321,7 +327,7 @@ function layoutPanels(rosterRight) {
     // a width you dragged a chat to (its grip, on its left edge) is the one its column wants, shrinking with the others to fit
     const main = cols.find((c) => c.includes(panel)) || cols[cols.length - 1];
     const room = avail - (cols.length - 1) * (PIN_W + 8);
-    const natural = main.includes(panel) ? Math.max(540, Math.min(foreWidth(panel), room)) : 540;
+    const natural = main.includes(panel) ? Math.max(mainFloor, Math.min(foreWidth(panel), room)) : Math.max(mainFloor, Math.min(540, room));
     const mainW = Math.min(colWidth(main) || natural, avail);
     let others = cols.filter((c) => c !== main);
     for (;;) {
@@ -329,7 +335,7 @@ function layoutPanels(rosterRight) {
       const want = others.map((c) => colWidth(c) || PIN_W);
       const scale = n ? Math.min(1, (avail - mainW - 8 * n) / want.reduce((x, y) => x + y, 0)) : 1;
       const each = want.map((w) => Math.floor(w * scale));
-      if (!n || Math.min(...each) >= PIN_MIN) {
+      if (!n || Math.min(...each) >= pinFloor) {
         placed = cols.filter((c) => c === main || others.includes(c))
           .map((c) => ({ col: c, w: c === main ? mainW : each[others.indexOf(c)] }));
         break;
@@ -376,14 +382,6 @@ let denseRosterFolded = false;
 function manualRosterFolded() {
   try { return localStorage.getItem('malkuth.rosterFolded') === '1'; } catch { return false; }
 }
-function naturalRosterW() {
-  if (manualRosterFolded() || denseRosterFolded) {
-    // dense fold is not "natural"; manual fold is.
-    if (manualRosterFolded()) return 0;
-  }
-  const saved = Number((() => { try { return localStorage.getItem('malkuth.rosterW'); } catch { return ''; } })());
-  return clamp(Math.round(saved || 300), 240, 480);
-}
 function naturalRosterWForDeficit() {
   // Deficit uses natural widths; dense's own reductions never feed back (§5.4).
   if (manualRosterFolded()) return 0;
@@ -397,11 +395,15 @@ function naturalPanelW(p) {
 }
 
 function applyDenseLevel(level) {
-  denseLevel = Math.max(0, Math.min(5, level));
+  denseLevel = Math.max(0, Math.min(7, level));
   document.body.classList.toggle('dense-pad', denseLevel >= 1);
-  // step 2 (reading view wide->tall->off) is handled as a compact CSS nudge (row-mode only).
+  // step 2 (reading view wide->tall): layoutPanels lays 'wide' out at the tall width and
+  // style.css reverts the reading feed's type/measure (row-mode only).
   document.body.classList.toggle('dense-reading', denseLevel >= 2);
   document.body.classList.toggle('dense-details', denseLevel >= 3);
+  // step 6 (fore panel shrinks toward PIN_MIN) and step 7 (oldest pins wait) act in layoutPanels.
+  document.body.classList.toggle('dense-shrink', denseLevel >= 6);
+  document.body.classList.toggle('dense-wait', denseLevel >= 7);
 
   // step 5: roster fold (only dense's own fold auto-reverses; never overwrite saved setting)
   if (denseLevel >= 5 && !manualRosterFolded() && !denseRosterFolded) {
@@ -440,14 +442,17 @@ function updateDense() {
   if (deficit <= 0 && deficit >= -DENSE_DEADBAND && denseLevel > 0) return; // hold
   if (deficit < -DENSE_DEADBAND) { applyDenseLevel(0); return; }
   // Ladder by deficit magnitude (natural deficit is constant, so no feedback/flap).
-  // 1 pad/scale, 2 reading compact (CSS), 3 header details, 4 roster narrow, 5 roster fold.
-  // Steps 6/7 (pin/panel shrink, oldest wait for room) are handled by layout itself.
+  // 1 pad/scale, 2 reading wide->tall, 3 header details, 4 roster narrow, 5 roster fold,
+  // 6 pins/panel shrink toward PIN_MIN, 7 oldest pins wait for room (both in layoutPanels).
   let next = 0;
   if (deficit > 0) next = 1;
   if (deficit > 120) next = 2;
   if (deficit > 220) next = 3;
   if (deficit > 320) next = 4;
-  if (deficit > 320 + Math.max(0, rosterW - 40)) next = 5;
+  const step5 = 320 + Math.max(0, rosterW - 40);
+  if (deficit > step5) next = 5;
+  if (deficit > step5 + 160) next = 6;
+  if (deficit > step5 + 320) next = 7;
   // Never overwrite a saved setting (§5.4 ceiling rule): only dense's own fold reverses.
   if (next === denseLevel) return;
   applyDenseLevel(next);

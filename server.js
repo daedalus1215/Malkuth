@@ -171,14 +171,16 @@ function broadcastFeeds(active) {
       // Fresh epoch (new session / restart): tell clients to reset, and give them the current window.
       feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
       const events = f.since(0);
-      broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: true, gap: false, seq: f.seq, events }));
+      const hasMoreBefore = events.length ? events[0].seq > f.oldestSeq() : false;
+      broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: true, gap: false, seq: f.seq, events, hasMoreBefore }));
       continue;
     }
     if (f.seq === cur.seq) continue;
     const gap = f.gap(cur.seq); // we fell behind the ring: client must catch up
     const events = f.since(cur.seq);
     feedCursors.set(id, { epoch: f.epoch, seq: f.seq });
-    broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: false, gap, seq: f.seq, events }));
+    const hasMoreBefore = events.length ? events[0].seq > f.oldestSeq() : f.seq + 1 > f.oldestSeq();
+    broadcast('feed', JSON.stringify({ id, epoch: f.epoch, reset: false, gap, seq: f.seq, events, hasMoreBefore }));
   }
   for (const id of feedCursors.keys()) if (!active.has(id)) feedCursors.delete(id);
 }
@@ -983,7 +985,7 @@ const server = http.createServer(async (req, res) => {
       const first = events.length ? events[0].seq : (feed.seq + 1);
       sendJson(res, 200, {
         epoch: feed.epoch, reset, gap, seq: feed.seq, events,
-        oldestSeq: oldest, hasMoreBefore: !reset && first > oldest,
+        oldestSeq: oldest, hasMoreBefore: first > oldest,
       });
       return;
     }

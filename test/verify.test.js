@@ -27,20 +27,22 @@ test('isFinishedUnacked: a done row lives until the Chat is opened, whatever the
 test('Panel marker §8: shown for its own Chat at once, pended for another, cleared whole', () => {
   const panel = Object.create(Panel.prototype);
   panel.id = 'a';
+  panel.finishedPending = new Set();
   const shown = [];
   panel.showFinishedMarker = (a) => shown.push(a.id);
   panel.noteFinished({ id: 'a' });
   panel.noteFinished({ id: 'b' });
+  panel.noteFinished({ id: 'c' }); // a second pending finish keeps the first
   panel.noteFinished(null);
   assert.deepEqual(shown, ['a']);
-  assert.equal(panel.finishedPending, 'b');
+  assert.deepEqual([...panel.finishedPending], ['b', 'c']);
   const el = { removed: false, remove() { this.removed = true; } };
   panel.finishedMarkerEl = el;
   panel._markerSeq = 3;
   panel.clearFinishedMarker();
   assert.equal(el.removed, true);
   assert.equal(panel.finishedMarkerEl, null);
-  assert.equal(panel.finishedPending, null);
+  assert.equal(panel.finishedPending.size, 0);
   assert.equal(panel._markerSeq, 4, 'in-flight count fetches are invalidated');
 });
 
@@ -63,11 +65,11 @@ test('Panel marker §8: shows Finished, then the uncommitted count from its Chan
     panel.id = 'a';
     panel.stick = true;
     panel.finishedMarkerEl = null;
-    panel.finishedPending = 'a';
+    panel.finishedPending = new Set(['a']);
     panel._markerSeq = 0;
     panel.feed = { appendChild(el) { el.isConnected = true; this.last = el; }, scrollHeight: 50, scrollTop: 0 };
     panel.showFinishedMarker({ id: 'a' });
-    assert.equal(panel.finishedPending, null, 'consumed on show');
+    assert.equal(panel.finishedPending.has('a'), false, 'consumed on show');
     assert.equal(textEl.textContent, 'Finished');
     assert.match(panel.feed.last.innerHTML, /fm-review/);
     await new Promise((r) => setTimeout(r, 0));

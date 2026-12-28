@@ -7,9 +7,10 @@ import { trackDrag } from './drag.js';
 import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
 import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
 import { finishedMarkerText, changesEmptyText } from './app/verify.js';
-import { jumpTargetSeq, jumpSettled } from './app/feedjump.js';
+import { jumpTargetSeq, jumpSettled, jumpNeedsPaging } from './app/feedjump.js';
 
 const READING_VIEWS = ['off', 'tall', 'wide']; // the panel's views, in the order E steps through them
+const FEED_MAX_ROWS = 1000; // windowed Feed (§3): the DOM keeps at most this many rows; the rest stays re-fetchable
 const FONT_MIN = 0.7; // feed text scale, A− / A+
 const FONT_MAX = 1.8;
 
@@ -393,7 +394,7 @@ export class Panel {
     this.toolEls = new Map();
     this.pendingEchoes = []; // optimistic echoes awaiting reconciliation (§4)
     this.finishedMarkerEl = null; // the Feed completion marker (§8): page-local, one per panel
-    this.finishedPending = null; // a Chat that finished while another was open here: marker on its open (§8)
+    this.finishedPending = new Set(); // Chats that finished while another was open here: marker on its open (§8)
     this._markerSeq = 0; // invalidates an in-flight marker count fetch
     this.timer = null;
     this.screenTimer = null;
@@ -708,7 +709,7 @@ export class Panel {
     this.poll();
     this.pollScreen();
     if (this.tab === 'changes') this.pollChanges();
-    if (this.finishedPending === a.id) this.showFinishedMarker(a); // (§8: it finished while another Chat was open here)
+    if (this.finishedPending.has(a.id)) this.showFinishedMarker(a); // (§8: it finished while another Chat was open here)
   }
 
   close() {
@@ -1914,6 +1915,7 @@ export class Panel {
       this.syncLoadEarlier();
     } catch { /* transient; next scroll will retry */ } finally {
       this.loadingBefore = false;
+      this.syncLoadEarlier(); // (the in-try sync ran while still loading, leaving the button disabled)
     }
   }
 
@@ -1939,12 +1941,26 @@ export class Panel {
     for (let i = 0; i < 100 && this.id === id && !this.feed.querySelector('[data-seq]'); i++) {
       await new Promise((r) => setTimeout(r, 100));
     }
+    let stale = 0;
     for (let guard = 0; guard < 250 && this.id === id; guard++) {
       const rows = renderedRows();
       const seq = jumpTargetSeq(rows, t);
-      if (seq != null) { flash(rows.find((r) => r.seq === seq)?.el); return; }
-      if (jumpSettled(rows, t, this.hasMoreBefore)) { flash(rows[0]?.el); return; }
+      // a hit only counts once the window actually starts at/before the moment: when it starts
+      // after it, jumpTargetSeq returns the window's first row, and we must keep paging back (§3)
+      if (seq != null && !jumpNeedsPaging(rows, t, this.hasMoreBefore)) { flash(rows.find((r) => r.seq === seq)?.el); return; }
+      if (jumpSettled(rows, t, this.hasMoreBefore)) {
+        // the depth path ran out (or the moment is past the tail): flash the nearest rendered row
+        const near = rows.length && rows[0].t > t ? rows[0] : (rows.find((r) => r.seq === seq) || rows[rows.length - 1]);
+        flash(near?.el);
+        return;
+      }
+      const beforeOldest = this.oldestSeq;
       await this.loadBefore();
+      if (this.oldestSeq === beforeOldest) {
+        // loadBefore no-op'd (already loading, or an empty page): don't spin the guard away
+        if (++stale >= 3) { flash(rows[0]?.el); return; }
+        await new Promise((r) => setTimeout(r, 100));
+      } else stale = 0;
     }
   }
 
@@ -1957,12 +1973,16 @@ export class Panel {
     for (const ev of fresh) {
       if (ev.kind === 'user') this.history.add(ev.text);
       const el = this.render(ev);
-      if (el) frag.appendChild(el);
+      if (el) {
+        if (ev.seq) el.dataset.seq = String(ev.seq); // (jump/trim read [data-seq]; append does the same)
+        frag.appendChild(el);
+      }
     }
     const anchor = this.loadEarlierEl || this.feed.firstChild;
     this.feed.insertBefore(frag, anchor);
     this.oldestSeq = fresh[0].seq;
     this.trimFeed();
+    if (!this.stick) this.trimFeedBottom(); // reading back up: bound the window from the tail instead
     this.syncLoadEarlier();
   }
 
@@ -1988,8 +2008,8 @@ export class Panel {
   trimFeed() {
     // Windowed rendering (§3): keep a bounded DOM (~1000 rows) but never discard reachability.
     // Trim only from the top while stuck to bottom; oldest rows remain re-fetchable via the
-    // backward depth path. (Don't trim the bottom while the user is reading back upward.)
-    const MAX = 1000;
+    // backward depth path. (Reading back upward, prepend trims the tail instead: trimFeedBottom.)
+    const MAX = FEED_MAX_ROWS;
     if (!this.stick) return;
     while (this.feed.childElementCount > MAX) {
       const first = this.loadEarlierEl?.isConnected ? this.loadEarlierEl.nextElementSibling : this.feed.firstElementChild;
@@ -2007,6 +2027,30 @@ export class Panel {
     if (firstSeqEl) this.oldestSeq = Number(firstSeqEl.dataset.seq);
   }
 
+  /**
+   * The other half of the window (§3): while the reader is back up the Feed (not stuck), prepends
+   * would grow the DOM without bound, so excess rows come off the tail instead of never being
+   * trimmed. `seq` rolls back to the last retained row, so the next poll simply re-fetches the
+   * trimmed tail (append only takes events after `seq`) — nothing is lost, the window just slides.
+   */
+  trimFeedBottom() {
+    let trimmed = false;
+    while (this.feed.childElementCount > FEED_MAX_ROWS) {
+      let el = null;
+      for (let n = this.feed.lastElementChild; n; n = n.previousElementSibling) {
+        if (n === this.loadEarlierEl || n === this.finishedMarkerEl) continue;
+        el = n;
+        break;
+      }
+      if (!el) break;
+      el.remove();
+      trimmed = true;
+    }
+    if (!trimmed) return;
+    const rows = this.feed.querySelectorAll('[data-seq]');
+    if (rows.length) this.seq = Number(rows[rows.length - 1].dataset.seq);
+  }
+
   clearPendingEchoes() {
     for (const p of this.pendingEchoes) clearTimeout(p.timer);
     this.pendingEchoes = [];
@@ -2018,19 +2062,19 @@ export class Panel {
   noteFinished(a) {
     if (!a?.id) return;
     if (this.id === a.id) this.showFinishedMarker(a);
-    else this.finishedPending = a.id;
+    else this.finishedPending.add(a.id);
   }
 
   /** Page-local (§8): cleared by reload or an epoch reset, never persisted to the day transcript. */
   clearFinishedMarker() {
     this.finishedMarkerEl?.remove();
     this.finishedMarkerEl = null;
-    this.finishedPending = null;
+    this.finishedPending.clear();
     this._markerSeq++;
   }
 
   showFinishedMarker(a) {
-    this.finishedPending = null;
+    this.finishedPending.delete(a.id);
     const id = a.id;
     let el = this.finishedMarkerEl;
     if (!el || !el.isConnected) {
@@ -2066,6 +2110,7 @@ export class Panel {
     const el = document.createElement('div');
     el.className = 'ev user pending';
     el.innerHTML = `<div class="who">You <span class="t">${clock(Date.now())}</span> <span class="echo-tag">Sending…</span></div><div class="body">${esc(displayText)}</div>`;
+    el.dataset.t = String(Date.now()); // (§9: search jumps by time; reconciled to the event's own t below)
     rec.el = el;
     rec.timer = setTimeout(() => {
       if (rec.state !== 'pending') return;
@@ -2113,6 +2158,7 @@ export class Panel {
       if (el) {
         if (ev.seq) el.dataset.seq = String(ev.seq);
         if (ev.msg) el.dataset.msg = ev.msg;
+        if (ev.t != null) el.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
         el.title = clock(ev.t);
       }
       return true;
@@ -2123,6 +2169,7 @@ export class Panel {
       el.className = 'ev user';
       if (ev.seq) el.dataset.seq = String(ev.seq);
       if (ev.msg) el.dataset.msg = ev.msg;
+      if (ev.t != null) el.dataset.t = String(ev.t); // (§9: search jumps the Feed by time)
       el.title = clock(ev.t);
       el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
     }

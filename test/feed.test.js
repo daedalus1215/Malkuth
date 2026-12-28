@@ -63,3 +63,17 @@ test('Feed: before() works after ring eviction', () => {
   assert.equal(f.hasBefore(3), false); // 3 is the oldest retained
   assert.equal(f.hasBefore(4), true);
 });
+
+test('Feed: a newest-window bootstrap leaves older retained events pageable (hasMoreBefore on reset)', () => {
+  const f = new Feed(4000);
+  for (let i = 1; i <= 500; i++) f.push({ kind: 'user', text: String(i), t: i });
+  // The feed route's reset/bootstrap response is since(0, 400): the newest window only.
+  const events = f.since(0, 400);
+  assert.equal(events.length, 400);
+  assert.equal(events[0].seq, 101);
+  // The server's hasMoreBefore on that response (first > oldest) must be true even though it was a reset.
+  assert.equal(events[0].seq > f.oldestSeq(), true);
+  assert.equal(f.hasBefore(events[0].seq), true);
+  // …and the depth path reaches back from there.
+  assert.deepEqual(f.before(events[0].seq, 3).map((e) => e.seq), [98, 99, 100]);
+});

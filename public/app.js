@@ -39,7 +39,6 @@ import { ticketIcon } from './app/words.js';
 import { renderBuildPick, selectLot, lotCommand, bindBuildPick } from './app/buildings.js';
 import { showLot, bindLots } from './app/lots.js';
 import { connect } from './app/live.js';
-import './app/proto.js'; // PROTOTYPE (malkuth#138): tiled pins & full-bleed variants — throwaway, never merge
 
 const store = {
   agents: [],
