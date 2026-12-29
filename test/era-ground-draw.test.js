@@ -40,6 +40,8 @@ function strictCtx(width = 1600, height = 1100) {
   const errors = [];
   const nonFinite = [];
   const fills = new Set();
+  const polys = []; // { x0, y0, x1, y1, fill } of each filled polygon's screen bounds
+  let pts = [];
   let paintOps = 0;
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [];
@@ -64,6 +66,7 @@ function strictCtx(width = 1600, height = 1100) {
     errors,
     nonFinite,
     fills,
+    polys,
     get paintOps() { return paintOps; },
     globalAlpha: 1, lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over',
     font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', filter: 'none', imageSmoothingQuality: 'low',
@@ -74,7 +77,9 @@ function strictCtx(width = 1600, height = 1100) {
     set strokeStyle(v) { badColour('strokeStyle', v); this._strokeStyle = v; },
     save() { stack.push([...m]); },
     restore() { if (stack.length) m = stack.pop(); },
-    beginPath() {}, closePath() {}, clip() {}, setLineDash() {},
+    beginPath() { pts = []; }, closePath() {}, clip() {}, setLineDash() {},
+    moveTo(x, y) { checkNums('moveTo', [x, y]); if (Number.isFinite(x) && Number.isFinite(y)) pts.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]); },
+    lineTo(x, y) { checkNums('lineTo', [x, y]); if (Number.isFinite(x) && Number.isFinite(y)) pts.push([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]); },
     setTransform(a, b, c, d, e, f) {
       if (typeof a === 'object' && a) m = [a.a, a.b, a.c, a.d, a.e, a.f];
       else { checkNums('setTransform', [a, b, c, d, e, f]); m = [a, b, c, d, e, f]; }
@@ -87,7 +92,14 @@ function strictCtx(width = 1600, height = 1100) {
     rotate(r) { checkNums('rotate', [r]); },
     arc(x, y, r, ...rest) { checkNums('arc', [x, y, r, ...rest]); if (!(r >= 0)) errors.push(`negative arc radius ${r}`); },
     ellipse(x, y, rx, ry, ...rest) { checkNums('ellipse', [x, y, rx, ry, ...rest]); if (!(rx >= 0 && ry >= 0)) errors.push(`negative ellipse radii ${rx},${ry}`); },
-    fill() { paintOps++; if (typeof this._fillStyle === 'string') fills.add(this._fillStyle); },
+    fill() {
+      paintOps++;
+      if (typeof this._fillStyle === 'string') fills.add(this._fillStyle);
+      if (pts.length) {
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        polys.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), fill: this._fillStyle });
+      }
+    },
     stroke() { paintOps++; },
     fillRect(x, y, w, h) { checkNums('fillRect', [x, y, w, h]); paintOps++; if (typeof this._fillStyle === 'string') fills.add(this._fillStyle); },
     strokeRect(x, y, w, h) { checkNums('strokeRect', [x, y, w, h]); paintOps++; },
@@ -136,12 +148,12 @@ const { WESTERN, ROMAN, SHEET: CITY_SHEET } = await import('../public/themes/cit
 const { drawGround: westernGround } = await import('../public/themes/city/western/ground.js');
 const { paletteOf, materialsOf: westMaterials } = await import('../public/themes/city/western/palette.js');
 const { setMaterials } = await import('../public/fieldguide/japan.js');
-const { setDarkness } = await import('../public/fieldguide/dim.js');
+const { setDarkness, dim } = await import('../public/fieldguide/dim.js');
 const { fieldAt } = await import('../public/themes/city/js/country.js');
 const { landOf, noLand, builtAt } = await import('../public/townflow/country.js');
 const { wetAt } = await import('../public/themes/city/js/river.js');
 const { Raster } = await import('./raster.js');
-const { hash2 } = await import('../public/draw.js');
+const { hash2, faceCols } = await import('../public/draw.js');
 const { artOf: westArtOf } = await import('../public/themes/city/western/build.js');
 const { eraRiver: westEraRiver } = await import('../public/themes/city/western/river.js');
 const { drawMineOffice: drawMineOfficeArt } = await import('../public/themes/city/western/headquarters.js');
@@ -150,6 +162,8 @@ const { setPeople: setWestPeople } = await import('../public/themes/city/western
 const { eraRoster: westEraRoster } = await import('../public/themes/city/western/traffic.js');
 const { drawStorefront: westStorefront } = await import('../public/themes/city/western/building.js');
 const bridgesMod = await import('../public/themes/city/js/bridges.js');
+const { eraRoster: romanEraRoster } = await import('../public/themes/city/roman/traffic.js');
+const { setPeople: setRomanPeople } = await import('../public/themes/city/roman/people.js');
 
 const H = 3.6e6;
 const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -503,6 +517,40 @@ test('western eraRiver plugs into bridges.js deck/far/near/boats keys with timbe
   }
 });
 
+test('roman litter (lectica) draws its chair between its two bearers at grid coordinates, with no NaN paths', (t) => {
+  t.after(() => { setRomanPeople('unlined', 'unit'); setDarkness(0); });
+  setRomanPeople('drawn', 'unit'); // flat bearer figures so all parts draw deterministically
+  const roster = romanEraRoster({ car: { quiet: 4, perBusy: 1, most: 10, speed: 0.55 }, walker: {}, lorry: {}, bus: {}, call: {} });
+  const seeds = [];
+  for (let seed = 0; seed < 400 && seeds.length < 16; seed++) {
+    const k = hash2(seed, 11);
+    if (k > 0.68 && k <= 0.82) seeds.push(seed); // drawWalker's litter branch (mule is > 0.82)
+  }
+  assert.ok(seeds.length >= 12, `litter seeds found (${seeds.length})`);
+  for (const dark of [0, 1]) {
+    setDarkness(dark);
+    const bodyCol = faceCols(dim('#8a5a34')).top; // the litter chair's top face fill as box() fills it now
+    for (const dir of ['E', 'S', 'W', 'N']) {
+      for (const seed of seeds.slice(0, 4)) {
+        const ctx = strictCtx();
+        const c = { x: 12.5, y: 20.5, dir, seed, n: seed };
+        roster.car.draw(ctx, c);
+        assert.deepEqual(ctx.nonFinite, [], `litter ${dir} seed ${seed} dark ${dark}: no non-finite coordinates`);
+        assert.deepEqual(ctx.errors.filter((e) => !ctx.nonFinite.length), [], 'no bad colours');
+        // The chair's top face sits at z = 8 + 5 = 13 above its grid middle (c.x, c.y), about 19px wide on screen —
+        // not at iso(screenX, screenY) kilometres away and not 16 squares wide (#161's screen-into-grid box bug).
+        const top = ctx.polys.find((p) => p.fill === bodyCol);
+        assert.ok(top, `chair body drawn (top colour ${bodyCol}) for ${dir} seed ${seed} dark ${dark}`);
+        const [ex, ey] = iso(c.x, c.y, 13);
+        const [cx, cy] = [(top.x0 + top.x1) / 2, (top.y0 + top.y1) / 2];
+        assert.ok(Math.hypot(cx - ex, cy - ey) < 2, `chair centred on its grid spot (${cx.toFixed(1)},${cy.toFixed(1)} vs ${ex.toFixed(1)},${ey.toFixed(1)})`);
+        assert.ok(top.x1 - top.x0 > 12 && top.x1 - top.x0 < 32, `chair is building-scale (~19px wide), got ${(top.x1 - top.x0).toFixed(1)}px`);
+        assert.ok(ctx.paintOps > 15, 'two bearers plus poles and chair drew');
+      }
+    }
+  }
+});
+
 /** A headless World using World.prototype's real layout, setAgents, setDay, drawBackdrop and draw. */
 function headlessWorld(width = 1600, height = 1100) {
   const w = Object.create(World.prototype);
@@ -582,11 +630,10 @@ test('every era sheet draws a full World frame (ground, streets, HQ, buildings, 
           w.ctx = ctx;
           w.draw();
           const label = `${themeId}:${era} hour ${hour}`;
-          // Colour strings must always be valid on every sheet; Western additionally asserts zero non-finite path
-          // coordinates. Browsers ignore NaN path points silently, and some non-Western sheets have pre-existing NaN
-          // paths of their own (e.g. Roman's litter, #161) left alone here so non-Western goldens stay untouched.
+          // Colour strings must always be valid on every sheet, and City sheets (Modern, Roman, Western) must also
+          // draw with zero non-finite path points (browsers ignore NaN path points silently — Roman's litter bug, #161).
           assert.deepEqual(ctx.errors.filter((e) => !ctx.nonFinite.some((nf) => nf === e)).slice(0, 5), [], `${label}: no bad fill/stroke colours`);
-          if (themeId === 'city' && era === 'western') assert.deepEqual(ctx.nonFinite.slice(0, 5), [], `${label}: Western drew with no non-finite coordinates`);
+          if (themeId === 'city') assert.deepEqual(ctx.nonFinite.slice(0, 5), [], `${label}: City sheet drew with no non-finite coordinates`);
           assert.ok(ctx.paintOps > 800, `${label} painted a populated frame, not a blank one (${ctx.paintOps} paint ops)`);
           assert.ok(w.hits.length > 10, `${label} drew clickable buildings and agents (${w.hits.length} hits)`);
           assert.ok(w.plots.size === 4 && [...w.plots.values()].every((p) => p.ents.length > 0), `${label} has populated lots`);

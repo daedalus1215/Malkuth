@@ -49,12 +49,27 @@ function drawWalker() { return (ctx, c) => {
     light(ctx, w.px, w.py);
     return;
   }
-  if (kind > 0.68) { // litter (lectica) with two bearers and a passenger
+  if (kind > 0.68) { // litter (lectica) with two bearers and a passenger (box takes grid squares, like the cart below)
     const along = ALONG_X[c.dir], s = SIGN[c.dir];
-    const at = (u) => (along ? [c.x + s * u, c.y] : [c.x, c.y + s * u]);
-    for (const u of [-0.32, 0.32]) walker(ctx, ...at(u), { dir: c.dir, seed: c.seed + Math.round(u * 10), pose: 'walk', top: '#6a5a48' });
-    const [bx, by] = iso(personAt(c, 0));
-    box(ctx, bx - 8, by - 16, 16, 7, 5, faceCols(dim('#5a4030')), 7);
+    const at = (u, v = 0) => (along ? [c.x + s * u, c.y + v] : [c.x + v, c.y + s * u]);
+    const chair = () => {
+      // two carrying poles along the way at shoulder height, then the chair on them and the passenger in it
+      ctx.strokeStyle = dim('#5a4030'); ctx.lineWidth = 1.1; ctx.beginPath();
+      for (const v of [-0.12, 0.12]) { const a = at(-0.4, v), b = at(0.4, v); ctx.moveTo(...iso(a[0], a[1], 8)); ctx.lineTo(...iso(b[0], b[1], 8)); }
+      ctx.stroke();
+      const [gx, gy] = at(0);
+      box(ctx, gx - 0.16, gy - 0.14, 0.32, 0.28, 5, faceCols(dim('#8a5a34')), 8);
+      box(ctx, gx - 0.18, gy - 0.16, 0.36, 0.32, 1.6, faceCols(dim('#b98f5a')), 13);
+      const [hx, hy] = iso(gx, gy, 16);
+      ellipse(ctx, hx, hy, 2.3, 2.5, dim('#e0b08a'));
+      ellipse(ctx, hx, hy - 1.4, 2.4, 1.3, dim('#5a3b22'));
+    };
+    // far bearer, then poles and chair, then near bearer (larger x + y is nearer the viewer)
+    const bearers = [-0.32, 0.32].map((u) => ({ p: at(u), sd: c.seed + Math.round(u * 10) })).sort((a, b) => (a.p[0] + a.p[1]) - (b.p[0] + b.p[1]));
+    const bearer = ({ p, sd }) => { const w = walker(ctx, p[0], p[1], { dir: c.dir, seed: sd, pose: 'walk', top: '#6a5a48' }); light(ctx, w.px, w.py); };
+    bearer(bearers[0]);
+    chair();
+    bearer(bearers[1]);
     return;
   }
   const porter = kind > 0.52;
@@ -65,7 +80,6 @@ function drawWalker() { return (ctx, c) => {
   }
   light(ctx, w.px, w.py);
 }; }
-const personAt = (c) => [c.x, c.y];
 
 function drawPathWalker(ctx, w, x, y) {
   const was = ctx.globalAlpha;
