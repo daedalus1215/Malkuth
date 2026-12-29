@@ -127,12 +127,13 @@ function drawResponder() {
         const w = walker(ctx, ...at(u, v), { dir: c.dir, seed: sd, pose, kind: 'brigade', top: '#b5563a' });
         if (sd === 1) light(ctx, w.px, w.py);
       }
-      // hand-drawn hose cart / water barrel
-      const [px, py] = iso(...at(0.22, 0.18), 0);
-      box(ctx, px - 7, py - 8, 14, 8, 5, faceCols(dim('#8a5a3a')), 3);
-      ellipse(ctx, px, py - 8, 5, 3, dim('#6a4a32'));
+      // hand-drawn hose cart / water barrel, in grid squares (box() calls iso itself, like the freight wagon above)
+      const [gx, gy] = at(0.22, 0.18);
+      box(ctx, gx - 0.16, gy - 0.1, 0.32, 0.2, 5, faceCols(dim('#8a5a3a')), 0);
+      const [tx, ty] = iso(gx, gy, 5);
+      ellipse(ctx, tx, ty, 5, 3, dim('#6a4a32')); // the water barrel on the cart's top
       ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...iso(...at(-0.45, 0.2), 0)); ctx.lineTo(...iso(...at(-0.45, 0.2), 16)); ctx.stroke();
-      if (night() && c.on) glow(ctx, px, py - 8, 24, alpha('#ffb86a', 0.4 * darkness()));
+      if (night() && c.on) glow(ctx, ...iso(gx, gy, 8), 24, alpha('#ffb86a', 0.4 * darkness()));
     } else if (policeHow() === 'unit') { // posse across the road
       const crew = [0.32, 0.1, -0.12, -0.34].map((v, i) => [at(0.06, v), () => {
         const w = walker(ctx, ...at(0.06, v), { dir: c.dir, seed: 31 + i, pose, kind: 'sheriff', top: '#5a4632', cap: 'rifle' });
