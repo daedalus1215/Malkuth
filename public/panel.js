@@ -798,11 +798,11 @@ export class Panel {
   }
 
   fontTitle() {
-    // (dense's cap only stands in at the default size, so "capped" here means: the feed renders at 70% however
+    // (dense's cap only stands in at the default size, so "capped" here means: the feed renders at the cap however
     // this panel's own scale is set — until A+ makes the size yours and the cap stands down)
     const capped = document.body.classList.contains('dense-pad') && !document.body.classList.contains('feed-scaled');
     this.fontUp.parentElement.title = capped
-      ? 'Feed text 70% · dense mode caps it · A+ enlarges · double-click to reset'
+      ? 'Feed text capped by dense mode · A+ enlarges · double-click to reset' // (no number here: the cap lives in style.css, and one hardcoded in this tooltip could drift from it)
       : `Feed text ${Math.round(this.fontScale * 100)}% · double-click to reset`;
   }
 
