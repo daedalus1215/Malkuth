@@ -39,6 +39,7 @@ const prevDocument = globalThis.document;
 function strictCtx(width = 1600, height = 1100) {
   const errors = [];
   const nonFinite = [];
+  const fills = new Set();
   let paintOps = 0;
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [];
@@ -62,6 +63,7 @@ function strictCtx(width = 1600, height = 1100) {
     canvas: { width, height },
     errors,
     nonFinite,
+    fills,
     get paintOps() { return paintOps; },
     globalAlpha: 1, lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', globalCompositeOperation: 'source-over',
     font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', filter: 'none', imageSmoothingQuality: 'low',
@@ -85,9 +87,9 @@ function strictCtx(width = 1600, height = 1100) {
     rotate(r) { checkNums('rotate', [r]); },
     arc(x, y, r, ...rest) { checkNums('arc', [x, y, r, ...rest]); if (!(r >= 0)) errors.push(`negative arc radius ${r}`); },
     ellipse(x, y, rx, ry, ...rest) { checkNums('ellipse', [x, y, rx, ry, ...rest]); if (!(rx >= 0 && ry >= 0)) errors.push(`negative ellipse radii ${rx},${ry}`); },
-    fill() { paintOps++; },
+    fill() { paintOps++; if (typeof this._fillStyle === 'string') fills.add(this._fillStyle); },
     stroke() { paintOps++; },
-    fillRect(x, y, w, h) { checkNums('fillRect', [x, y, w, h]); paintOps++; },
+    fillRect(x, y, w, h) { checkNums('fillRect', [x, y, w, h]); paintOps++; if (typeof this._fillStyle === 'string') fills.add(this._fillStyle); },
     strokeRect(x, y, w, h) { checkNums('strokeRect', [x, y, w, h]); paintOps++; },
     clearRect(x, y, w, h) { checkNums('clearRect', [x, y, w, h]); },
     drawImage(img, ...a) { checkNums('drawImage', a); paintOps++; },
@@ -146,6 +148,8 @@ const { drawMineOffice: drawMineOfficeArt } = await import('../public/themes/cit
 const { WORKS: WEST_WORKS, YARDS: WEST_YARDS, drawYard: drawWestYard } = await import('../public/themes/city/western/yards.js');
 const { setPeople: setWestPeople } = await import('../public/themes/city/western/people.js');
 const { eraRoster: westEraRoster } = await import('../public/themes/city/western/traffic.js');
+const { drawStorefront: westStorefront } = await import('../public/themes/city/western/building.js');
+const bridgesMod = await import('../public/themes/city/js/bridges.js');
 
 const H = 3.6e6;
 const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -449,6 +453,56 @@ test('western ways, scenery, buildings, headquarters, Build pieces and river bri
   noLand();
 });
 
+test('western eraRiver plugs into bridges.js deck/far/near/boats keys with timber decks, and lanterns use state colours', async (t) => {
+  const { bounds: b } = landWindow();
+  t.after(() => { noLand(); setDarkness(0); });
+  setDarkness(0);
+  setMaterials(westMaterials(paletteOf('A')));
+
+  const style = westEraRiver();
+  for (const k of ['deck', 'far', 'near', 'boats', 'glints']) assert.equal(typeof style[k], 'function', `eraRiver.${k} is a function`);
+
+  // Western's bridge deck is timber boardwalk, not City's asphalt (#4c5059).
+  const deckCtx = strictCtx();
+  style.deck(deckCtx, { xa: 0, xb: 2, y0: 0, y1: 2 });
+  assert.ok(deckCtx.fills.has('#a8875e'), 'timber boardwalk road on the bridge deck');
+  assert.ok(!deckCtx.fills.has('#4c5059'), 'no City asphalt road on the bridge deck');
+
+  // With useBridges(style), bridges.js actually calls its deck/far/near/boats hooks. One shared camera view: ctx's
+  // transform and screenToWorld map the same way (drawLow filters decks by viewOf(ctx), bridgeItems by seeBridges' VIEW).
+  const crossingsMod = await import('../public/townflow/river.js');
+  const crs = crossingsMod.crossingsIn(b);
+  assert.ok(crs.length > 0, 'river crossings in bounds');
+  const cr = crs[Math.floor(crs.length / 2)];
+  const [cx, cy] = iso(cr.x + 1, cr.y + 1);
+  const calls = { deck: 0, far: 0, near: 0, boats: 0 };
+  bridgesMod.useBridges({
+    ...style,
+    deck: (ctx, B) => { calls.deck++; return style.deck(ctx, B); },
+    far: (ctx, B) => { calls.far++; return style.far(ctx, B); },
+    near: (ctx, B) => { calls.near++; return style.near(ctx, B); },
+    boats: (...a) => { calls.boats++; return style.boats(...a); },
+  });
+  t.after(() => bridgesMod.useBridges(null));
+  bridgesMod.seeBridges({ bounds: b, W: 4000, H: 4000, screenToWorld: (sx, sy) => [sx - 2000 + cx, sy - 2000 + cy] });
+  const ctx = strictCtx(4000, 4000);
+  ctx.canvas.width = 4000; ctx.canvas.height = 4000;
+  ctx.setTransform(1, 0, 0, 1, 2000 - cx, 2000 - cy);
+  bridgesMod.drawLow(ctx, 5, true);
+  const items = bridgesMod.bridgeItems();
+  assert.ok(items.length >= 4, 'river bridges in view');
+  for (const it of items) it.draw(ctx, 5);
+  assert.ok(calls.deck > 0 && calls.far > 0 && calls.near > 0, `deck/far/near hooks all called (${JSON.stringify(calls)})`);
+  assert.ok(calls.boats > 0, 'boats hook called');
+
+  // Porch lantern flames carry STATE[vs].color (not a beige fallback).
+  for (const [vs, rgbPrefix] of [['blocked', 'rgba(255,138,61,'], ['thinking', 'rgba(184,146,255,'], ['error', 'rgba(255,95,109,']]) {
+    const c2 = strictCtx();
+    westStorefront(c2, 10, 10, { tokens: 150e3, kind: 'raw', crown: 'plain', vs, t: 0.1, band: '#c99a2a', harness: 'claude', seed: 5 });
+    assert.ok([...c2.fills].some((f) => f.startsWith(rgbPrefix)), `${vs} porch lantern flame in its state colour ${rgbPrefix} (fills: ${[...c2.fills].filter((f) => f.startsWith('rgba(')).join(' ')})`);
+  }
+});
+
 /** A headless World using World.prototype's real layout, setAgents, setDay, drawBackdrop and draw. */
 function headlessWorld(width = 1600, height = 1100) {
   const w = Object.create(World.prototype);
@@ -529,8 +583,8 @@ test('every era sheet draws a full World frame (ground, streets, HQ, buildings, 
           w.draw();
           const label = `${themeId}:${era} hour ${hour}`;
           // Colour strings must always be valid on every sheet; Western additionally asserts zero non-finite path
-          // coordinates (browsers ignore NaN path points silently — Western's pre-existing Roman/Asia litter NaNs are
-          // out of scope here, kept out so non-Western goldens stay untouched).
+          // coordinates. Browsers ignore NaN path points silently, and some non-Western sheets have pre-existing NaN
+          // paths of their own (e.g. Roman's litter, #161) left alone here so non-Western goldens stay untouched.
           assert.deepEqual(ctx.errors.filter((e) => !ctx.nonFinite.some((nf) => nf === e)).slice(0, 5), [], `${label}: no bad fill/stroke colours`);
           if (themeId === 'city' && era === 'western') assert.deepEqual(ctx.nonFinite.slice(0, 5), [], `${label}: Western drew with no non-finite coordinates`);
           assert.ok(ctx.paintOps > 800, `${label} painted a populated frame, not a blank one (${ctx.paintOps} paint ops)`);
