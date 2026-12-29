@@ -705,6 +705,11 @@ export class Panel {
       this.pics = this.picDrafts.get(a.id) || [];
       this.renderPics();
       this.growText();
+      // (a panel closed at a non-default size can be stale against the saved one — another chat reset it to the
+      // default while this one was closed): come back to the saved size; the tooltip follows dense either way)
+      const savedFont = Number(localStorage.getItem('malkuth.feedScale')) || 1;
+      if (this.fontScale !== savedFont) this.setFont(savedFont); // (the fan-out converges the other open panels too)
+      else this.fontTitle();
     }
     this.root.classList.add('open');
     this.root.classList.remove('gone');
