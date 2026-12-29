@@ -636,6 +636,9 @@ export class Panel {
       // Scroll-up load-older (the one depth path — §3). Near the top => fetch the next older page.
       if (this.feed.scrollTop < 120 && this.hasMoreBefore && !this.loadingBefore) this.loadBefore();
     });
+    // (the reader moving themselves ends any place-keeping — a snapshot would snap them back: wheel, touch,
+    // scrollbar drag and keys on the feed; deliberately not 'scroll', which keepPlace's own writes fire too)
+    for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) this.feed.addEventListener(ev, () => { this._place = null; }, { passive: true });
     this.term.addEventListener('scroll', () => {
       const was = this.termStick;
       this.termStick = this.term.scrollHeight - this.term.scrollTop - this.term.clientHeight < 40;
