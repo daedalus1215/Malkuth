@@ -1070,7 +1070,9 @@ body.map-focus #map-focus-hint { display: block; }
 body.dense-pad #feed { padding: 2px 8px 10px; }
 body.dense-pad .panel .p-head { padding: 8px 10px; gap: 8px; }
 body.dense-pad .panel .composer { padding: 6px 8px 8px; }
-body.dense-pad #feed > * { zoom: min(var(--feed-scale, 1), 0.7); }
+/* (the cap stands in only while the feed text is at its default: a size set with A+/A− is a saved setting, and
+   dense never overwrites one — §5.4's ceiling rule) */
+body.dense-pad:not(.feed-scaled) #feed > * { zoom: min(var(--feed-scale, 1), 0.7); }
 /* step 2 (§5.4): reading 'wide' behaves as 'tall' — laid out at the default width by layoutPanels,
    and the reading feed's bigger type/measure reverts to the normal feed */
 body.dense-reading .panel.reading #feed { padding: 8px 12px 16px; font-size: inherit; }
