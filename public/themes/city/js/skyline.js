@@ -11,7 +11,7 @@
 // A session done with (closed, put to rest, asleep a week: lib/state.js rested) leaves its tower standing, as it was
 // left, where it stood (sites.js), its windows lit of an evening; so the city builds up over the days. Once a block's
 // ten places are taken, its towers go up on the lawns round it, nearest first.
-import { MONO, SANS, iso, hash, clamp, alpha, poly, rr, ellipse, glow, faceCols, quadOnX, quadOnY, castShadow, softShadow, bubble, thought, zzz, tag, trunc } from '../../../draw.js';
+import { MONO, SANS, EMOJI, iso, hash, clamp, alpha, poly, rr, ellipse, glow, faceCols, quadOnX, quadOnY, castShadow, softShadow, bubble, thought, zzz, tag, trunc } from '../../../draw.js';
 import { box, inkPoly, stroke } from '../../../fieldguide/ink.js';
 import { DARK, mix } from './light.js';
 import { dim } from '../../../fieldguide/dim.js';
@@ -30,6 +30,7 @@ import CIVIC from './civic.js';
 import { zoneOf } from './zones.js';
 import { powered } from './power.js';
 import { placement } from '../../../townflow/placement.js';
+import { stackOffsets } from '../../../townflow/stack.js';
 import { lookRules } from '../../../townflow/looks.js';
 import { onWear } from '../../../townflow/wear.js';
 
@@ -263,14 +264,20 @@ function drawLogo(ctx, H, [x0, , x1, y1], z, asleep) {
 }
 const STOREY_MID = 7; // (how far under the roof the sign hangs: the top storey's middle)
 
+const BEACON_R = 4; // (its radius: big enough to read at overview zoom too — fast-loop §6.3, #153)
+const BEACON_LINE = 'rgba(16,20,30,0.9)'; // (a thin dark outline so the colour dot reads on bright roofs by day and at night)
+
 /** The beacon on the very top: the agent's state, lit, blinking when it wants you; dark when it's idle, asleep or done with. */
 function drawBeacon(ctx, x, y, vs, t, seed) {
   const st = STATE[vs] || STATE.idle;
   const blink = vs === 'blocked' ? Math.sin(t * 10 + seed) > 0 : true;
   const on = vs !== 'asleep' && vs !== 'idle' && vs !== 'rested' && blink;
   const k = vs === 'done' ? 0.6 + 0.4 * Math.sin(t * 2.5 + seed) : BUSY.has(vs) ? 0.75 + 0.25 * Math.sin(t * 5 + seed) : 1;
-  ellipse(ctx, x, y, 2.4, 2.4, on ? st.color : dim('#5d6470'));
-  if (on) glow(ctx, x, y, 16, alpha(st.color, 0.6 * k));
+  if (on) glow(ctx, x, y, 16, alpha(st.color, 0.6 * k)); // (the glow under the dot, so its outline stays crisp)
+  ellipse(ctx, x, y, BEACON_R, BEACON_R, on ? st.color : dim('#5d6470'));
+  ctx.strokeStyle = BEACON_LINE;
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }
 
 const SITE = { board: '#eeeae0', rail: '#f08a24', cabin: '#f39a2b', cone: '#f26b1d' };
@@ -433,17 +440,66 @@ function particle(e, cat) {
   return { x: x + 26, y: top + 14, g: glyphs[(Math.random() * glyphs.length) | 0], c: CAT_COLOR[cat] || CAT_COLOR.other, font: `600 10px ${MONO}` };
 }
 
+const BADGE_PRI = { blocked: 0, error: 1, done: 2, thinking: 3, tool: 4, responding: 5 }; // (who gets the nearest free spot first)
+const BADGE_BOB = { thinking: 0.5, tool: 0.5, responding: 0.5, blocked: 1, done: 1.4, error: 0.5 };
+
+/** What floats over a tower's top for its state: a thought cloud, its state's bubble, or zzz; null when none floats. */
+function badgeFor(vs, a) {
+  if (vs === 'thinking') return { kind: 'thought' };
+  if (vs === 'tool') return { kind: 'bubble', text: TOOL_ICON[a.tool?.cat] || TOOL_ICON.other, o: {} };
+  if (vs === 'responding') return { kind: 'bubble', text: '💬', o: {} };
+  if (vs === 'blocked') return { kind: 'bubble', text: 'needs you', o: { bg: '#ff8a3d', fg: '#1f1006', emoji: false, size: 12 } };
+  if (vs === 'done') return { kind: 'bubble', text: a.question ? '?' : '!', o: { bg: '#ffd34d', fg: '#2a1f00', emoji: false, size: 16 } };
+  if (vs === 'error') return { kind: 'bubble', text: '✕', o: { bg: '#ff5f6d', fg: '#fff', emoji: false } };
+  if (vs === 'idle' || vs === 'asleep') return { kind: 'zzz' };
+  return null;
+}
+
+let BADGE_POS = new Map(); // (this frame's bubble/thought offsets from (x, by): layoutOverlays fills it before the overlays draw)
+
+/** The box around a badge's anchor in world units (including its tail or trailing dots), padded past what bob can add. */
+function badgeBox(ctx, badge, k, pad) {
+  if (badge.kind === 'thought') return { l: -12 * k - pad, t: -24 * k - pad, r: 28 * k + pad, b: 11 * k + pad };
+  const o = badge.o || {};
+  const emoji = o.emoji !== false && /\p{Extended_Pictographic}/u.test(badge.text);
+  ctx.save();
+  ctx.font = emoji ? `16px ${EMOJI}` : `800 ${o.size || 13}px ${o.font || SANS}`;
+  const w = Math.max(28, ctx.measureText(badge.text).width + 16);
+  ctx.restore();
+  return { l: -10 * k - pad, t: -26 * k - pad, r: (w - 10) * k + pad, b: 7 * k + pad };
+}
+
+/**
+ * Called by the world just before it draws the frame's overlays: stack/offset every agent's bubble (or thought cloud)
+ * so no bubble hides another's glyph at density, each as near its own tower's top as it can sit. Needs-you first, then
+ * error, done, then working states; ties by entity id, so bubbles never swap places as depth order or zoom changes.
+ * Fading-out towers and zzz keep their natural spot above their own tower.
+ */
+function layoutOverlays(ents, ctx, zoom = 1) {
+  const z = zoom || 1;
+  const k = clamp(1 / z, 0.9, 1.9);
+  const pad = Math.max(3.5, 2 / z); // (each side's margin: two boxes leave ≥ 2×pad between bodies, more than bob's reach)
+  const items = [];
+  for (const e of ents || []) {
+    if (!e || e.gone != null || !e.a || e.gx == null) continue;
+    const vs = e.a.vs || e.a.state || 'idle';
+    const badge = badgeFor(vs, e.a);
+    if (!badge || badge.kind === 'zzz') continue;
+    const { x, top } = placeOf(e);
+    items.push({ key: e.id, pri: BADGE_PRI[vs] ?? 9, x, y: top - 6, ...badgeBox(ctx, badge, k, pad) });
+  }
+  BADGE_POS = stackOffsets(items, { stepX: 30 * k, stepY: 32 * k });
+}
+
 function drawOverlay(ctx, e, { vs, t, k, a, selected, hovered, zoom, chip }) {
   const { x, y, top } = placeOf(e);
   const bob = Math.sin(t * 3 + (e.seed || 0)) * 2;
-  const by = top - 6;
-  if (vs === 'thinking') thought(ctx, x, by + bob * 0.5, k, t);
-  else if (vs === 'tool') bubble(ctx, x, by + bob * 0.5, k, TOOL_ICON[a.tool?.cat] || TOOL_ICON.other);
-  else if (vs === 'responding') bubble(ctx, x, by + bob * 0.5, k, '💬');
-  else if (vs === 'blocked') bubble(ctx, x, by + bob, k, 'needs you', { bg: '#ff8a3d', fg: '#1f1006', emoji: false, size: 12 });
-  else if (vs === 'done') bubble(ctx, x, by + bob * 1.4, k, a.question ? '?' : '!', { bg: '#ffd34d', fg: '#2a1f00', emoji: false, size: 16 });
-  else if (vs === 'error') bubble(ctx, x, by + bob * 0.5, k, '✕', { bg: '#ff5f6d', fg: '#fff', emoji: false });
-  else if (vs === 'idle' || vs === 'asleep') zzz(ctx, x + 6, top + 4, k, t * (vs === 'asleep' ? 0.6 : 1), e.seed || 0);
+  const [dx, dy] = BADGE_POS.get(e.id) || [0, 0];
+  const bx = x + dx, by = top - 6 + dy;
+  const badge = badgeFor(vs, a);
+  if (badge?.kind === 'thought') thought(ctx, bx, by + bob * 0.5, k, t);
+  else if (badge?.kind === 'bubble') bubble(ctx, bx, by + bob * BADGE_BOB[vs], k, badge.text, badge.o);
+  else if (badge?.kind === 'zzz') zzz(ctx, x + 6, top + 4, k, t * (vs === 'asleep' ? 0.6 : 1), e.seed || 0);
   // its name under it, zoomed in; one done with only close up (as the city builds up, they'd crowd the map), or picked out
   if (zoom >= (vs === 'rested' ? 1.2 : 0.5) || selected || hovered) {
     tag(ctx, x, y + FOOT * 16 + 6, clamp(1 / zoom, 1, 1.7), trunc(a.title || a.name || a.id, 26), (STATE[vs] || STATE.idle).color, selected, { selBorder: '#f6c343', chip });
@@ -477,13 +533,12 @@ function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
   const { x, y } = placeOf(e);
   const [rx, ry] = [FOOT * 32 + 14, FOOT * 16 + 7];
   if (vs === 'blocked' || vs === 'done') {
-    for (const off of [0, 0.5]) {
-      const ph = (t * 0.7 + off) % 1;
-      ellipse(ctx, x, y, rx + ph * 22, ry + ph * 11);
-      ctx.strokeStyle = alpha(STATE[vs].color, (1 - ph) * 0.8);
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    // one ring per building (not two overlapping pulses), tighter to its foot and quieter, so a block's don't blob (§6.3)
+    const ph = (t * 0.7) % 1;
+    ellipse(ctx, x, y, rx + ph * 8, ry + ph * 4);
+    ctx.strokeStyle = alpha(STATE[vs].color, (1 - ph) * 0.5);
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
   if (selected) {
     ellipse(ctx, x, y, rx, ry);
@@ -511,7 +566,7 @@ function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
 
 export {
   FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
-  drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings, drawFlag,
+  drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawBeacon, drawOverlay, drawRings, drawFlag, layoutOverlays,
 };
 
 onWear(() => PLACES.clear()); // (worn again: where each was last drawn, forgotten)
