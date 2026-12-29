@@ -404,6 +404,7 @@ function applyDenseLevel(level) {
   // step 6 (fore panel shrinks toward PIN_MIN) and step 7 (oldest pins wait) act in layoutPanels.
   document.body.classList.toggle('dense-shrink', denseLevel >= 6);
   document.body.classList.toggle('dense-wait', denseLevel >= 7);
+  for (const p of [panel, ...pins]) if (p.isOpen) p.fontTitle(); // (the cap's tooltip follows dense on and off)
 
   // step 5: roster fold (only dense's own fold auto-reverses; never overwrite saved setting)
   if (denseLevel >= 5 && !manualRosterFolded() && !denseRosterFolded) {
@@ -459,6 +460,9 @@ function updateDense() {
 }
 
 function updateInsets(refit = 'none') {
+  // A chat closing or dense stepping reshapes the open feeds (their widths, and dense's feed-scale cap): the
+  // readers' places are kept through it — snapshot before, restore once the layout has landed.
+  for (const p of [panel, ...pins]) p.savePlace();
   updateDense();
   if (store.layout === 'map') {
     document.documentElement.style.setProperty('--map-left', '12px');
@@ -466,6 +470,7 @@ function updateInsets(refit = 'none') {
     document.documentElement.style.setProperty('--console-h', '0px');
     world.setInsets({ left: 12, right: 0, top: document.body.classList.contains('has-banner') ? 118 : 64, bottom: 8 });
     if (refit !== 'none' && !world.userMoved) { if (store.selected) world.focusOn(store.selected); else world.fit(refit === 'smooth'); }
+    for (const p of [panel, ...pins]) p.keepPlace();
     return;
   }
   const roster = $('#roster');
@@ -474,6 +479,7 @@ function updateInsets(refit = 'none') {
   const left = rosterRight + 8;
   document.documentElement.style.setProperty('--map-left', `${left}px`); // (the news ticker keeps clear of the roster)
   const { covered, over } = layoutPanels(rosterRight);
+  for (const p of [panel, ...pins]) p.keepPlace();
   // the console sits along the bottom, clear of the panels (even an expanded one)
   document.documentElement.style.setProperty('--console-right', `${covered ? covered + 4 : 12}px`);
   const cons = $('#console');

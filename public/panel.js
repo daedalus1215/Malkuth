@@ -584,6 +584,10 @@ export class Panel {
     this.text.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) this.slash.refresh(); });
     this.text.addEventListener('blur', () => this.slash.hide());
     new ResizeObserver(() => this.fitScreen()).observe(this.term);
+    // A layout reflow (a chat closing, dense stepping, the window moving) reshapes every open feed; the reader's
+    // place is kept through it: updateInsets snapshots (savePlace), keepPlace restores once the layout lands and
+    // every frame while the width transition animates.
+    new ResizeObserver(() => this.keepPlace()).observe(this.feed);
     const thinkToggle = root.querySelector('#p-thinking');
     thinkToggle.checked = localStorage.getItem('malkuth.thinking') !== '0';
     root.classList.toggle('hide-thinking', !thinkToggle.checked);
@@ -632,6 +636,9 @@ export class Panel {
       // Scroll-up load-older (the one depth path — §3). Near the top => fetch the next older page.
       if (this.feed.scrollTop < 120 && this.hasMoreBefore && !this.loadingBefore) this.loadBefore();
     });
+    // (the reader moving themselves ends any place-keeping — a snapshot would snap them back: wheel, touch,
+    // scrollbar drag and keys on the feed; deliberately not 'scroll', which keepPlace's own writes fire too)
+    for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) this.feed.addEventListener(ev, () => { this._place = null; }, { passive: true });
     this.term.addEventListener('scroll', () => {
       const was = this.termStick;
       this.termStick = this.term.scrollHeight - this.term.scrollTop - this.term.clientHeight < 40;
@@ -701,6 +708,11 @@ export class Panel {
       this.pics = this.picDrafts.get(a.id) || [];
       this.renderPics();
       this.growText();
+      // (a panel closed at a non-default size can be stale against the saved one — another chat reset it to the
+      // default while this one was closed): come back to the saved size; the tooltip follows dense either way)
+      const savedFont = Number(localStorage.getItem('malkuth.feedScale')) || 1;
+      if (this.fontScale !== savedFont) this.setFont(savedFont); // (the fan-out converges the other open panels too)
+      else this.fontTitle();
     }
     this.root.classList.add('open');
     this.root.classList.remove('gone');
@@ -771,7 +783,8 @@ export class Panel {
     if (!this.pinned) try { localStorage.setItem('malkuth.reading', { off: '0', tall: 'tall', wide: '1' }[view]); } catch { /* ignore */ }
   }
 
-  // Feed text size, as a scale on top of the normal or reading-mode sizes.
+  // Feed text size, as a scale on top of the normal or reading-mode sizes. Yours once you've set it: dense's scale
+  // cap (style.css) only stands in while the font is at its default, so A+ / A− always do something.
   setFont(scale) {
     const s = Math.round(Math.min(FONT_MAX, Math.max(FONT_MIN, scale)) * 10) / 10;
     const frac = this.feed.scrollHeight ? this.feed.scrollTop / this.feed.scrollHeight : 0;
@@ -780,13 +793,45 @@ export class Panel {
     else this.feed.scrollTop = frac * this.feed.scrollHeight;
     this.fontDown.disabled = s <= FONT_MIN;
     this.fontUp.disabled = s >= FONT_MAX;
-    this.fontUp.parentElement.title = `Feed text ${Math.round(s * 100)}% · double-click to reset`;
     this.fontScale = s;
-    try { localStorage.setItem('malkuth.feedScale', String(s)); } catch { /* ignore */ }
+    document.body.classList.toggle('feed-scaled', s !== 1);
+    this.fontTitle();
+    try {
+      // (at the default, the setting goes away with it: dense's cap may stand in again)
+      if (s === 1) localStorage.removeItem('malkuth.feedScale');
+      else localStorage.setItem('malkuth.feedScale', String(s));
+    } catch { /* ignore */ }
+    if (this.isOpen) this.hooks.onFont?.(this, s); // (one setting for every open chat, not just this one; a panel
+    // being built reads the saved setting itself, and the others may not exist yet)
+  }
+
+  fontTitle() {
+    // (dense's cap only stands in at the default size, so "capped" here means: the feed renders at the cap however
+    // this panel's own scale is set — until A+ makes the size yours and the cap stands down)
+    const capped = document.body.classList.contains('dense-pad') && !document.body.classList.contains('feed-scaled');
+    this.fontUp.parentElement.title = capped
+      ? 'Feed text capped by dense mode · A+ enlarges · double-click to reset' // (no number here: the cap lives in style.css, and one hardcoded in this tooltip could drift from it)
+      : `Feed text ${Math.round(this.fontScale * 100)}% · double-click to reset`;
   }
 
   stepFont(dir) {
     this.setFont((this.fontScale || 1) + dir * 0.1);
+  }
+
+  /** Remembers the reader's place (a fraction — pixels don't survive a reflow) for the layout about to change it. */
+  savePlace() {
+    if (!this.id || !this.feed.clientHeight) return; // closed, or off screen (crowded, another tab): nothing to keep
+    this._place = { frac: this.feed.scrollHeight ? this.feed.scrollTop / this.feed.scrollHeight : 0, stick: this.stick };
+    clearTimeout(this._placeTimer);
+    this._placeTimer = setTimeout(() => { this._place = null; }, 500); // (past the panels' 0.22s width transition)
+  }
+
+  /** Puts the reader back where savePlace remembered them — once the reflow has landed, and through its frames. */
+  keepPlace() {
+    const pl = this._place;
+    if (!pl || !this.id || !this.feed.clientHeight) return;
+    if (pl.stick) this.feed.scrollTop = this.feed.scrollHeight;
+    else this.feed.scrollTop = pl.frac * this.feed.scrollHeight;
   }
 
   // E steps through the views: default → tall → wide → default

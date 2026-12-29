@@ -426,6 +426,7 @@ const panelHooks = {
     updateInsets('smooth');
     showConsole(); // the command card follows what the panel shows
   },
+  onFont: (self, s) => { for (const p of [panel, ...pins]) if (p !== self && p.isOpen && p.fontScale !== s) p.setFont(s); },
   onResume: (rec, openTerminal) => resumeOne(rec, openTerminal),
   onResumeHere: (rec, self) => resumeHere(rec, self),
   onFeedMenu: (self, msg, x, y) => openFeedMenu(self, msg, x, y),
