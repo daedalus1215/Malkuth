@@ -1,117 +1,149 @@
-// Western's river (W41): timber trestle/covered-style bridges where streets cross; flatboats, poled keelboats and canoes;
-// timber quays in town and earth banks in the country; waterfall kept.
-import { iso, hash2, ellipse, poly, glow, alpha } from '../../../draw.js';
+// Western's river (W41): timber trestle bridges where streets cross (piles, planked decks, timber rails and cross
+// bracing, oil lanterns after dark); flatboats, poled keelboats and canoes on the water (no steamboats); the boats and
+// bridges draw through bridges.js's style hooks (eraRiver: glints, boats, deck, far, near), the waterfall kept.
+import { iso, poly, quadOnY, ellipse, glow, alpha } from '../../../draw.js';
 import { dim, darkness } from '../../../fieldguide/dim.js';
 import { mat } from '../../../fieldguide/japan.js';
 import { person } from './people.js';
 import { advanceBoats, BOATS, placeOf, SHORT } from '../../../townflow/boats.js';
-import { DIP } from '../js/river.js';
+import { DIP, inView } from '../js/river.js';
 
 const T = (n) => dim(mat(n));
 const night = () => darkness() > 0.3;
 const WOOD = () => T('boardwalk');
 
+/** A point on boat P (placeOf's { cx, cy, ux, uy } in grid squares): u along its heading, v across it, at height z. */
+function at(P, u, v, z) {
+  return iso(P.cx + P.ux * u - P.uy * v, P.cy + P.uy * u + P.ux * v, z);
+}
+
+/** A timber bridge deck at the street's level (z 0), its piles down into the water and its plank seams. */
 function deck(ctx, B) {
   const { xa, xb, y0, y1 } = B;
+  ctx.strokeStyle = T('darkwood');
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let x = xa + 0.25; x < xb; x += 0.6) {
+    for (const y of [y0 + 0.08, y1 - 0.08]) { ctx.moveTo(...iso(x, y, -DIP - 2)); ctx.lineTo(...iso(x, y, 0)); }
+  }
+  ctx.stroke();
+  quadOnY(ctx, y1, xa, xb, -4.5, 0, T('darkwood'));
+  quadOnY(ctx, y0, xa, xb, -4, -0.5, T('timber'));
   poly(ctx, [iso(xa, y0), iso(xb, y0), iso(xb, y1), iso(xa, y1)], WOOD());
-  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 0.7; ctx.beginPath();
-  for (let x = xa + 0.15; x < xb; x += 0.18) { ctx.moveTo(...iso(x, y0)); ctx.lineTo(...iso(x, y1)); }
+  ctx.strokeStyle = T('plank');
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  for (let x = xa + 0.14; x < xb; x += 0.18) { ctx.moveTo(...iso(x, y0 + 0.1)); ctx.lineTo(...iso(x, y1 - 0.1)); }
   ctx.stroke();
+  // timber kerb logs along both edges of the roadway
+  for (const [a, b] of [[y0, y0 + 0.1], [y1 - 0.1, y1]]) poly(ctx, [iso(xa, a), iso(xb, a), iso(xb, b), iso(xa, b)], T('timber'));
 }
-function rail(ctx, xa, xb, y, z = 5) {
-  ctx.strokeStyle = T('timber'); ctx.lineWidth = 1.2; ctx.beginPath();
-  ctx.moveTo(...iso(xa, y, z)); ctx.lineTo(...iso(xb, y, z));
-  for (let x = xa + 0.2; x < xb; x += 0.45) { ctx.moveTo(...iso(x, y, 0)); ctx.lineTo(...iso(x, y, z)); }
+
+/** A timber trestle railing along y = yg: posts, top and mid rails, and cross bracing between posts. */
+function railSide(ctx, B, yg) {
+  const { xa, xb } = B;
+  const n = 5;
+  ctx.lineCap = 'butt';
+  // cross braces first (behind posts)
+  ctx.strokeStyle = alpha(dim(mat('timber')), 0.85);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x0 = xa + ((xb - xa) * i) / n, x1 = xa + ((xb - xa) * (i + 1)) / n;
+    ctx.moveTo(...iso(x0, yg, 1)); ctx.lineTo(...iso(x1, yg, 10));
+    ctx.moveTo(...iso(x0, yg, 10)); ctx.lineTo(...iso(x1, yg, 1));
+  }
   ctx.stroke();
-}
-function truss(ctx, B) {
-  const { xa, xb, y0, y1 } = B;
-  // timber piles
-  for (const x of [xa + 0.35, (xa + xb) / 2, xb - 0.35]) {
-    for (const y of [y0 + 0.15, y1 - 0.15]) {
-      ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...iso(x, y, -DIP)); ctx.lineTo(...iso(x, y, 1)); ctx.stroke();
+  ctx.strokeStyle = T('darkwood');
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(...iso(xa, yg, 5.5)); ctx.lineTo(...iso(xb, yg, 5.5));
+  ctx.stroke();
+  ctx.strokeStyle = T('timber');
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(...iso(xa, yg, 10.5)); ctx.lineTo(...iso(xb, yg, 10.5));
+  for (let i = 0; i <= n; i++) {
+    const x = xa + ((xb - xa) * i) / n;
+    ctx.moveTo(...iso(x, yg, 0)); ctx.lineTo(...iso(x, yg, 12));
+  }
+  ctx.stroke();
+  if (night()) { // oil lanterns on the end posts
+    for (const x of [xa + 0.05, xb - 0.05]) {
+      const [lx, ly] = iso(x, yg, 13);
+      glow(ctx, lx, ly, 18, alpha('#ffb86a', 0.38 * darkness()));
+      ellipse(ctx, lx, ly, 1.4, 2.2, '#ffca72');
     }
   }
-  // side rails
-  rail(ctx, xa, xb, y0 + 0.05, 5);
-  rail(ctx, xa, xb, y1 - 0.05, 5);
-  // simple cross bracing
-  ctx.strokeStyle = T('timber'); ctx.lineWidth = 1; ctx.beginPath();
-  for (const y of [y0 + 0.1, y1 - 0.1]) { ctx.moveTo(...iso(xa + 0.4, y, 0)); ctx.lineTo(...iso((xa + xb) / 2, y, -DIP + 1)); ctx.lineTo(...iso(xb - 0.4, y, 0)); }
-  ctx.stroke();
 }
 
-function drawDeck(ctx, B) { deck(ctx, B); }
-function drawFar(ctx, B) { truss(ctx, B); }
-function drawNear(ctx, B) { /* near rail already drawn as part of truss/deck view; keep light */ rail(ctx, B.xa, B.xb, B.y1 - 0.05, 5); }
+const far = (ctx, B) => railSide(ctx, B, B.y0 + 0.04);
+const near = (ctx, B) => railSide(ctx, B, B.y1 - 0.04);
 
-function lamplight(ctx, B) {
-  if (!night()) return;
-  for (const x of [B.xa + 0.6, B.xb - 0.6]) {
-    for (const y of [B.y0 + 0.1, B.y1 - 0.1]) {
-      const [lx, ly] = iso(x, y, 6);
-      glow(ctx, lx, ly, 16, alpha('#ffb86a', 0.3 * darkness()));
-      ellipse(ctx, lx, ly, 1.4, 2.2, '#ffc87a');
-    }
+function drawFlatboat(ctx, bt, P) {
+  const w = -DIP;
+  poly(ctx, [at(P, -0.85, -0.28, w + 0.4), at(P, 0.8, -0.28, w + 0.4), at(P, 0.95, 0, w + 0.4), at(P, 0.8, 0.28, w + 0.4), at(P, -0.85, 0.28, w + 0.4)], T('timber'));
+  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 0.9; ctx.beginPath();
+  for (const p of [[-0.85, -0.28], [0.8, -0.28], [0.95, 0], [0.8, 0.28], [-0.85, 0.28], [-0.85, -0.28]]) ctx.lineTo(...at(P, p[0], p[1], w + 0.4));
+  ctx.stroke();
+  // cargo crates and barrels on deck
+  for (const u of [-0.4, -0.05, 0.3]) { const [cx, cy] = at(P, u, 0, w + 1.6); ellipse(ctx, cx, cy, 3, 2.4, dim('#a07a56')); }
+  const m = at(P, -0.62, -0.1, w + 2.5);
+  person(ctx, m[0], m[1], { who: `boat:${bt.n}`, kit: { top: '#8a6a4a' }, height: 9, pose: 'stand', renderer: 'flat' });
+  const p0 = at(P, -0.5, -0.2, w + 10), p1 = at(P, -0.75, -0.2, w - 2);
+  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
+}
+
+function drawCanoe(ctx, bt, P) {
+  const w = -DIP + 0.4;
+  ctx.fillStyle = dim('#7a5a3a');
+  ctx.beginPath();
+  ctx.moveTo(...at(P, 0.72, 0, w));
+  ctx.quadraticCurveTo(...at(P, 0, -0.18, w), ...at(P, -0.72, 0, w));
+  ctx.quadraticCurveTo(...at(P, 0, 0.18, w), ...at(P, 0.72, 0, w));
+  ctx.fill();
+  const m = at(P, -0.05, 0, w + 1.2);
+  person(ctx, m[0], m[1], { who: `canoe:${bt.n}`, kit: { top: '#6a5a48' }, height: 8.5, pose: 'stand', renderer: 'flat' });
+  const p0 = at(P, 0.1, -0.2, w + 8), p1 = at(P, -0.15, 0.2, w - 2);
+  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
+}
+
+function drawKeelboat(ctx, bt, P) {
+  const w = -DIP;
+  poly(ctx, [at(P, -0.9, -0.24, w + 0.5), at(P, 0.75, -0.24, w + 0.5), at(P, 1.05, 0, w + 0.5), at(P, 0.75, 0.24, w + 0.5), at(P, -0.9, 0.24, w + 0.5)], dim('#8a6a4a'));
+  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 0.9; ctx.beginPath();
+  for (const p of [[-0.9, -0.24], [0.75, -0.24], [1.05, 0], [0.75, 0.24], [-0.9, 0.24], [-0.9, -0.24]]) ctx.lineTo(...at(P, p[0], p[1], w + 0.5));
+  ctx.stroke();
+  // mast and two boatmen with poles
+  const m0 = at(P, 0.15, 0, w + 0.5), m1 = at(P, 0.15, 0, w + 20);
+  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...m0); ctx.lineTo(...m1); ctx.stroke();
+  for (const u of [-0.45, 0.55]) {
+    const m = at(P, u, -0.06, w + 2.5);
+    person(ctx, m[0], m[1], { who: `kb:${bt.n}:${u}`, kit: { top: '#8a6a4a' }, height: 9, pose: 'stand', renderer: 'flat' });
   }
 }
 
-function drawFlatboat(ctx, b, x, y) {
-  const p = placeOf(b, x, y);
-  const dir = b.dir === 'down' ? 1 : -1;
-  const len = 18, wid = 7;
-  const bow = p.at((len / 2 + 3) * dir, 0, -DIP + 1.5);
-  const stern = p.at(-(len / 2) * dir, 0, -DIP + 1.5);
-  const l = p.at(0, -wid, -DIP + 1.5); const r = p.at(0, wid, -DIP + 1.5);
-  poly(ctx, [bow, p.at((len / 2) * dir, -wid, -DIP + 1.5), p.at(-(len / 2) * dir, -wid, -DIP + 1.5), stern, p.at(-(len / 2) * dir, wid, -DIP + 1.5), p.at((len / 2) * dir, wid, -DIP + 1.5)], T('timber'));
-  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1; ctx.stroke();
-  // cargo crates
-  for (let i = 0; i < 3; i++) { const c = p.at((-6 + i * 6) * dir, 0, -DIP + 3.5); ellipse(ctx, c[0], c[1], 3.2, 2.2, dim('#a07a56')); }
-  // poleman
-  const m = p.at(-2 * dir, -2, -DIP + 4);
-  person(ctx, m[0], m[1], { who: `boat:${b.n}`, kit: { top: '#8a6a4a' }, height: 9, pose: 'stand', renderer: 'flat' });
-  // pole
-  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m[0] + 2 * dir, m[1] - 6); ctx.lineTo(m[0] - 4 * dir, m[1] + 8); ctx.stroke();
-}
-
-function drawCanoe(ctx, b, x, y) {
-  const p = placeOf(b, x, y);
-  const dir = b.dir === 'down' ? 1 : -1;
-  const bow = p.at(12 * dir, 0, -DIP + 1.2); const stern = p.at(-12 * dir, 0, -DIP + 1.2);
-  const l = p.at(0, -4, -DIP + 1.2); const r = p.at(0, 4, -DIP + 1.2);
-  ctx.fillStyle = dim('#7a5a3a'); ctx.beginPath(); ctx.moveTo(...bow); ctx.quadraticCurveTo(...l, ...stern); ctx.quadraticCurveTo(...r, ...bow); ctx.fill();
-  const m = p.at(-1 * dir, 0, -DIP + 2.5);
-  person(ctx, m[0], m[1], { who: `canoe:${b.n}`, kit: { top: '#6a5a48' }, height: 8.5, pose: 'stand', renderer: 'flat' });
-}
-
-function drawKeelboat(ctx, b, x, y) {
-  const p = placeOf(b, x, y);
-  const dir = b.dir === 'down' ? 1 : -1;
-  const len = 20, wid = 6;
-  const bow = p.at((len / 2 + 4) * dir, 0, -DIP + 1.5);
-  const stern = p.at(-(len / 2) * dir, 0, -DIP + 1.5);
-  poly(ctx, [bow, p.at((len / 2) * dir, -wid, -DIP + 1.5), p.at(-(len / 2) * dir, -wid, -DIP + 1.5), stern, p.at(-(len / 2) * dir, wid, -DIP + 1.5), p.at((len / 2) * dir, wid, -DIP + 1.5)], dim('#8a6a4a'));
-  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1; ctx.stroke();
-  // mast/pole
-  const mast = p.at(0, 0, -DIP + 2);
-  ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...mast); ctx.lineTo(...p.at(0, 0, -DIP + 18)); ctx.stroke();
-  // two boatmen
-  for (const off of [-5, 4]) { const m = p.at(off * dir, -2, -DIP + 3.5); person(ctx, m[0], m[1], { who: `kb:${b.n}:${off}`, kit: { top: '#8a6a4a' }, height: 9, pose: 'stand', renderer: 'flat' }); }
-}
-
-function drawBoatsWestern(ctx, t, rows, b, onScreen) {
-  const list = advanceBoats(t, b);
-  for (const boat of list) {
-    const { x, y } = placeOf(boat, boat.at).xy();
-    if (!onScreen(x, y, -DIP)) continue;
-    if ((boat.n % 3) === 0) drawCanoe(ctx, boat, x, y);
-    else if ((boat.n % 3) === 1) drawKeelboat(ctx, boat, x, y);
-    else drawFlatboat(ctx, boat, x, y);
+/** The river's boats for bridges.js (style.boats(ctx, t, b, busy, v, inView)): Town flow's advanceBoats, Western's hulls. */
+function boats(ctx, t, b, busy, v, view) {
+  if (!b) return;
+  advanceBoats(t, b, busy, (bt) => bt);
+  const inV = view || inView;
+  const turnAt = b.maxY - SHORT;
+  const list = BOATS.list.map((bt) => [bt, placeOf(bt, turnAt)]).filter(([, P]) => inV(v, P.cx, P.cy, -DIP)).sort((p, q) => p[1].cx + p[1].cy - (q[1].cx + q[1].cy));
+  for (const [bt, P] of list) {
+    const fade = Math.max(0, Math.min(1, (P.cy - b.minY) / 1.2));
+    if (fade <= 0) continue;
+    ctx.save();
+    ctx.globalAlpha *= fade;
+    if (bt.n % 3 === 0) drawCanoe(ctx, bt, P);
+    else if (bt.n % 3 === 1) drawKeelboat(ctx, bt, P);
+    else drawFlatboat(ctx, bt, P);
+    ctx.restore();
   }
 }
 
 function eraRiver() {
-  return { drawDeck, drawFar, drawNear, lamplight, drawBoats: drawBoatsWestern, kinds: BOATS };
+  return { glints: () => {}, boats, deck, far, near };
 }
 
 export { eraRiver };

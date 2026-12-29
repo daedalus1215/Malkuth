@@ -38,7 +38,7 @@ function drawRider(ctx, c) {
   // rider
   const [px, py] = iso(c.x, c.y, 10);
   if (!modelled(ctx, 'townsfolk', c.x, c.y, c.dir, 'stand', { off: hash2(c.seed, 2), tint: TOPS[c.seed % TOPS.length], k: 0.85 })) {
-    figure(ctx, px, py - 2, { who: `wr:${c.seed}`, kit: { top: TOPS[c.seed % TOPS.length], legs: [dim('#5a4632')], hat: dim('#7a5a3a') }, height: 10, pose: 'stand', facing: FACING[c.dir], renderer: 'flat' });
+    figure(ctx, px, py - 2, { who: `wr:${c.seed}`, kit: { top: TOPS[c.seed % TOPS.length], legs: [dim('#5a4632'), dim('#3a2a20')], hat: dim('#7a5a3a') }, height: 10, pose: 'stand', facing: FACING[c.dir], renderer: 'flat' });
   }
 }
 
