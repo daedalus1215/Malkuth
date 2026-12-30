@@ -105,3 +105,23 @@ test('moving an agent\'s building: to a free place on its block or the lawns rou
   assert.equal(P.moveSite(o, [by[0] + 1, by[1] + 1], p, plots, words).ok, true, 'but where one of its own stands, its block holds that lawn');
   sites.clear();
 });
+
+test('moving onto another block: kept there free, with that block\u2019s look; its newcomers go round it', () => {
+  sites.clear();
+  const P = sheet({ lookOf: (id, station, plotKey) => ({ kind: plotKey, crown: 'x', seed: 1 }) });
+  const words = { nokey: 'K', far: 'F', here: 'H', taken: 'T' };
+  const p = { key: '/p', ox: 0, oy: 0, ents: [] };
+  const q = { key: '/q', ox: 14, oy: 0, ents: [] };
+  const e = { id: 'x', station: 0, plotKey: '/p', gx: 2, gy: 2, a: { key: 's1' } };
+  p.ents.push(e);
+  const plots = new Map([['/p', p], ['/q', q]]);
+  const r = P.moveSite(e, [16, 2], p, plots, words); // (/q's first slot, its middle)
+  assert.deepEqual([r.ok, r.spot, r.block.key], [true, [15, 1], '/q'], 'the nearest place, on /q, whatever e\u2019s project');
+  assert.ok(P.moveTo(e, r.spot, r.block));
+  assert.deepEqual(sites.get('s1'), { lot: '/q', at: [1, 1], kind: '/q', crown: 'x', seed: 1, free: true }, 'kept on /q free, wearing /q\u2019s look');
+  assert.deepEqual(P.stationAt(0, e, p, plots).at, [16, 2], 'it stands there, laid out from its own block');
+  const n = { id: 'n', station: 0, plotKey: '/q', a: { key: 'sn' } };
+  q.ents.push(n);
+  assert.deepEqual(P.stationAt(0, n, q, plots).at, [5, 2], '/q\u2019s own newcomer takes the next slot ([4, 1] on /q), round the guest');
+  sites.clear();
+});
