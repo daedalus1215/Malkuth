@@ -87,6 +87,13 @@ function bindKeys() {
       toast(ids.length ? `Group ${digit}: ${groupWords(ids)}` : `Group ${digit} cleared`);
       return;
     }
+    // The Terminal tab up, and not typing in the message box: the keys go to the agent's terminal — the arrows,
+    // Enter, Tab, Esc and Ctrl+C press what the ⋯ menu's "Send a key" buttons do, so answering a prompt needs no menu.
+    if (!typing) {
+      const ap = activePanel();
+      const key = ap?.termKey(e);
+      if (key) { e.preventDefault(); void ap.key(key); return; }
+    }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (k === 'L') { e.preventDefault(); flipLook(); return; } // Shift+L: the panels light or dark (ahead of a card's L, which is lower case)
