@@ -77,6 +77,17 @@ export function placement(s) {
     return t && t.lot === p.key ? t : null;
   };
   /**
+   * e's kept town site wherever it stands (its own block, another project's, or an area's), as { t, host, abs }
+   * (abs: its top corner on the map), or null when it has none or its block isn't in plots.
+   */
+  const siteAnyOf = (e, plots) => {
+    const key = e?.a?.key;
+    if (!key) return null;
+    const t = siteOf(key);
+    const host = t && plots?.get?.(t.lot);
+    return host ? { t, host, abs: [host.ox + t.at[0], host.oy + t.at[1]] } : null;
+  };
+  /**
    * Where block p's n-th place for a building not standing for good is (its top corner on the map): the n-th of its
    * places clear of every building that is, of what you've built, and of other blocks' buildings out on the lawns.
    */
@@ -88,6 +99,10 @@ export function placement(s) {
       for (const o of p.ents || []) if (sitedOn(o, p)) { const t = siteAtOf(o, p); own.push([p.ox + t.at[0], p.oy + t.at[1]]); }
     }
     const stood = [...siteBoxes(plots, p.key), ...own.map(([x, y]) => [x, y, x + foot, y + foot]), ...itemBoxes()];
+    for (const [, t] of allSites()) { // (a building put on another block, p's included: its kept box stands too)
+      const q = plots?.get?.(t.lot);
+      if (q) stood.push([q.ox + t.at[0], q.oy + t.at[1], q.ox + t.at[0] + foot, q.oy + t.at[1] + foot]);
+    }
     for (const q of plots?.values?.() || []) { // (another block's buildings out on the lawns, where they stood last)
       if (q.key === p.key) continue;
       if (q.area) { // (another area's buildings, kept on it)
@@ -130,6 +145,8 @@ export function placement(s) {
       return towerAt(corner);
     }
     if (sitedOn(e, p)) return towerAt(siteAtOf(e, p).at);
+    const any = siteAnyOf(e, plots); // (put on another block, or an area's ground: it stands there, from its own block)
+    if (any) return towerAt([any.abs[0] - p.ox, any.abs[1] - p.oy]);
     let corner;
     // (where it stood, as it was left: not one kept on another block, its lot since joined or split off: it goes again)
     if (e.a?.rested && !siteOf(key) && e.gx != null) corner = [e.gx - at[0] - p.ox, e.gy - at[1] - p.oy];
@@ -185,61 +202,88 @@ export function placement(s) {
     return out;
   }
   /**
-   * Where agent e's building would go, moved, with the pointer at map point at: the place of its block's nearest it
-   * (its block's own slots, or the lawns round it: placesFor), { spot (its top corner on the map), ok, why, foot, box
-   * (the ground it takes there), here (where it stands already) }. Not where something already stands, nor away from
-   * its block's places (words: the sheet's, by reason). skip: the rest of a set moved with it (a Set of ents), standing
+   * Where agent e's building would go, moved, with the pointer at map point at (its middle): the place nearest it
+   * on any block it may stand on — p's own block and the lawns round it, another project's block (any zone) and
+   * the lawns round that, or an area's ground — { spot (its top corner on the map), ok, why, foot, box (the ground
+   * it takes there), block (the block that place belongs to), here (where it stands already) }. An area p confines
+   * the move to that area (rearranging inside it). Not where something already stands, nor off every block's
+   * ground (words: the sheet's, by reason). skip: the rest of a set moved with it (a Set of ents), standing
    * nowhere while they're lifted.
    */
   function moveSite(e, at, p, plots, words, skip = null) {
     const [cx, cy] = [at[0] - foot / 2, at[1] - foot / 2];
-    if (!p || !e?.a?.key) return { spot: [cx, cy], ok: false, why: words.nokey, foot };
-    // (the ground block p holds: its own, the lawns next to it, and any lawn further out one of its buildings stands on)
+    if (!p || !e?.a?.key) return { spot: [cx, cy], ok: false, why: words.nokey, foot, block: null };
     const cellAt = (x, y) => `${Math.floor((x + 4) / cell)},${Math.floor((y + 4) / cell)}`;
-    const [ci, cj] = [Math.round((p.ox + 4) / cell), Math.round((p.oy + 4) / cell)];
-    const held = new Set();
-    for (const o of p.ents || []) if (o.gx != null && o.station != null) { const [x, y] = cornerOf(o); held.add(cellAt(x, y)); }
-    if (p.area) for (const site of Object.values(p.sites || {})) held.add(cellAt(p.ox + site[0], p.oy + site[1]));
-    else for (const [, t] of allSites()) if (t.lot === p.key) held.add(cellAt(p.ox + t.at[0], p.oy + t.at[1]));
-    const holds = (x, y) => {
-      const [i, j] = cellAt(x, y).split(',').map(Number);
-      return Math.max(Math.abs(i - ci), Math.abs(j - cj)) <= 1 || held.has(`${i},${j}`);
+    const sitesByLot = new Map(); // (every kept site, by the block it stands on: one pass for all blocks)
+    for (const [, t] of allSites()) { const list = sitesByLot.get(t.lot) || []; list.push(t); sitesByLot.set(t.lot, list); }
+    /** The ground block q holds: its own, the lawns next to it, and any lawn further out one of its buildings stands on. */
+    const heldOf = (q) => {
+      const held = new Set();
+      for (const o of q.ents || []) if (o.gx != null && o.station != null) { const [x, y] = cornerOf(o); held.add(cellAt(x, y)); }
+      if (q.area) for (const site of Object.values(q.sites || {})) held.add(cellAt(q.ox + site[0], q.oy + site[1]));
+      else for (const t of sitesByLot.get(q.key) || []) held.add(cellAt(q.ox + t.at[0], q.oy + t.at[1]));
+      return held;
     };
+    const hosts = p.area ? [p] : [...(plots?.values?.() || [])];
+    if (!p.area && !hosts.includes(p)) hosts.unshift(p);
+    hosts.sort((a, b) => (a === p ? -1 : b === p ? 1 : Math.hypot(a.ox + 5 - cx, a.oy + 5 - cy) - Math.hypot(b.ox + 5 - cx, b.oy + 5 - cy)));
     let best = null;
     let bd = Infinity;
-    for (const [x, y] of placesFor(p, plots)) {
-      if (!holds(x, y)) continue;
-      const d = Math.hypot(x - cx, y - cy);
-      if (d < bd) { bd = d; best = [x, y]; }
+    let bestBlock = null;
+    for (const q of hosts) {
+      const [ci, cj] = [Math.round((q.ox + 4) / cell), Math.round((q.oy + 4) / cell)];
+      const held = heldOf(q);
+      // (only a block whose ground is within a footprint of the pointer can give the nearest place)
+      const near = (x0, y0, x1, y1) => cx >= x0 - foot && cx < x1 + foot && cy >= y0 - foot && cy < y1 + foot;
+      const ground = [[cell * (ci - 1) - 4, cell * (cj - 1) - 4, cell * (ci + 2) - 4, cell * (cj + 2) - 4],
+        ...[...held].map((c) => { const [i, j] = c.split(',').map(Number); return [cell * i - 4, cell * j - 4, cell * (i + 1) - 4, cell * (j + 1) - 4]; })];
+      if (!ground.some(([x0, y0, x1, y1]) => near(x0, y0, x1, y1))) continue;
+      const holds = (x, y) => {
+        const [i, j] = cellAt(x, y).split(',').map(Number);
+        return Math.max(Math.abs(i - ci), Math.abs(j - cj)) <= 1 || held.has(`${i},${j}`);
+      };
+      for (const [x, y] of placesFor(q, plots)) {
+        if (!holds(x, y)) continue;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d >= bd) continue; // (an equal place on two blocks: the earlier block, its own first, keeps it)
+        bd = d; best = [x, y]; bestBlock = q;
+        if (bd === 0) break;
+      }
     }
-    if (!best || bd > foot) return { spot: [cx, cy], ok: false, why: words.far, foot };
+    if (!best || bd > foot) return { spot: [cx, cy], ok: false, why: words.far, foot, block: bestBlock };
     if (e.gx != null) {
       const [x, y] = cornerOf(e);
-      if (Math.abs(x - best[0]) < 0.01 && Math.abs(y - best[1]) < 0.01) return { spot: best, ok: false, why: words.here, foot, here: true };
+      if (Math.abs(x - best[0]) < 0.01 && Math.abs(y - best[1]) < 0.01) return { spot: best, ok: false, why: words.here, foot, here: true, block: bestBlock };
     }
     const box = [best[0] + 0.05, best[1] + 0.05, best[0] + foot - 0.05, best[1] + foot - 0.05];
-    if (standing(e, plots, skip).some((b) => overlaps(box, b))) return { spot: best, ok: false, why: words.taken, foot, box };
-    return { spot: best, ok: true, why: null, foot, box };
+    if (standing(e, plots, skip).some((b) => overlaps(box, b))) return { spot: best, ok: false, why: words.taken, foot, box, block: bestBlock };
+    return { spot: best, ok: true, why: null, foot, box, block: bestBlock };
   }
   /** Where agent e's building stands now, as its footprint on the map: { spot (its top corner), foot }. */
   const footprintOf = (e) => ({ spot: cornerOf(e), foot });
   /**
    * Agent e's building moved to corner (its top corner on the map, from moveSite) on block p: kept there for good, as
-   * one done with is (a site, with the look it has now), so every page has it there, and it stays when it's done with.
+   * one done with is (a site on p, with the look p's zone gives it — an area has no zone, so its own block's look),
+   * so every page has it there, and it stays when it's done with. o: { member (p is e's group's area: kept on the
+   * area, not the town; default on an area p), free (stands there even in an area-group; by default anywhere but
+   * its own block outside an area) }.
    */
-  function moveTo(e, corner, p) {
+  function moveTo(e, corner, p, o = {}) {
     const key = e?.a?.key;
     if (!key || !p || !corner) return false;
-    if (p.area) {
+    if (p.area && o.member !== false) {
       const local = [corner[0] - p.ox, corner[1] - p.oy];
       p.sites ||= {};
       p.sites[key] = local;
       (p.newSites ||= {})[key] = local;
+      const t = siteOf(key); // (back in the area: a free town site no longer holds it out)
+      if (t?.free) { const { free, ...rest } = t; keepSite(key, rest); }
       return true;
     }
-    const L = s.lookOf(e.id, e.station, p.key, key);
-    keepSite(key, { lot: p.key, at: [corner[0] - p.ox, corner[1] - p.oy], kind: L.kind, crown: L.crown, seed: L.seed });
+    const L = s.lookOf(e.id, e.station, p.area ? e.plotKey : p.key, key);
+    const free = o.free ?? (p.key !== e.plotKey || !!e.areaKey || !!p.area);
+    keepSite(key, { lot: p.key, at: [corner[0] - p.ox, corner[1] - p.oy], kind: L.kind, crown: L.crown, seed: L.seed, ...(free ? { free: true } : {}) });
     return true;
   }
-  return { slotOf, towerAt, cornerOf, middleOf, stationDepth, placesFor, sitedOn, freeSpot, stationAt, blockClear, moveSite, moveTo, footprintOf };
+  return { slotOf, towerAt, cornerOf, middleOf, stationDepth, placesFor, sitedOn, siteAnyOf, freeSpot, stationAt, blockClear, moveSite, moveTo, footprintOf };
 }
