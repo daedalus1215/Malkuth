@@ -108,14 +108,17 @@ export function chooseLook(sheet, key, look) {
 // ---------- sites, the town's ----------
 
 /**
- * A site as kept: { lot (its block's key), at: [x, y] (its building's top corner, from the block's), kind, crown, seed }.
- * Its kind and crown are the look it had under City (sites have always been City's); another sheet dresses the site
- * with its own chosen look for that session, or its seeded pick.
+ * A site as kept: { lot (the block it stands on: its own lot's, another project's, or an area's), at: [x, y] (its
+ * building's top corner, from that block's), kind, crown, seed, and free (true: put there on purpose, standing
+ * there even while its chat is in a group with an area) }. Its kind and crown are the look it had under City
+ * (sites have always been City's); another sheet dresses the site with its own chosen look for that session, or
+ * its seeded pick.
  */
 export const isSite = (s) => !!s && typeof s === 'object' && !Array.isArray(s) && typeof s.lot === 'string' && s.lot.length < 1024
   && Array.isArray(s.at) && s.at.length === 2 && s.at.every(Number.isFinite)
   && PARTS.every((k) => s[k] == null || (typeof s[k] === 'string' && NAME.test(s[k])))
-  && (s.seed == null || (Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 1000));
+  && (s.seed == null || (Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 1000))
+  && (s.free == null || s.free === true);
 const SITES = mirrored('malkuth.city.sites', isSite, (sites) => ({ sites })); // (the storage key from when they were City's)
 
 /** Where the building of the session with this key stands for good, if it does: { lot, at, kind, crown, seed }. */
@@ -126,7 +129,7 @@ export const syncSites = (sink, sites) => SITES.sync(sink, sites);
 export function keepSite(key, site) {
   if (!key || !isSite(site)) return;
   const round = (v) => Math.round(v * 1000) / 1000;
-  const s = { lot: site.lot, at: [round(site.at[0]), round(site.at[1])], ...(site.kind ? { kind: site.kind } : {}), ...(site.crown ? { crown: site.crown } : {}), ...(site.seed != null ? { seed: site.seed } : {}) };
+  const s = { lot: site.lot, at: [round(site.at[0]), round(site.at[1])], ...(site.kind ? { kind: site.kind } : {}), ...(site.crown ? { crown: site.crown } : {}), ...(site.seed != null ? { seed: site.seed } : {}), ...(site.free === true ? { free: true } : {}) };
   if (JSON.stringify(SITES.map.get(key)) === JSON.stringify(s)) return;
   SITES.map.set(key, s);
   SITES.keep();
