@@ -20,6 +20,32 @@
 
 <section id="cards" class="cards" aria-label="Totals"></section>
 
+<section id="day-view" class="day-panel" aria-label="Day view">
+  <div class="day-head">
+    <h2>Day</h2>
+    <div class="day-nav">
+      <button id="day-prev" type="button" title="Previous day" aria-label="Previous day">←</button>
+      <input id="day-date" type="date" aria-label="Day">
+      <button id="day-next" type="button" title="Next day" aria-label="Next day">→</button>
+      <button id="day-today" type="button">Today</button>
+    </div>
+    <div id="day-sum" class="muted day-sum">Reading that day…</div>
+  </div>
+  <p id="day-error" class="error" hidden></p>
+  <div class="day-grid">
+    <aside class="day-totals">
+      <h3>By project</h3>
+      <div id="day-projects"></div>
+      <h3>By group</h3>
+      <div id="day-groups"></div>
+    </aside>
+    <div class="day-sessions-wrap">
+      <h3>Sessions</h3>
+      <ol id="day-sessions" class="dsessions"></ol>
+    </div>
+  </div>
+</section>
+
 <section>
   <h2>Daily agent time</h2>
   <div id="chart" class="chart" aria-label="Agent time per day, stacked by project"></div>
@@ -32,6 +58,7 @@
 </section>
 
 <section class="breakdowns">
+  <div><h2>By group</h2><div id="by-group"></div></div>
   <div><h2>By harness</h2><div id="by-harness"></div></div>
   <div><h2>By model</h2><div id="by-model"></div></div>
   <div><h2>By box</h2><div id="by-box"></div></div>
@@ -49,6 +76,8 @@
 
 <footer class="muted">
   Working time leaves out pauses over 5 minutes and time waiting on you, as in the Day tab.
+  The Day view mirrors the enoch day panel: each project and group’s time as a bar, and every session’s start–end
+  and working time. Click a day in “By day” to open it there. Groups are the ones kept in Malkuth’s chat list.
   A day with no bar had no agent sessions recorded — Malkuth may not have been running, or no agents were used.
   Session counts include probes and one-line questions; “under a minute” counts those apart.
   To read one day turn by turn, open the Day tab on the map.

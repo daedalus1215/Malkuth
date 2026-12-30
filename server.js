@@ -119,6 +119,20 @@ const homeLot = (cwd) => ownLot(cwd, memory.splits);
 const joinedLot = (key) => resolveLot(key, memory.joins);
 const lotOf = (cwd) => joinedLot(homeLot(cwd));
 day.setLotOf(lotOf);
+// A session's group (lib/groups.js); a chat keeps its group across /clear, so follow its succession too.
+const groupOf = (key) => {
+  if (!key) return null;
+  let k = key;
+  const seen = new Set();
+  while (k && !seen.has(k)) {
+    seen.add(k);
+    const g = memory.groups.of(k);
+    if (g) return g;
+    k = memory.successionView()[k];
+  }
+  return null;
+};
+day.setGroupOf(groupOf);
 const orders = new Orders();
 const issues = makeIssues(); // the issue source (#72): gh, run in a chat's folder
 const condenser = makeCondense(); // Condense (#82): a harness once in print mode, a source's raw text into a brief
@@ -1480,6 +1494,16 @@ const server = http.createServer(async (req, res) => {
           });
         } else {
           const days = day.readDays(dates, today, mine ? {} : await outposts.rangeOf(dates));
+          // Other boxes' sessions carry the groups this box keeps; local ones were grouped as their day was read.
+          if (!mine) {
+            for (const d of days) {
+              d.sessions = d.sessions.map((s) => {
+                if (s.group) return s;
+                const g = groupOf(s.key);
+                return g ? { ...s, group: g.name, ...(g.hue != null ? { groupHue: g.hue } : {}) } : s;
+              });
+            }
+          }
           sendJson(res, 200, { ok: true, today, ...day.summarizeRange(dates, days) });
         }
       } catch (e) {

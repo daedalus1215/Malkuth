@@ -116,6 +116,11 @@ test('server: a /clear keeps the chat\'s last prompt, records the succession, an
   assert.equal(member.key, `claude:${OLD}`);
   assert.equal(member.cwd, CWD, 'its folder comes from its History row');
   assert.ok(Math.abs(member.at - Date.now()) < 60000, 'the 60-day keep runs from when it was grouped');
+  // the day and metrics routes carry what group each session worked in
+  const dayWithGroup = (await request(port, `/api/day?date=${range.today}`)).body;
+  assert.equal(dayWithGroup.sessions.find((s) => s.key === `claude:${OLD}`)?.group, 'Past work');
+  const metricsWithGroup = (await request(port, '/api/metrics?days=1')).body;
+  assert.ok(metricsWithGroup.byGroup.some((g) => g.key === 'Past work' && g.sessions === 1), 'by group in the metrics');
   assert.equal((await request(port, '/api/groups', { action: 'add', group: made.body.group, ids: [`sleep:claude:${OLD}`] })).body.ok, true);
 
   // areas: kept on the group, allocated a free SLOTS cell, moved, places recorded, given up/restored (Undo through the route)

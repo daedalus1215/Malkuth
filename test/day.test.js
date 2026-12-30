@@ -211,13 +211,13 @@ test('rangeDates and datesBetween: consecutive days, across a year end', () => {
   assert.deepEqual(day.datesBetween('2027-01-02', '2026-12-30'), []);
 });
 
-test('summarizeRange: prompts, tools, git actions, and breakdowns by harness, model and box', () => {
+test('summarizeRange: prompts, tools, git actions, and breakdowns by group, harness, model and box', () => {
   const d1 = day.summarizeDay('2026-11-02', [
-    { key: 'a', cwd: '/p/x', project: 'x', harness: 'claude', model: 'opus', first: 0, last: 60 * MIN, activeMs: 60 * MIN, spans: [[0, 60 * MIN]], turns: [{ prompt: 'go' }], tools: { shell: 10, edit: 2 }, actions: [{ t: 1, text: 'git commit -q -m x' }, { t: 2, text: 'gh pr create --title y' }], links: ['https://github.com/a/b/pull/1'] },
+    { key: 'a', cwd: '/p/x', project: 'x', harness: 'claude', model: 'opus', group: 'Launch', groupHue: 270, first: 0, last: 60 * MIN, activeMs: 60 * MIN, spans: [[0, 60 * MIN]], turns: [{ prompt: 'go' }], tools: { shell: 10, edit: 2 }, actions: [{ t: 1, text: 'git commit -q -m x' }, { t: 2, text: 'gh pr create --title y' }], links: ['https://github.com/a/b/pull/1'] },
     { key: 'b', cwd: '/p/y', project: 'y', harness: 'opencode', model: 'muse', host: 'tri', first: 30 * MIN, last: 60 * MIN, activeMs: 30 * MIN, spans: [[30 * MIN, 60 * MIN]], turns: [{ prompt: 'one' }, { prompt: 'two' }], tools: { read: 5 }, actions: [{ t: 3, text: 'git push origin main' }], links: [] },
   ]);
   const d2 = day.summarizeDay('2026-11-03', [
-    { key: 'c', cwd: '/p/x', project: 'x', harness: 'claude', model: 'opus', first: 0, last: 10e3, activeMs: 10e3, spans: [[0, 10e3]], turns: [], tools: {}, actions: [], links: [] },
+    { key: 'c', cwd: '/p/x', project: 'x', harness: 'claude', model: 'opus', group: 'Launch', groupHue: 270, first: 0, last: 10e3, activeMs: 10e3, spans: [[0, 10e3]], turns: [], tools: {}, actions: [], links: [] },
   ]);
   const r = day.summarizeRange(['2026-11-02', '2026-11-03'], [d1, d2]);
   assert.equal(r.totals.agentMs, 90 * MIN + 10e3);
@@ -234,9 +234,25 @@ test('summarizeRange: prompts, tools, git actions, and breakdowns by harness, mo
   assert.equal(r.daily[0].toolCalls, 17);
   assert.equal(r.daily[1].underMinute, 1);
   assert.deepEqual(r.sessionStats, { count: 3, meanMs: Math.round((90 * MIN + 10e3) / 3), medianMs: 30 * MIN, underMinute: 1 });
+  assert.deepEqual(r.byGroup.map((g) => [g.key, g.sessions, g.agentMs]), [['Launch', 2, 60 * MIN + 10e3], ['(no group)', 1, 30 * MIN]]);
   assert.deepEqual(r.byHarness.map((g) => [g.key, g.sessions, g.agentMs]), [['claude', 2, 60 * MIN + 10e3], ['opencode', 1, 30 * MIN]]);
   assert.deepEqual(r.byModel.map((g) => g.key), ['opus', 'muse']);
   assert.deepEqual(r.byBox.map((g) => [g.key, g.sessions]), [['this box', 2], ['tri', 1]]);
+});
+
+test('summarizeDay: sessions carry the group the server looks up by key', () => {
+  day.setGroupOf((key) => (key === 'a' ? { name: 'Launch', hue: 270 } : null));
+  try {
+    const d = day.summarizeDay('2026-11-06', [
+      { key: 'a', cwd: '/p/x', project: 'x', first: 0, last: 1, activeMs: 60 * MIN, spans: [[0, 60 * MIN]], turns: [] },
+      { key: 'b', cwd: '/p/y', project: 'y', first: 0, last: 1, activeMs: 30 * MIN, spans: [[0, 30 * MIN]], turns: [] },
+    ]);
+    assert.equal(d.sessions.find((s) => s.key === 'a').group, 'Launch');
+    assert.equal(d.sessions.find((s) => s.key === 'a').groupHue, 270);
+    assert.equal(d.sessions.find((s) => s.key === 'b').group, undefined);
+  } finally {
+    day.setGroupOf(null);
+  }
 });
 
 test('metricsSession: prompts, tools, actions and links survive; reply texts do not', () => {
