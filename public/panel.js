@@ -4,7 +4,7 @@ import { ansiToHtml } from './ansi.js';
 import { PromptHistory } from './history.js';
 import { SlashMenu } from './slash.js';
 import { trackDrag } from './drag.js';
-import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent } from './app/feed-echo.js';
+import { ECHO_GRACE_MS, echoMatchKey, echoMatchesEvent, unwrapPasted } from './app/feed-echo.js';
 import { menuFallback, uploadPictures, sendToMany } from './app/answer.js';
 import { finishedMarkerText, changesEmptyText } from './app/verify.js';
 import { jumpTargetSeq, jumpSettled, jumpNeedsPaging } from './app/feedjump.js';
@@ -2362,7 +2362,7 @@ export class Panel {
     let i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && echoMatchesEvent(p.matchKey, ev.text));
     if (i >= 0) {
       // Absorb the matching echo found by key comparison.
-      return absorbEcho(i, ev, rec => {
+      return this.absorbEcho(i, ev, rec => {
         if (rec.state === 'grace') {
           rec.state = 'resolved';
           if (rec.el) {
@@ -2390,10 +2390,10 @@ export class Panel {
     // the echo should be absorbed even if the truncated keys differ
     // (e.g. when picture paths were added to the sent message but not the feed event).
     // Use trimmed comparison on both sides to handle untrimmed rawText storage.
-    const rawMatch = String(ev.text ?? '').trim();
-    i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && (String(p.rawText ?? '').trim() === rawMatch));
+    const rawMatch = unwrapPasted(ev.text).trim();
+    i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && (unwrapPasted(p.rawText).trim() === rawMatch));
     if (i >= 0) {
-      return absorbEcho(i, ev, rec => {
+      return this.absorbEcho(i, ev, rec => {
         if (rec.state === 'grace') {
           rec.state = 'resolved';
           if (rec.el) {

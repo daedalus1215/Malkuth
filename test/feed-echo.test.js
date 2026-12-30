@@ -30,3 +30,12 @@ test('echoMatchesEvent matches on full text and 4000-char prefix', () => {
 test('ECHO_GRACE_MS is a 5s grace window', () => {
   assert.equal(ECHO_GRACE_MS, 5000);
 });
+
+test('a paste wrapped in <pasted_content> still matches its echo', async () => {
+  const { unwrapPasted } = await import('../public/app/feed-echo.js');
+  const sent = 'line one\n\nline two';
+  const wrapped = `<pasted_content id="8cf3">\n${sent}\n</pasted_content id="8cf3">`;
+  assert.equal(unwrapPasted(wrapped), sent);
+  assert.equal(echoMatchesEvent(echoMatchKey(sent), wrapped), true);
+  assert.equal(echoMatchesEvent(echoMatchKey(`intro\n${sent}`), `intro\n${wrapped}`), true);
+});
