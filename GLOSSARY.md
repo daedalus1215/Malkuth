@@ -5,7 +5,7 @@ An isometric world that shows the coding agents running on this machine and what
 ## Language
 
 **Theme**:
-The look and sound of the world: its art, palette, words and sounds. City, Asia, Ancient and Park are themes.
+The look and sound of the world: its art, palette, words and sounds. City, Asia, Ancient, Park and Matter are themes.
 _Avoid_: skin, mode
 
 **Art style**:
