@@ -1,7 +1,8 @@
 // The building drag (docs/specs/chat-list.md §7–§9, world/lift.js): a chat's building held still 350 ms lifts, with
-// the selection on its lot; let go on its lot's ground it moves (kept as a site, all or nothing for a set), on another
-// chat's building the two are grouped (the drop rules), anywhere else, or Esc, it goes back, silently. Each sheet's
-// move: the flow's for City and Japan, the ride's for Park; and a move undone.
+// the selection wherever it stands; let go on any lot's ground (any zone) or the lawns round one it moves there
+// (kept as a site on that block, all or nothing for a set), on another chat's building the two are grouped (the drop
+// rules), where it can't go, or Esc, it goes back, silently. Each sheet's move: the flow's for City and Japan, the
+// ride's for Park; and a move undone.
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,8 +34,8 @@ function wearSheet(t) {
   const th = getTheme();
   const was = Object.fromEntries(['agentSiteAt', 'moveAgent', 'agentFootprint', 'agentPlaceOf', 'restoreAgentPlace'].map((k) => [k, th[k]]));
   Object.assign(th, {
-    agentSiteAt: (e, at, plots, o = {}) => P.moveSite(e, at, plots.get(e.plotKey), plots, WORDS, o.skip),
-    moveAgent: (e, spot, plots) => P.moveTo(e, spot, plots.get(e.plotKey)),
+    agentSiteAt: (e, at, plots, o = {}) => P.moveSite(e, at, o.block || plots.get(e.plotKey), plots, WORDS, o.skip),
+    moveAgent: (e, spot, plots, block, o) => P.moveTo(e, spot, block || plots.get(e.plotKey), o),
     agentFootprint: (e) => P.footprintOf(e),
     agentPlaceOf: (e) => sites.get(e.a.key) || null,
     restoreAgentPlace: (e, place) => (place ? sites.set(e.a.key, place) : sites.delete(e.a.key)),
@@ -113,11 +114,11 @@ test('the hold: 350 ms still on a chat\'s building lifts it; let go sooner, or m
   assert.equal(v.holdStart('a', 2, 2), false);
 });
 
-test('lifted with the selection: the selected ones on its lot come too; on another lot they stay', (t) => {
+test('lifted with the selection: the selected ones come too, on any lot', (t) => {
   wearSheet(t);
   const w = worldOf({ selected: 'a', picked: ['a', 'b', 'd'] });
   w.beginLift('b', 5, 2);
-  assert.deepEqual(w.lift.ids, ['b', 'a'], 'b lifted, a with it; d (another lot) left');
+  assert.deepEqual(w.lift.ids, ['b', 'a', 'd'], 'b lifted, a and d with it, across lots');
   const v = worldOf({ selected: 'a', picked: ['a', 'b'] });
   v.beginLift('c', 2, 5);
   assert.deepEqual(v.lift.ids, ['c'], 'one not in the selection lifts alone');
@@ -139,16 +140,31 @@ test('dropped on its lot\'s ground: moved, kept as a site, with Undo putting it 
   assert.equal(sites.has('kc'), false);
 });
 
-test('on red it goes back silently: where another stands, another project\'s lot, far off; Esc likewise', (t) => {
+test('on another project\'s lot it moves there, kept on that block free; Undo puts it back', (t) => {
+  wearSheet(t);
+  sites.clear();
+  const w = worldOf();
+  w.beginLift('c', 2, 5);
+  w.liftTo(16, 5); // (lot /q's [1, 4] slot: free)
+  assert.equal(w.lift.ok, true, 'green on /q, though c is /p\u2019s');
+  w.dropLift(16, 5);
+  assert.deepEqual(sites.get('kc'), { lot: '/q', at: [1, 4], kind: 'a', crown: 'x', seed: 1, free: true }, 'kept on /q, on purpose');
+  const [, ids, was] = w.calls.find(([k]) => k === 'moved');
+  assert.deepEqual([ids, was], [['c'], [['c', null]]]);
+  w.putBack(was);
+  assert.equal(sites.has('kc'), false);
+});
+
+test('on red it goes back silently: where another stands, far off; Esc likewise', (t) => {
   wearSheet(t);
   sites.clear();
   const w = worldOf();
   w.beginLift('c', 2, 5);
   w.liftTo(5, 2); // (b's slot)
   assert.deepEqual([w.lift.ok, w.lift.why], [false, 'T']);
-  w.liftTo(16, 5); // (lot /q's ground)
-  assert.equal(w.lift.why, 'That\'s another project\'s block');
-  w.dropLift(16, 5);
+  w.liftTo(200, 200); // (off every lot and its lawns)
+  assert.deepEqual([w.lift.ok, w.lift.why], [false, 'F']);
+  w.dropLift(200, 200);
   assert.deepEqual(w.calls, [], 'no move, no toast');
   assert.equal(sites.size, 0);
   w.beginLift('c', 2, 5);
