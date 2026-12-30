@@ -294,13 +294,72 @@ export function renderWeek(el, sumEl, week) {
 // Code blocks and quotes (where a drafted message usually lands) carry a Copy button.
 // Line breaks outside code become <br>: a selection pasted into Outlook or Teams keeps them, where a bare
 // newline only shows as one through our white-space: pre-wrap, which the paste drops.
+// A code span opens with a run of N backticks and closes at the next run of exactly N on the same line, as in
+// CommonMark, so ``a `b` c`` and ``x|y`` are one span each. close is -1 when a run has no match.
+function codeSpan(s, i) {
+  let open = 0;
+  while (s[i + open] === '`') open++;
+  for (let j = i + open; j < s.length && s[j] !== '\n';) {
+    if (s[j] !== '`') { j++; continue; }
+    let run = 0;
+    while (s[j + run] === '`') run++;
+    if (run === open) return { open, close: j, end: j + run };
+    j += run;
+  }
+  return { open, close: -1, end: i + open };
+}
 // Code spans are parked as placeholders while the rest is replaced, so markdown inside `code` stays literal.
+function inlineCode(p, codes) {
+  let out = '';
+  for (let i = 0; i < p.length;) {
+    if (p[i] !== '`') { out += p[i++]; continue; }
+    const span = codeSpan(p, i);
+    if (span.close < 0) { out += p.slice(i, span.end); i = span.end; continue; }
+    let code = p.slice(i + span.open, span.close);
+    if (code.length >= 2 && code.startsWith(' ') && code.endsWith(' ') && code.trim()) code = code.slice(1, -1);
+    out += `\u0000${codes.push(code) - 1}\u0000`;
+    i = span.end;
+  }
+  return out;
+}
+/** Markdown links to http(s), with balanced parens in the URL (Wikipedia-style Foo_(bar)). */
+function linksMd(s) {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf('[', i);
+    if (open < 0) return out + s.slice(i);
+    const close = s.indexOf(']', open + 1);
+    const newline = s.indexOf('\n', open + 1);
+    if (close < 0 || close === open + 1 || s[close + 1] !== '(' || (newline >= 0 && newline < close)) {
+      out += s.slice(i, open + 1);
+      i = open + 1;
+      continue;
+    }
+    let depth = 1;
+    let j = close + 2;
+    for (; j < s.length && s[j] !== '\n'; j++) {
+      if (s[j] === '\\') { j++; continue; }
+      if (s[j] === '(') depth++;
+      else if (s[j] === ')' && --depth === 0) break;
+    }
+    const label = s.slice(open + 1, close);
+    const url = s.slice(close + 2, j);
+    // links only to http(s), and the whole string is already escaped, so no markup gets through
+    if (depth === 0 && s[j] === ')' && /^https?:\/\/[^\s]+$/.test(url)) {
+      out += s.slice(i, open) + `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      i = j + 1;
+    } else {
+      out += s.slice(i, open + 1);
+      i = open + 1;
+    }
+  }
+  return out;
+}
 function inlineMd(p) {
   const codes = [];
-  let s = p.replace(/`([^`\n]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
-  s = s
-    // links only to http(s), and the whole string is already escaped, so no markup gets through
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+  let s = inlineCode(p, codes);
+  s = linksMd(s)
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/^#{1,6} (.+)$/gm, '<b class="h">$1</b>')
     .replace(/\n/g, '<br>');
@@ -308,18 +367,23 @@ function inlineMd(p) {
 }
 const copyable = (html) => `<div class="cpy">${html}<button type="button" class="cpy-btn" title="Copy">Copy</button></div>`;
 
-// A markdown table row, split on its unescaped pipes (a literal pipe is \|, and pipes inside `code` don't split).
+// A markdown table row, split on its unescaped pipes (a literal pipe is \|, and pipes inside code spans don't split).
 function tableCells(line) {
   const s = line.trim();
   const cells = [];
   let cur = '';
-  let inCode = false;
   let lastDelim = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; lastDelim = false; continue; }
-    if (ch === '`') { inCode = !inCode; cur += ch; lastDelim = false; continue; }
-    if (ch === '|' && !inCode) { cells.push(cur.trim()); cur = ''; lastDelim = true; continue; }
+    if (ch === '`') {
+      const span = codeSpan(s, i);
+      cur += s.slice(i, span.end);
+      i = span.end - 1;
+      lastDelim = false;
+      continue;
+    }
+    if (ch === '|') { cells.push(cur.trim()); cur = ''; lastDelim = true; continue; }
     cur += ch;
     lastDelim = false;
   }

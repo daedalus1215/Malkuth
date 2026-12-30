@@ -1,4 +1,5 @@
 // A reply's markdown (public/panel.js md): tables become real tables, links become links, and everything stays safe.
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { md } from '../public/panel.js';
@@ -43,6 +44,29 @@ test('markdown: tables inside code fences and inline code stay literal; links ar
   assert.match(fenced, /<pre><code>\| a \| b \|\n\| --- \| --- \|<\/code><\/pre>/);
   const html = md('`[x](https://example.com)` and [ok](https://example.com/a) and [no](javascript:alert(1))');
   assert.match(html, /<code>\[x\]\(https:\/\/example\.com\)<\/code> and <a href="https:\/\/example\.com\/a"[^>]*>ok<\/a> and \[no\]\(javascript:alert\(1\)\)/);
+});
+
+test('markdown: link URLs may hold balanced parentheses, and unbalanced ones stay text', () => {
+  const html = md('[wiki](https://en.wikipedia.org/wiki/Foo_(bar)) and [nested](https://example.com/a_(b_(c))).');
+  assert.match(html, /<a href="https:\/\/en\.wikipedia\.org\/wiki\/Foo_\(bar\)" target="_blank" rel="noopener noreferrer">wiki<\/a>/);
+  assert.match(html, /<a href="https:\/\/example\.com\/a_\(b_\(c\)\)" target="_blank" rel="noopener noreferrer">nested<\/a>\./);
+  assert.doesNotMatch(html, /<\/a>\)/);
+  const bad = md('[x](https://example.com/a_(b)');
+  assert.equal(bad, '[x](https://example.com/a_(b)');
+});
+
+test('markdown: multi-backtick code spans stay in one table cell and render as code', () => {
+  const html = md('| ``x|y`` | ok |\n| --- | --- |\n| ``a ` b`` | done |');
+  assert.match(html, /<th><code>x\|y<\/code><\/th><th>ok<\/th>/);
+  assert.match(html, /<td><code>a ` b<\/code><\/td><td>done<\/td>/);
+  assert.match(md('Use ``a ` b`` here'), /Use <code>a ` b<\/code> here/);
+});
+
+test('markdown: links and tables get light-look overrides', () => {
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /:root\[data-look="light"\] \.panel \.md \.md-table-wrap \{ background: var\(--hi\); \}/);
+  assert.match(css, /:root\[data-look="light"\] \.panel \.md tbody tr:nth-child\(even\) \{ background: var\(--hi\); \}/);
+  assert.match(css, /:root\[data-look="light"\] \.panel \.md a, :root\[data-look="light"\] \.panel \.md a:hover \{ color: var\(--ink\); \}/);
 });
 
 test('markdown: a quoted table renders inside its copyable quote block', () => {
