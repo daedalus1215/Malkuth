@@ -277,6 +277,25 @@ body.resizing-roster, body.resizing-roster * { cursor: ew-resize !important; use
 .md .cpy-btn:hover { color: var(--accent); border-color: var(--accent); }
 .md .cpy-btn.done { color: var(--accent); opacity: 1; }
 .md .h { display: inline-block; margin-top: 4px; }
+/* links and tables in a reply: cells wrap to the chat's width, and a table too wide for it scrolls sideways */
+.md a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: break-word; }
+.md a:hover { color: color-mix(in srgb, var(--accent) 75%, white); }
+.md .md-table-wrap {
+  margin: 6px 0; max-width: 100%; overflow-x: auto;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.22);
+}
+.md table { border-collapse: collapse; width: 100%; white-space: normal; font-size: 12px; line-height: 1.45; }
+.md th, .md td { padding: 5px 9px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
+.md th {
+  color: var(--muted); background: var(--hi); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+}
+.md tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md .ta-center { text-align: center; }
+.md .ta-right { text-align: right; }
+.panel.reading .md table { font-size: 13.5px; }
+.panel.reading .md th { font-size: 12px; }
 .ev.thinking { color: var(--dim); font-style: italic; font-size: 12px; }
 .ev.thinking summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev.thinking .body { margin-top: 4px; padding-left: 10px; border-left: 2px solid rgba(184, 146, 255, 0.35); max-height: 260px; overflow: auto; }

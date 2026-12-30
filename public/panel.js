@@ -290,24 +290,105 @@ export function renderWeek(el, sumEl, week) {
       + `<span class="d-t" title="Wall ${duration(p.wallMs)} · ${p.sessions} session${p.sessions === 1 ? '' : 's'}">${duration(p.agentMs)}</span></div>${bars(p.days, projMax)}</li>`).join('');
 }
 
-// Minimal, safe markdown: escape first, then code fences, > quotes, inline code, bold and headings.
+// Minimal, safe markdown: escape first, then code fences, > quotes, tables, inline code, bold, links and headings.
 // Code blocks and quotes (where a drafted message usually lands) carry a Copy button.
 // Line breaks outside code become <br>: a selection pasted into Outlook or Teams keeps them, where a bare
 // newline only shows as one through our white-space: pre-wrap, which the paste drops.
-const inlineMd = (p) => p
-  .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-  .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-  .replace(/^#{1,6} (.+)$/gm, '<b class="h">$1</b>')
-  .replace(/\n/g, '<br>');
+// Code spans are parked as placeholders while the rest is replaced, so markdown inside `code` stays literal.
+function inlineMd(p) {
+  const codes = [];
+  let s = p.replace(/`([^`\n]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
+  s = s
+    // links only to http(s), and the whole string is already escaped, so no markup gets through
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/^#{1,6} (.+)$/gm, '<b class="h">$1</b>')
+    .replace(/\n/g, '<br>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
+}
 const copyable = (html) => `<div class="cpy">${html}<button type="button" class="cpy-btn" title="Copy">Copy</button></div>`;
+
+// A markdown table row, split on its unescaped pipes (a literal pipe is \|, and pipes inside `code` don't split).
+function tableCells(line) {
+  const s = line.trim();
+  const cells = [];
+  let cur = '';
+  let inCode = false;
+  let lastDelim = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; lastDelim = false; continue; }
+    if (ch === '`') { inCode = !inCode; cur += ch; lastDelim = false; continue; }
+    if (ch === '|' && !inCode) { cells.push(cur.trim()); cur = ''; lastDelim = true; continue; }
+    cur += ch;
+    lastDelim = false;
+  }
+  cells.push(cur.trim());
+  if (s.startsWith('|')) cells.shift(); // drop the outer pipe's empty ends
+  if (lastDelim) cells.pop();
+  return cells;
+}
+const isTableSep = (line) => {
+  if (!line.includes('|')) return false;
+  const cells = tableCells(line);
+  return cells.length > 0 && cells.every((c) => /^:?-+:?$/.test(c));
+};
+const tableAlign = (c) => (c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : '');
+/** A table starts where a row with pipes is followed by its |---|---| separator of the same width. */
+function tableAt(lines, i) {
+  const head = lines[i];
+  const sep = lines[i + 1];
+  if (head == null || sep == null || !head.includes('|') || !isTableSep(sep)) return null;
+  const header = tableCells(head);
+  const aligns = tableCells(sep).map(tableAlign);
+  if (!header.length || header.length !== aligns.length) return null;
+  const rows = [];
+  let j = i + 2;
+  while (j < lines.length && lines[j].trim() && lines[j].includes('|')) rows.push(tableCells(lines[j++]));
+  return { header, aligns, rows, next: j };
+}
+function tableHtml({ header, aligns, rows }) {
+  const cell = (tag, text, i) => `<${tag}${aligns[i] ? ` class="ta-${aligns[i]}"` : ''}>${inlineMd(text)}</${tag}>`;
+  const head = `<thead><tr>${header.map((c, i) => cell('th', c, i)).join('')}</tr></thead>`;
+  // GFM: rows keep the header's columns: short rows are padded, extra cells dropped
+  const body = `<tbody>${rows.map((r) => `<tr>${header.map((_, i) => cell('td', r[i] ?? '', i)).join('')}</tr>`).join('')}</tbody>`;
+  return `<div class="md-table-wrap"><table>${head}${body}</table></div>`;
+}
+/** Text and tables in order: table rows become a real table, the rest goes through inlineMd. */
+function blocks(p) {
+  const lines = p.split('\n');
+  const out = [];
+  let text = [];
+  let afterTable = false;
+  const flush = (trimEnd) => {
+    if (trimEnd) while (text.length && text[text.length - 1] === '') text.pop();
+    if (text.length) out.push(inlineMd(text.join('\n')));
+    text = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (afterTable && lines[i] === '') continue; // the table's own margin is the gap, not an extra <br>
+    afterTable = false;
+    const t = tableAt(lines, i);
+    if (t) {
+      flush(true);
+      out.push(tableHtml(t));
+      i = t.next - 1;
+      afterTable = true;
+      continue;
+    }
+    text.push(lines[i]);
+  }
+  flush();
+  return out.join('');
+}
 /** Runs of "> " lines become quote blocks; the rest stays text (escaped already, so ">" is "&gt;"). */
 function quotes(p) {
   const out = [];
   let run = null;
   let text = [];
   const flush = () => {
-    if (run) out.push(copyable(`<blockquote>${inlineMd(run.join('\n'))}</blockquote>`));
-    else if (text.length) out.push(inlineMd(text.join('\n')));
+    if (run) out.push(copyable(`<blockquote>${blocks(run.join('\n'))}</blockquote>`));
+    else if (text.length) out.push(blocks(text.join('\n')));
     run = null;
     text = [];
   };
@@ -327,7 +408,7 @@ function quotes(p) {
   flush();
   return out.join('');
 }
-function md(src) {
+export function md(src) {
   const parts = esc(src).split(/```[^\n]*\n?([\s\S]*?)```/g);
   return parts.map((p, i) => (i % 2 ? copyable(`<pre><code>${p.replace(/\n$/, '')}</code></pre>`) : quotes(p))).join('');
 }
