@@ -176,8 +176,9 @@ export function matterSheet({ id, label, hint, favicon }) {
     // condenses into its anchor's drift. Motion: Anchored (Options' Scale section) takes the config away — the mote
     // keeps to its anchor, as #176 settled it.
     roam: {
-      flock: { radius: 24, align: 0.7 }, // the neighbourhood: within this reach a mote answers to the others' centre and motion — the flock, not the anchor, is home while motes are near (the reach spans the town's plot spacing)
-      sepRadius: 2.2, // grid squares: motes closer than this lean apart (flockmates bump before they merge)
+      flock: { radius: 8, groupWeight: 4, align: 0.7 }, // the neighbourhood: within this reach a mote answers to strangers' centre; groupmates count at any reach and weigh groupWeight, and only they align — a group is its own cluster in the crowd
+      sepRadius: 2.2, // grid squares: groupmates closer than this lean apart (flockmates bump before they merge)
+      sepStranger: 3.4, // strangers keep a wider berth, so a group's cluster stands apart from its neighbours
       sepForce: 7,
       springMax: 2, // the cap on the centre's pull: a far flockmate leans gently, never slingshots
       anchorPull: 0.15, // homesickness: even in the flock's arms, each mote leans weakly to its own anchor
@@ -187,7 +188,7 @@ export function matterSheet({ id, label, hint, favicon }) {
         wait: { spring: 0.9, swirl: 1.5, damp: 0.8 }, // (blocked, waiting on you: a steady orbit)
         error: { spring: 0.12, swirl: 0, damp: 0.8, jitter: 26, burst: 8 }, // (a scatter: the burst on the turn, the jitter while)
         idle: { spring: 1.5, swirl: 0, damp: 3.5 }, // (done, idle: settles — at its anchor when alone, into the flock when near one)
-        rest: { frozen: true }, // (asleep, at rest: where it was left)
+        rest: { spring: 0.3, swirl: 0, damp: 2.5 }, // (asleep, at rest: no flock — it drifts slowly home, so a flung sleeper never strands)
       },
       far: { spring: 9, swirl: 0.4, damp: 3.5 }, // (condensed: the anchor's drift)
       condenseFrom: 0.8, // the zoom the condense starts at

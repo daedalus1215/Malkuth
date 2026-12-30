@@ -40,6 +40,7 @@ const roam = {
   /** A press on a mote that roams (input.js): the grab's candidate, with the rest of the selection if it's in one.
    * True when this one is to be grabbed. */
   roamPress(id) {
+    if (this.roamHold && !this.roamHold.active) this.roamHold = null; // (a press that never grabbed, left over: let go)
     if (!this.roamable(id) || this.placing || this.lift || this.roamHold) return false;
     const inSel = this.selected === id || !!this.group?.has(id);
     const mates = inSel ? [...(this.group || []), this.selected].filter((x) => x != null && x !== id && this.roamable(x)) : [];
@@ -157,16 +158,22 @@ const roam = {
     for (const e of this.ents.values()) if (e.gx != null && e.gone == null) live.push(e);
     for (const e of live) if (!e.roam) e.roam = this.roamOf(e);
     // the neighbourhood: motes too close lean apart (separation); motes near enough answer to each other's
-    // centre and motion — the flock's cohesion rides the spring below, its alignment a velocity match. The ones
-    // at rest and the one in hand are scenery the flock flows round: they push, they are not drawn toward.
+    // centre — the flock's cohesion rides the spring below. A group is the stronger flock: groupmates count at any
+    // distance and weigh groupWeight against a stranger's 1, and only groupmates match each other's motion
+    // (alignment) — so a group reads as its own cluster in the crowd, and strangers' swirls never cancel each
+    // other. Strangers also keep a wider berth than groupmates. The ones at rest and the one in hand are scenery
+    // the flock flows round: they push, they are not drawn toward.
     const R = cfg.sepRadius ?? 2.2;
+    const RS = cfg.sepStranger ?? R * 1.5;
     const SEP = cfg.sepForce ?? 6;
-    const FR = cfg.flock?.radius ?? 12;
+    const FR = cfg.flock?.radius ?? 8;
+    const GW = cfg.flock?.groupWeight ?? 4;
     const heldId = this.roamHold?.active ? this.roamHold.id : null;
     const rest = new Set(live.filter((e) => poseOf(e.a.vs || e.a.state) === 'rest'));
     const social = (e) => e.id !== heldId && !rest.has(e);
-    const near = new Map(); // each live mote: its neighbourhood's centre and motion, summed so far
-    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; near.set(e, { x: 0, y: 0, vx: 0, vy: 0, n: 0 }); }
+    const gid = new Map(live.map((e) => [e, this.groupOfEnt(e)?.id ?? null]));
+    const near = new Map(); // each live mote: its neighbourhood's weighted centre, and its groupmates' motion, summed so far
+    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; near.set(e, { x: 0, y: 0, w: 0, vx: 0, vy: 0, nv: 0, lead: e }); }
     for (let i = 0; i < live.length; i++) {
       const ea = live[i];
       const a = ea.roam;
@@ -177,17 +184,24 @@ const roam = {
         const dy = a.y - b.y;
         const d2 = dx * dx + dy * dy;
         if (d2 === 0) continue;
-        if (d2 < R * R) {
+        const mates = gid.get(ea) != null && gid.get(ea) === gid.get(eb);
+        const r0 = mates ? R : RS;
+        if (d2 < r0 * r0) {
           const d = Math.sqrt(d2);
-          const f = (SEP * (1 - d / R)) / d; // (the closer, the harder, along the pair's axis)
+          const f = (SEP * (1 - d / r0)) / d; // (the closer, the harder, along the pair's axis)
           a.ax += dx * f; a.ay += dy * f;
           b.ax -= dx * f; b.ay -= dy * f;
         }
-        if (d2 >= FR * FR || !social(ea) || !social(eb)) continue;
+        if (!social(ea) || !social(eb) || (!mates && d2 >= FR * FR)) continue;
+        const w = mates ? GW : 1;
         const na = near.get(ea);
         const nb = near.get(eb);
-        na.x += b.x; na.y += b.y; na.vx += b.vx; na.vy += b.vy; na.n++;
-        nb.x += a.x; nb.y += a.y; nb.vx += a.vx; nb.vy += a.vy; nb.n++;
+        na.x += b.x * w; na.y += b.y * w; na.w += w; if (String(eb.id) < String(na.lead.id)) na.lead = eb;
+        nb.x += a.x * w; nb.y += a.y * w; nb.w += w; if (String(ea.id) < String(nb.lead.id)) nb.lead = ea;
+        if (mates) {
+          na.vx += b.vx; na.vy += b.vy; na.nv++;
+          nb.vx += a.vx; nb.vy += a.vy; nb.nv++;
+        }
       }
     }
     // the groups' centres: cohesion pulls each group's motes together
@@ -210,21 +224,21 @@ const roam = {
       if (e.id === heldId) { this.put(e, r.x, r.y); continue; } // (riding under the pointer: the physics waits on it)
       const pose = poseOf(e.a.vs || e.a.state);
       const st = cfg.states?.[pose] || {};
-      if (st.frozen || pose === 'rest') { this.put(e, r.x, r.y); continue; } // (asleep, at rest: where it was left)
+      if (st.frozen) { this.put(e, r.x, r.y); continue; } // (a sheet that wants its sleepers left where they were)
+      const resting = pose === 'rest'; // (asleep, at rest: no flock, no group — it drifts slowly home to its anchor)
       const ax0 = e.gx + 0.5;
       const ay0 = e.gy + 0.5;
-      const g = this.groupOfEnt(e);
-      const c = g && centres.get(g.id);
+      const c = !resting && gid.get(e) != null ? centres.get(gid.get(e)) : null;
       const together = !!(c && c.n > 1);
       const f = near.get(e);
-      const flocking = f.n > 0;
-      // the centre it answers to: the flock's, its group's, or its anchor's — and, the further zoomed out, the anchor's
-      const mx = flocking ? f.x / f.n : together ? c.x / c.n : ax0;
-      const my = flocking ? f.y / f.n : together ? c.y / c.n : ay0;
+      const flocking = !resting && f.w > 0;
+      // the centre it answers to: its flock's (its group weighing most), or its anchor's — and, the further zoomed out, the anchor's
+      const mx = flocking ? f.x / f.w : ax0;
+      const my = flocking ? f.y / f.w : ay0;
       const cx = mx + (ax0 - mx) * condense;
       const cy = my + (ay0 - my) * condense;
       // error: a burst the moment it turns to error — it scatters from where it stood
-      if (pose === 'error' && r.vs !== 'error' && st.burst) {
+      if (pose === 'error' && r.vs != null && r.vs !== 'error' && st.burst) { // (not on its first frame: an error from before the page opened has already scattered)
         const ang = Math.atan2(r.y - cy, r.x - cx) + (Math.random() - 0.5) * 1.6;
         r.vx += Math.cos(ang) * st.burst;
         r.vy += Math.sin(ang) * st.burst;
@@ -253,8 +267,13 @@ const roam = {
           dy = Math.sin(e.seed || 0);
           d = 1;
         }
-        r.ax += (-dy / d) * swirl * r.sign;
-        r.ay += (dx / d) * swirl * r.sign;
+        // which way: a lone mote its own; in a flock, the flock's — a group turns its group's way, strangers their
+        // neighbourhood's lead's (the lowest id, so it's stable) — since neighbours circling against each other
+        // collide and stall (measured: four in a cluster crawl at a ninth of a lone mote's speed)
+        const gs = gid.get(e);
+        const turn = !flocking ? r.sign : gs != null && together ? (hash(String(gs)) % 2 ? 1 : -1) : f.lead.roam.sign;
+        r.ax += (-dy / d) * swirl * turn;
+        r.ay += (dx / d) * swirl * turn;
       }
       // the jitter of an error, and the lean of a group's cohesion
       if (st.jitter) {
@@ -269,9 +288,11 @@ const roam = {
       }
       // the flock's motion: match the neighbourhood's velocity, and lean weakly home even in its arms
       if (flocking) {
-        const al = (cfg.flock?.align ?? 0) * (1 - condense);
-        r.ax += (f.vx / f.n - r.vx) * al;
-        r.ay += (f.vy / f.n - r.vy) * al;
+        if (f.nv && !swirl) { // (groupmates only, and never a swirling mote: alignment would cancel the swirl that says it's busy)
+          const al = (cfg.flock?.align ?? 0) * (1 - condense);
+          r.ax += (f.vx / f.nv - r.vx) * al;
+          r.ay += (f.vy / f.nv - r.vy) * al;
+        }
         const home = (cfg.anchorPull ?? 0) * (1 - condense);
         r.ax += (ax0 - r.x) * home;
         r.ay += (ay0 - r.y) * home;

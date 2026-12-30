@@ -28,10 +28,11 @@ const input = {
       if (e.button === 0 && e.pointerType !== 'touch' && plain && !this.placing) {
         const h = this.hitAt(e.clientX, e.clientY);
         if (h?.id) {
-          this.holdStart(h.id, e.clientX, e.clientY);
           // a theme whose motes roam (#180): a press on one is a grab's candidate — a drag flings it, a drop on
-          // another's mote groups them (world/roam.js)
+          // another's mote groups them (world/roam.js). It never starts the building's hold as well: held still,
+          // a mote would otherwise lift and move its tower (the chat menu's Move its tower still does that)
           if (this.roamPress?.(h.id)) down.mote = true;
+          else this.holdStart(h.id, e.clientX, e.clientY);
         }
       }
     });
@@ -83,6 +84,7 @@ const input = {
       }
       // (it lifted, and was dropped back by Esc or a right-click: nothing more till the buttons are up)
       if (down && down.lifts !== this.lifts) {
+        this.roamHold = null; // (a mote's press that never grabbed: let go, so the next press can)
         if (!e.buttons) down = null;
         return;
       }
