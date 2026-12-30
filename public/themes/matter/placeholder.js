@@ -176,14 +176,17 @@ export function matterSheet({ id, label, hint, favicon }) {
     // condenses into its anchor's drift. Motion: Anchored (Options' Scale section) takes the config away — the mote
     // keeps to its anchor, as #176 settled it.
     roam: {
-      sepRadius: 1.4, // grid squares: motes closer than this lean apart
+      flock: { radius: 24, align: 0.7 }, // the neighbourhood: within this reach a mote answers to the others' centre and motion — the flock, not the anchor, is home while motes are near (the reach spans the town's plot spacing)
+      sepRadius: 2.2, // grid squares: motes closer than this lean apart (flockmates bump before they merge)
       sepForce: 7,
-      cohesion: 1.6, // a group's motes lean to its centre
+      springMax: 2, // the cap on the centre's pull: a far flockmate leans gently, never slingshots
+      anchorPull: 0.15, // homesickness: even in the flock's arms, each mote leans weakly to its own anchor
+      groupCohesion: 1.6, // a group's motes lean to its centre
       states: {
         busy: { spring: 0.8, swirl: 1.6, damp: 1.2 }, // (thinking, tool, responding: a swirl round its centre)
         wait: { spring: 0.9, swirl: 1.5, damp: 0.8 }, // (blocked, waiting on you: a steady orbit)
         error: { spring: 0.12, swirl: 0, damp: 0.8, jitter: 26, burst: 8 }, // (a scatter: the burst on the turn, the jitter while)
-        idle: { spring: 4.5, swirl: 0, damp: 3.5 }, // (done, idle: settles at its anchor)
+        idle: { spring: 1.5, swirl: 0, damp: 3.5 }, // (done, idle: settles — at its anchor when alone, into the flock when near one)
         rest: { frozen: true }, // (asleep, at rest: where it was left)
       },
       far: { spring: 9, swirl: 0.4, damp: 3.5 }, // (condensed: the anchor's drift)

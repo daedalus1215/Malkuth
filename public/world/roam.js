@@ -4,7 +4,8 @@
 // minimap — so hit-testing, rings, flags and names follow the drawn mote wherever it roams. The anchor survives as
 // identity and as the far-view condense target: zoomed out, the anchor's pull wins and the mote settles into its
 // anchor's drift (#176's "structure reasserts at distance", kept). State lives in the physics: busy swirls, waiting
-// orbits, error scatters, idle settles, a group coheres.
+// orbits, error scatters, idle settles, a group coheres — and, near enough to each other, a flock answers to
+// its neighbourhood: cohesion, separation, alignment.
 // (World's methods, as world/'s other parts: world.js puts them on World.prototype.)
 import { clamp, hash, TW, TH } from '../draw.js';
 import { theme, BUSY } from '../world.js';
@@ -155,22 +156,38 @@ const roam = {
     const live = [];
     for (const e of this.ents.values()) if (e.gx != null && e.gone == null) live.push(e);
     for (const e of live) if (!e.roam) e.roam = this.roamOf(e);
-    // separation: motes too close lean apart, each pair once
-    const R = cfg.sepRadius ?? 1.3;
+    // the neighbourhood: motes too close lean apart (separation); motes near enough answer to each other's
+    // centre and motion — the flock's cohesion rides the spring below, its alignment a velocity match. The ones
+    // at rest and the one in hand are scenery the flock flows round: they push, they are not drawn toward.
+    const R = cfg.sepRadius ?? 2.2;
     const SEP = cfg.sepForce ?? 6;
-    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; }
+    const FR = cfg.flock?.radius ?? 12;
+    const heldId = this.roamHold?.active ? this.roamHold.id : null;
+    const rest = new Set(live.filter((e) => poseOf(e.a.vs || e.a.state) === 'rest'));
+    const social = (e) => e.id !== heldId && !rest.has(e);
+    const near = new Map(); // each live mote: its neighbourhood's centre and motion, summed so far
+    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; near.set(e, { x: 0, y: 0, vx: 0, vy: 0, n: 0 }); }
     for (let i = 0; i < live.length; i++) {
-      const a = live[i].roam;
+      const ea = live[i];
+      const a = ea.roam;
       for (let j = i + 1; j < live.length; j++) {
-        const b = live[j].roam;
+        const eb = live[j];
+        const b = eb.roam;
         const dx = a.x - b.x;
         const dy = a.y - b.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= R * R || d2 === 0) continue;
-        const d = Math.sqrt(d2);
-        const f = (SEP * (1 - d / R)) / d; // (the closer, the harder, along the pair's axis)
-        a.ax += dx * f; a.ay += dy * f;
-        b.ax -= dx * f; b.ay -= dy * f;
+        if (d2 === 0) continue;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2);
+          const f = (SEP * (1 - d / R)) / d; // (the closer, the harder, along the pair's axis)
+          a.ax += dx * f; a.ay += dy * f;
+          b.ax -= dx * f; b.ay -= dy * f;
+        }
+        if (d2 >= FR * FR || !social(ea) || !social(eb)) continue;
+        const na = near.get(ea);
+        const nb = near.get(eb);
+        na.x += b.x; na.y += b.y; na.vx += b.vx; na.vy += b.vy; na.n++;
+        nb.x += a.x; nb.y += a.y; nb.vx += a.vx; nb.vy += a.vy; nb.n++;
       }
     }
     // the groups' centres: cohesion pulls each group's motes together
@@ -187,11 +204,10 @@ const roam = {
     const to = cfg.condenseTo ?? 0.35;
     const condense = smooth(clamp((from - this.cam.z) / (from - to || 1), 0, 1));
     const far = cfg.far || {};
-    const held = this.roamHold?.active ? this.roamHold.id : null;
-    let active = held != null;
+    let active = heldId != null;
     for (const e of live) {
       const r = e.roam;
-      if (e.id === held) { this.put(e, r.x, r.y); continue; } // (riding under the pointer: the physics waits on it)
+      if (e.id === heldId) { this.put(e, r.x, r.y); continue; } // (riding under the pointer: the physics waits on it)
       const pose = poseOf(e.a.vs || e.a.state);
       const st = cfg.states?.[pose] || {};
       if (st.frozen || pose === 'rest') { this.put(e, r.x, r.y); continue; } // (asleep, at rest: where it was left)
@@ -200,9 +216,11 @@ const roam = {
       const g = this.groupOfEnt(e);
       const c = g && centres.get(g.id);
       const together = !!(c && c.n > 1);
-      // the centre it answers to: its group's, or its anchor's — and, the further zoomed out, the anchor's
-      const mx = together ? c.x / c.n : ax0;
-      const my = together ? c.y / c.n : ay0;
+      const f = near.get(e);
+      const flocking = f.n > 0;
+      // the centre it answers to: the flock's, its group's, or its anchor's — and, the further zoomed out, the anchor's
+      const mx = flocking ? f.x / f.n : together ? c.x / c.n : ax0;
+      const my = flocking ? f.y / f.n : together ? c.y / c.n : ay0;
       const cx = mx + (ax0 - mx) * condense;
       const cy = my + (ay0 - my) * condense;
       // error: a burst the moment it turns to error — it scatters from where it stood
@@ -213,12 +231,18 @@ const roam = {
         active = true;
       }
       r.vs = pose;
-      // the spring home, eased into the anchor's as the zoom draws out
+      // the spring home, eased into the anchor's as the zoom draws out — capped, so a far flockmate leans
+      // gently instead of slingshotting; the cap lifts as the condense's anchor-law takes over
       const spring = (st.spring ?? 1) + ((far.spring ?? 8) - (st.spring ?? 1)) * condense;
       const swirl = (st.swirl ?? 0) + ((far.swirl ?? 0) - (st.swirl ?? 0)) * condense;
       const damp = (st.damp ?? 2) + ((far.damp ?? 3) - (st.damp ?? 2)) * condense;
-      r.ax += (cx - r.x) * spring;
-      r.ay += (cy - r.y) * spring;
+      let sx = (cx - r.x) * spring;
+      let sy = (cy - r.y) * spring;
+      const cap = (cfg.springMax ?? 2) + ((far.spring ?? 8) * 3) * condense;
+      const sm = Math.hypot(sx, sy);
+      if (sm > cap) { sx *= cap / sm; sy *= cap / sm; }
+      r.ax += sx;
+      r.ay += sy;
       // the swirl round its centre: busy motes circle it, each its own way
       if (swirl) {
         let dx = r.x - cx;
@@ -238,10 +262,19 @@ const roam = {
         r.ay += (Math.random() - 0.5) * st.jitter;
         active = true;
       }
-      if (together && cfg.cohesion) {
-        const pull = cfg.cohesion * (1 - condense);
-        r.ax += (mx - r.x) * pull;
-        r.ay += (my - r.y) * pull;
+      if (together && cfg.groupCohesion) {
+        const pull = cfg.groupCohesion * (1 - condense);
+        r.ax += (c.x / c.n - r.x) * pull;
+        r.ay += (c.y / c.n - r.y) * pull;
+      }
+      // the flock's motion: match the neighbourhood's velocity, and lean weakly home even in its arms
+      if (flocking) {
+        const al = (cfg.flock?.align ?? 0) * (1 - condense);
+        r.ax += (f.vx / f.n - r.vx) * al;
+        r.ay += (f.vy / f.n - r.vy) * al;
+        const home = (cfg.anchorPull ?? 0) * (1 - condense);
+        r.ax += (ax0 - r.x) * home;
+        r.ay += (ay0 - r.y) * home;
       }
       // integrate: semi-implicit Euler, damped
       r.vx = (r.vx + r.ax * dt) * Math.exp(-damp * dt);
