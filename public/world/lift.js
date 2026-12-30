@@ -1,14 +1,16 @@
 // The building drag (docs/specs/chat-list.md §7–§9): a chat's building held still lifts; it rides under the pointer,
-// half-seen, a dashed footprint left where it stood. Let go on its own lot's ground, it moves there (kept as the panel's
-// Move keeps it: the theme's moveAgent, a site); on another chat's building, the two chats are grouped (the app does
-// it: onDropOn); anywhere else, or Esc or right-click, it goes back, silently. A building in the selection takes the
-// rest of the selection on its lot with it, keeping their arrangement, and the set lands together or not at all.
-// Areas (docs/specs/areas.md §5): a building in an area rearranges on its area's ground, dropping on another area's
-// ground joins that group, dragging off its area's ground stays in it (red: It stays in <area>); lifting every standing
-// member of an area moves the whole area to a free cell.
+// half-seen, a dashed footprint left where it stood. Let go on any lot's ground (any zone), on the lawns round any
+// lot, or on an area's ground, it moves there (kept as the panel's Move keeps it: the theme's moveAgent, a site on
+// the block it lands on), whatever its project or group, and it stays in its group if it has one; on another chat's
+// building, the two chats are grouped (the app does it: onDropOn); anywhere it can't go, or Esc or right-click, it
+// goes back, silently. A building in the selection takes the rest of the selection with it, keeping their
+// arrangement, and the set lands together or not at all.
+// Areas (docs/specs/areas.md §5): a building in an area rearranges on its area's ground; standing anywhere else it
+// stands there on purpose, in its group still; lifting every standing member of an area moves the whole area to a
+// free cell.
 // (World's methods, as world/'s other parts: world.js puts them on World.prototype.)
 import { iso, softShadow, TW } from '../draw.js';
-import { theme, PLOT } from '../world.js';
+import { theme } from '../world.js';
 
 const HOLD_MS = 350; // a press held still this long lifts it (§7.1)
 const RAISE = 12; // px a lifted building floats over the ground (§7.2)
@@ -61,7 +63,7 @@ const lift = {
     this.wake();
   },
 
-  /** Lifts agent id's building (and, if it's in the selection, the rest of the selection on its lot) from a press at (sx, sy). */
+  /** Lifts agent id's building (and, if it's in the selection, the rest of the selection, on any lot) from a press at (sx, sy). */
   beginLift(id, sx, sy) {
     const e = this.ents.get(id);
     this.holdEnd();
@@ -69,20 +71,14 @@ const lift = {
     const inSel = this.selected === id || !!this.group?.has(id);
     const mates = inSel ? [...(this.group || []), this.selected].filter((x) => x != null && x !== id) : [];
     const area = areaOf(this, e);
-    const samePlace = (x) => {
-      const o = this.ents.get(x);
-      if (!o || !this.liftable(x)) return false;
-      const a = areaOf(this, o);
-      return area ? a?.id === area.id : (!a && o.plotKey === e.plotKey);
-    };
-    const ids = [id, ...new Set(mates.filter(samePlace))];
+    const ids = [id, ...new Set(mates.filter((x) => this.liftable(x)))];
     const grab = this.screenToGrid(sx, sy);
     this.lifts = (this.lifts || 0) + 1; // (a press that lifted is never a click, however it ends: input.js)
     this.lift = {
       id, ids, grab, at: grab, sx, sy, since: performance.now(),
       foot: Object.fromEntries(ids.map((x) => [x, theme.agentFootprint?.(this.ents.get(x)) || null])),
       res: {}, target: null, label: '', ok: false, why: null,
-      areaWhole: null, areaGhost: null, areaSlot: null, areaJoin: null, areaMove: null, areaRes: null,
+      areaWhole: null, areaGhost: null, areaSlot: null, areaMove: null, areaRes: null,
     };
     if (area) {
       // (every standing member of the area lifted together moves the area itself; some of them rearrange inside it)
@@ -118,7 +114,7 @@ const lift = {
     if (!this.ents.get(L.id) || this.ents.get(L.id).gone != null) return this.cancelLift(); // (its chat went while it was lifted)
     const at = this.screenToGrid(sx, sy);
     Object.assign(L, { at, sx, sy, target: null, label: '', rule: null, ok: false, home: false, why: null, res: {},
-      areaGhost: null, areaSlot: null, areaJoin: null, areaMove: null, areaRes: null });
+      areaGhost: null, areaSlot: null, areaMove: null, areaRes: null });
     const lead = this.ents.get(L.id);
     const homeArea = areaOf(this, lead);
 
@@ -156,7 +152,7 @@ const lift = {
       // rearrange the lifted set inside its own area, keeping their arrangement, all or nothing
       const d = [at[0] - L.grab[0], at[1] - L.grab[1]];
       const skip = new Set(L.ids.map((x) => this.ents.get(x)).filter(Boolean));
-      const ctx = { ...this.siteCtx(false), skip };
+      const ctx = { ...this.siteCtx(false), plots: blocks, skip };
       for (const id of L.ids) {
         const e = this.ents.get(id);
         if (!e) continue;
@@ -173,53 +169,22 @@ const lift = {
       return this.wake();
     }
 
-    if (targetArea && (!homeArea || targetArea.id !== homeArea.id)) {
-      // dropping on an area's ground joins that group, all the set landing there together or going back
-      const skip = new Set(L.ids.map((x) => this.ents.get(x)).filter(Boolean));
-      const ctx = { ...this.siteCtx(false), skip };
-      const d = [at[0] - L.grab[0], at[1] - L.grab[1]];
-      for (const id of L.ids) {
-        const e = this.ents.get(id);
-        if (!e) continue;
-        const f = L.foot[id];
-        const mid = f ? [f.spot[0] + f.foot / 2, f.spot[1] + f.foot / 2] : [e.gx + 0.5, e.gy + 0.5];
-        L.res[id] = theme.agentSiteAt(e, [mid[0] + d[0], mid[1] + d[1]], blocks, { ...ctx, block: targetArea });
-      }
-      const rs = L.ids.map((id) => L.res[id]).filter(Boolean);
-      const clash = rs.some((r, i) => r.box && rs.some((q, j) => j > i && q.box && overlaps(r.box, q.box)));
-      L.areaJoin = targetArea.id;
-      L.rule = { kind: 'join', group: { id: targetArea.id, name: targetArea.name, hue: targetArea.hue, color: targetArea.color }, moving: L.ids.map((_, i) => i) };
-      L.label = L.ids.length === 1 ? `Joins ${targetArea.name}` : `${L.ids.length} join ${targetArea.name}`;
-      L.ok = rs.length === L.ids.length && rs.every((r) => r.ok) && !clash;
-      L.home = false;
-      if (!L.ok) L.why = rs.map((r) => r.why).find(Boolean) || (clash ? 'They would stand on each other' : "Can't put it there");
-      return this.wake();
-    }
-
-    if (homeArea) {
-      // dragged off the area's ground: it stays in the area (the red ground says so); a drop changes nothing
-      L.why = `It stays in ${homeArea.name}`;
-      const d = [at[0] - L.grab[0], at[1] - L.grab[1]];
-      for (const id of L.ids) {
-        const f = L.foot[id];
-        if (f) L.res[id] = { spot: [f.spot[0] + d[0], f.spot[1] + d[1]], foot: f.foot, ok: false, why: L.why };
-      }
-      return this.wake();
-    }
-
+    // (anywhere else — an ordinary lot in any zone, the lawns round any lot, another area's ground, off its own
+    // area: a free place there, its project and group unchanged)
     const not = this.notTarget(h);
     if (not) { L.why = not; return this.wake(); }
     // on the ground: each of the set where it would land, the lead's offset kept
     const d = [at[0] - L.grab[0], at[1] - L.grab[1]]; // (the set keeps its arrangement: each moved as far)
     const skip = new Set(L.ids.map((x) => this.ents.get(x)).filter(Boolean));
-    const ctx = { ...this.siteCtx(false), skip };
+    const ctx = { ...this.siteCtx(false), plots: blocks, skip };
     for (const id of L.ids) {
       const e = this.ents.get(id);
       if (!e) continue;
-      // (its footprint's middle, carried as far as the pointer: theme.agentSiteAt wants where its middle would be)
+      // (its footprint's middle, carried as far as the pointer: theme.agentSiteAt wants where its middle would be;
+      // its own lot as the block to start from, the nearest free place on any block being the one it would take)
       const f = L.foot[id];
       const mid = f ? [f.spot[0] + f.foot / 2, f.spot[1] + f.foot / 2] : [e.gx + 0.5, e.gy + 0.5];
-      L.res[id] = theme.agentSiteAt(e, [mid[0] + d[0], mid[1] + d[1]], blocks, ctx);
+      L.res[id] = theme.agentSiteAt(e, [mid[0] + d[0], mid[1] + d[1]], blocks, { ...ctx, block: blocks.get?.(e.plotKey) || null });
     }
     const rs = L.ids.map((id) => L.res[id]).filter(Boolean);
     // all or nothing: each free, and none on another of the set (§9.6)
@@ -227,18 +192,9 @@ const lift = {
     L.ok = rs.length === L.ids.length && rs.every((r) => r.ok) && !clash;
     L.home = rs.length > 0 && rs.every((r) => r.here); // (over where it stands: no cue, a drop changes nothing)
     if (!L.ok && !L.home) {
-      L.why = this.otherLot(at, lead) || rs.map((r) => r.why).find(Boolean) || (clash ? 'They would stand on each other' : "Can't put it there");
+      L.why = rs.map((r) => r.why).find(Boolean) || (clash ? 'They would stand on each other' : "Can't put it there");
     }
     this.wake();
-  },
-
-  /** Over another project's lot (map point at), lifted from lead's: why it can't land there, or null. */
-  otherLot(at, lead) {
-    for (const p of this.plots.values()) {
-      if (p.key === lead.plotKey) continue;
-      if (at[0] >= p.ox && at[0] < p.ox + PLOT && at[1] >= p.oy && at[1] < p.oy + PLOT) return `That's another project's ${theme.copy?.lot || 'lot'}`;
-    }
-    return null;
   },
 
   /** The lifted set let go at (sx, sy): grouped, moved, or (on red) back where it was, silently. */
@@ -257,42 +213,48 @@ const lift = {
       this.hooks.onAreaMoved?.(lift.areaWhole, lift.areaSlot, was);
       return;
     }
-    if (lift.areaJoin) { // dropped on an area's ground: joins that group there
-      if (!lift.ok) return; // (red: back silently)
-      const target = this.areas?.get?.(lift.areaJoin);
-      if (!target) return;
-      const sites = {};
-      for (const id of lift.ids) {
-        const e = this.ents.get(id), r = lift.res[id];
-        if (!e?.a?.key || !r?.spot) continue;
-        sites[e.a.key] = [r.spot[0] - target.ox, r.spot[1] - target.oy];
-      }
-      this.hooks.onDropOnArea?.(lift.ids, target.id, sites);
-      return;
-    }
-    if (lift.areaMove) { // rearranged inside its own area
+    if (lift.areaMove) { // on its own area's ground: its members rearrange there; a lifted guest stands there free
       if (!lift.ok || lift.home) return; // (no-op or red: back silently)
       const area = this.areas?.get?.(lift.areaMove);
       if (!area) return;
-      const was = lift.ids.map((id) => {
+      const blocks = blocksOf(this);
+      const members = [], guests = [];
+      for (const id of lift.ids) {
+        const e = this.ents.get(id);
+        if (!e) continue;
+        (this.groupOfEnt?.(e)?.area?.id === area.id ? members : guests).push(id);
+      }
+      const was = members.map((id) => {
         const e = this.ents.get(id), key = e?.a?.key, site = key && area.sites?.[key];
         return [id, site ? [site[0], site[1]] : null];
       });
-      const blocks = blocksOf(this);
-      for (const id of lift.ids) {
+      for (const id of members) {
         const e = this.ents.get(id), r = lift.res[id];
-        if (!e || !r?.spot) continue;
-        theme.moveAgent(e, r.spot, blocks, area);
+        if (e && r?.spot) theme.moveAgent(e, r.spot, blocks, area);
+      }
+      const guestWas = guests.map((id) => [id, theme.agentPlaceOf?.(this.ents.get(id)) ?? null]);
+      for (const id of guests) {
+        const e = this.ents.get(id), r = lift.res[id];
+        if (e && r?.spot) theme.moveAgent(e, r.spot, blocks, area, { member: false, free: true });
       }
       delete area.newSites;
       this.layout({ refit: false });
-      this.hooks.onAreaRearranged?.(lift.ids, area.id, was);
+      if (members.length) this.hooks.onAreaRearranged?.(members, area.id, was);
+      if (guests.length) this.hooks.onMovedSet?.(guests, guestWas);
       return;
     }
     if (lift.target) return this.hooks.onDropOn?.(lift.ids, lift.target, lift.rule);
     if (!lift.ok) return; // (red: it goes home, no toast, §7.3)
+    const blocks = blocksOf(this);
     const was = lift.ids.map((id) => [id, theme.agentPlaceOf?.(this.ents.get(id)) ?? null]);
-    for (const id of lift.ids) theme.moveAgent(this.ents.get(id), lift.res[id].spot, this.plots);
+    for (const id of lift.ids) {
+      const e = this.ents.get(id), r = lift.res[id];
+      if (!e || !r?.spot) continue;
+      const host = r.block || null;
+      const ga = this.groupOfEnt?.(e)?.area || null;
+      const member = !!(host?.area && ga && ga.id === host.id);
+      theme.moveAgent(e, r.spot, blocks, host, { member, free: !member && (!!ga || (host && host.key !== e.plotKey)) });
+    }
     this.layout({ refit: false });
     this.hooks.onMovedSet?.(lift.ids, was);
   },
@@ -309,6 +271,11 @@ const lift = {
     this.lift = null;
     this.cv.dataset.cursor = this.hovered ? 'pointer' : 'default';
     this.wake();
+  },
+
+  /** Lets go of a chat's free-standing place (by its session key), so it walks back into its group's area. */
+  clearFreePlace(key) {
+    theme.clearFreePlace?.(key);
   },
 
   /** A move undone: each building of a set put back as it was (was: [[id, its place before]], from onMovedSet). */
@@ -390,7 +357,7 @@ const lift = {
   drawLiftWord(ctx) {
     const L = this.lift;
     if (!L) return;
-    const over = L.target || L.areaJoin;
+    const over = L.target;
     const word = over ? L.label : L.ok ? null : L.why;
     if (word) {
       const dpr = this.dpr || 1;
