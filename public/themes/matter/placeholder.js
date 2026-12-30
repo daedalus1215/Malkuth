@@ -6,7 +6,7 @@
 // call's float rises off it while it works. Headquarters, ways' traffic, river, zoning, country and rim stand in the
 // town and take no drawing here. The rails each real sheet is built inside are settled in #176: particles are the
 // idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
-import { iso, hash2, MONO } from '../../draw.js';
+import { iso, hash2, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
 
 const TAU = Math.PI * 2;
@@ -64,10 +64,25 @@ function particle(e, cat) {
   return { x, y: y - 24, g: TOOL_ICON[cat] || TOOL_ICON.other, c: FLOAT, font: `600 11px ${MONO}` };
 }
 
+/** Its name, picked out or under the pointer: two motes of one harness and model are told apart by this alone. */
+function drawOverlay(ctx, e, { x, y, vs, a, selected, hovered }) {
+  if (!selected && !hovered) return;
+  const name = trunc(a.title || a.name || a.id, 26);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = `600 10px ${MONO}`;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(6, 8, 16, 0.85)'; // (a dark ground for the name, over the medium)
+  ctx.strokeText(name, x, y + 14);
+  ctx.fillStyle = (STATE[vs] || STATE.idle).color;
+  ctx.fillText(name, x, y + 14);
+  ctx.restore();
+}
+
 /** Selection, hover and a lit group's rings, round the mote. */
-function drawRings(ctx, e, { x, y, selected, hovered, kin }) {
+function drawRings(ctx, e, { x, y, selected, hovered, kin, scale }) {
   const a0 = ctx.globalAlpha;
-  const cy = y - 9;
+  const cy = y - 9 * (scale || 1); // (the mote's pop-in: the rings rise with it, as drawAgent's mote does)
   ctx.save();
   if (kin) { // (a lit group: a ring in its colour)
     ctx.globalAlpha = a0 * 0.55;
@@ -137,6 +152,7 @@ export function matterSheet({ id, label, hint, favicon }) {
       emptyTitle: 'The field is still',
       canvasLabel: 'Isometric field of matter, agents adrift',
       agent: 'mote',
+      standing: 'its mote stays where it was left',
     },
     states: STATE,
     harness: HARNESS,
@@ -145,14 +161,13 @@ export function matterSheet({ id, label, hint, favicon }) {
     defaultBand: BANDS[0],
     ground: GROUND,
     roofColor: (hue) => [hue, 60, 62],
-    keeps: { railway: false, supply: false }, // (Town flow's two optional features: Matter keeps neither, for now)
     voices: {}, // (silent, until an era's build brings its voices)
     ambience: [],
     features: {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
-      building: { drawStation, drawAgent, noCutout: () => true },
-      // what it shows: a tool call's float, and the rings (no badges: the state lives in the mote)
-      shows: { particle, drawOverlay: noop, drawRings },
+      building: { drawStation, drawAgent, noCutout: () => true, keepsRested: true }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
+      // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)
+      shows: { particle, drawOverlay, drawRings },
       flag: {}, // (a group's mark: kept, not drawn, until an era draws it)
       area: {},
       headquarters: { drawBuilding: noop, drawSign: noop }, // (kept, not drawn)
