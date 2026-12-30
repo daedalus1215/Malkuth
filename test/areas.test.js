@@ -1,7 +1,7 @@
 // Areas (docs/specs/areas.md): a group's optional place on the map. Its record, shared slots, placement (on the
 // block and spilling onto the lawns), key-follow and forgetting; each Town sheet's drawing, Map key row and Park's
-// garden word; and the gestures: whole-area lift-and-drop, rearranging inside, joining on the ground, dragging off
-// staying in it, and clicking the sign or centrepiece for the group menu.
+// garden word; and the gestures: whole-area lift-and-drop, rearranging inside, dragging off to stand anywhere in
+// its group still, placing on an area's ground without joining, and clicking the sign or centrepiece for the group menu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -197,6 +197,7 @@ function areaWorld(t) {
   const b = mk('b', 'kb', 4.4, 2.55, 1, { areaKey: area.key });
   const c = mk('c', 'kc', -6.4, -6.55, 2);
   area.ents = [a, b];
+  w.plots.set('/p', { key: '/p', ox: -20, oy: 0, ents: [c] }); // (c's lot, off the area's ground)
   w.slotAt = (at, key) => {
     if (at[0] < 0) return { ok: false, why: 'Taken' };
     const own = at[0] === 0 && key === area.key;
@@ -205,7 +206,7 @@ function areaWorld(t) {
   w.hooks = {
     onAreaMoved: (...a) => w.calls.push(['areaMoved', ...a]),
     onAreaRearranged: (...a) => w.calls.push(['areaRearranged', ...a]),
-    onDropOnArea: (...a) => w.calls.push(['dropOnArea', ...a]),
+    onMovedSet: (...a) => w.calls.push(['moved', ...a]),
     onHover: () => {},
   };
   t.after(() => { /* (theme hooks untouched) */ });
@@ -237,7 +238,7 @@ test('gestures: lifting every standing member moves the whole area to a free cel
   void w.slotAt;
 });
 
-test('gestures: lifting some of an area rearranges inside it; dragging off stays in it; dropping on it joins', (t) => {
+test('gestures: lifting some of an area rearranges inside it; dragging off stands it anywhere, in its group still; dropping on an area places without joining', (t) => {
   const w = areaWorld(t);
   // one member of two: rearranges inside its area
   w.beginLift('a', 1, 1);
@@ -251,24 +252,36 @@ test('gestures: lifting some of an area rearranges inside it; dragging off stays
   assert.deepEqual(rear[2], 'g1');
   assert.deepEqual(rear[3], [['a', [1, 1]]], 'where it was, for Undo');
   assert.deepEqual(w.areas.get('g1').sites.ka.map((x) => Math.round(x * 10) / 10), [5.3, 3.2]);
-  // drag it off its area's ground: red, it stays in the area, no toast/change
-  const calls = w.calls.length;
+  // drag it off its area's ground onto a lot: it stands there on purpose, in its group still, its area place kept
+  const th = getTheme();
   w.beginLift('a', 1, 1);
-  w.liftTo(-5, -5);
-  assert.deepEqual([w.lift.ok, w.lift.why], [false, 'It stays in Launch']);
-  w.dropLift(-5, -5);
-  assert.equal(w.calls.length, calls, 'back silently, no toast');
-  // dropping a chat from its lot on the area's ground joins its group there
+  w.liftTo(-14.7, 0.8); // (/p's first slot, where the set would land)
+  assert.equal(w.lift.ok, true, 'green off the area, on /p');
+  w.dropLift(-14.7, 0.8);
+  const put = th.agentPlaceOf(w.ents.get('a'));
+  assert.deepEqual([put.lot, put.free], ['/p', true], 'kept on /p, free of the area');
+  assert.equal(th.agentFreeOf(w.ents.get('a')), true);
+  assert.equal(w.groupOfEnt(w.ents.get('a'))?.id, 'g1', 'still Launch\u2019s chat: its flag flies');
+  assert.deepEqual(w.areas.get('g1').sites.ka, [5.3, 3.2], 'its place in the area is kept, for coming back');
+  // dragged back onto its own area's ground it rearranges there again: the free hold lets go
+  w.beginLift('a', 1, 1);
+  w.liftTo(7.8, 3.2);
+  assert.equal(w.lift.ok, true);
+  w.dropLift(7.8, 3.2);
+  assert.deepEqual(w.areas.get('g1').sites.ka, [7.8, 3.2], 'rearranged in Launch');
+  assert.equal(th.agentFreeOf(w.ents.get('a')), false, 'no longer held out of the area');
+  // dropping a chat from its lot on the area's ground places it there without joining the group
   w.selected = null;
   w.group = null;
   w.beginLift('c', -7.1, -7.1);
   w.liftTo(6, 6);
-  assert.deepEqual([w.lift.areaJoin, w.lift.ok, w.lift.label], ['g1', true, 'Joins Launch']);
+  assert.equal(w.lift.ok, true, 'green on the area\u2019s ground');
   w.dropLift(6, 6);
-  const drop = w.calls.find(([k]) => k === 'dropOnArea');
-  assert.ok(drop, 'the drop joins and places it');
-  assert.deepEqual([drop[1], drop[2]], [['c'], 'g1']);
-  assert.ok(Array.isArray(drop[3].kc) && drop[3].kc[0] > 0 && drop[3].kc[1] > 0, 'its place on the area');
+  const guest = th.agentPlaceOf(w.ents.get('c'));
+  assert.deepEqual([guest.lot, guest.free], ['area:g1', true], 'kept on the area as a guest, free');
+  assert.equal(w.groupOfEnt(w.ents.get('c')), null, 'not in Launch');
+  assert.equal('kc' in w.areas.get('g1').sites, false, 'no place kept for it on the area');
+  assert.equal(w.calls.some(([k]) => k === 'dropOnArea'), false, 'nothing joins');
 });
 
 test('gestures: clicking or right-clicking an area’s sign or centrepiece opens its group menu at that point', () => {

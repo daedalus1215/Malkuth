@@ -69,7 +69,7 @@ Chats you've put together and named, kept on the server so they outlast a reload
 _Avoid_: picked out (several agents selected at once, for now), control group (a numbered pick-out of agents), set
 
 **Area**:
-The place on the map a Group is given; its members' buildings stand there whatever their folder. Park calls an area a *garden* (Park already uses "area" for a lot).
+The place on the map a Group is given; its members' buildings stand there whatever their folder, unless one is moved elsewhere on purpose — it stands where it was put, in its group still. Park calls an area a *garden* (Park already uses "area" for a lot).
 _Avoid_: district, quarter, ward, zone, spot
 
 **Prompt history**:

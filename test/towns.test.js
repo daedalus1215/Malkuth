@@ -29,10 +29,22 @@ test('towns: where a moved lot stands is kept, one lot to a spot', () => {
 });
 
 test('towns: where the park\'s rides were put; null puts one back in its slot', () => {
-  const t = mergeTowns(emptyTowns(), { rides: { 'claude:a': [12, 4], 'claude:b': [1.5, 2], 'claude:c': 'x' } }).towns;
-  assert.deepEqual(t.rides, { 'claude:a': [12, 4] }, 'only whole tiles go in');
+  const t = mergeTowns(emptyTowns(), { rides: { 'claude:a': [12, 4], 'claude:b': [1.5, 2], 'claude:c': 'x', 'claude:d': [3, 4, 1], 'claude:e': [3, 4, 2] } }).towns;
+  assert.deepEqual(t.rides, { 'claude:a': [12, 4], 'claude:d': [3, 4, 1] }, 'only whole tiles go in, with a free ride\u2019s 1');
   assert.equal(mergeTowns(t, { rides: { 'claude:a': [12, 4] } }).changed, false);
-  assert.deepEqual(mergeTowns(t, { rides: { 'claude:a': null } }).towns.rides, {});
+  assert.deepEqual(mergeTowns(t, { rides: { 'claude:d': [3, 4] } }).towns.rides['claude:d'], [3, 4], 'the 1 lets go');
+  assert.deepEqual(mergeTowns(t, { rides: { 'claude:a': null } }).towns.rides, { 'claude:d': [3, 4, 1] });
+});
+
+test('towns: where a building was put on purpose, on any block; free only as true', () => {
+  const t = mergeTowns(emptyTowns(), { sites: {
+    'claude:a': { lot: '/other', at: [1, 4], kind: 'brick', crown: 'dome', seed: 7, free: true },
+    'claude:b': { lot: '/p', at: [1, 4], kind: 'brick', free: false },
+    'claude:c': { lot: 'area:g1', at: [5.3, 0.7] },
+  } }).towns;
+  assert.deepEqual(t.sites['claude:a'], { lot: '/other', at: [1, 4], kind: 'brick', crown: 'dome', seed: 7, free: true });
+  assert.equal('claude:b' in t.sites, false, 'free as anything but true is no site');
+  assert.deepEqual(t.sites['claude:c'], { lot: 'area:g1', at: [5.3, 0.7] }, 'an area\u2019s block may host one');
 });
 
 test('towns: which attraction each park ride is; null puts it back', () => {

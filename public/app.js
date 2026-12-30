@@ -11,7 +11,7 @@ import { World, getTheme } from './world.js';
 import { THEMES, DEFAULT_THEME, themeId } from './themes/index.js';
 import { Console } from './console.js';
 import { Panel, setRowHook, rosterOrder } from './panel.js';
-import { rowHook, bindGroups, dropOnto, recordAreaSites, onAreaMoved, onAreaRearranged, dropOntoArea } from './app/groups.js';
+import { rowHook, bindGroups, dropOnto, recordAreaSites, onAreaMoved, onAreaRearranged } from './app/groups.js';
 import { $, load, save } from './app/util.js';
 import { loadAgentSections, loadHistoryAxis, loadFolds } from './app/sections.js';
 import { lookup } from './app/boxes.js';
@@ -182,10 +182,9 @@ const world = new World($('#world'), {
   onPlacing: () => renderBuildPick(),
   onPlaceFail: (why) => toast(why, true),
   onMoved: () => toast('Moved'),
-  // the building drag (docs/specs/chat-list.md §7–§9): dropped on another chat's building, the chats grouped; on its
-  // lot's ground, moved; either with a toast and Undo
+  // the building drag (docs/specs/chat-list.md §7–§9): dropped on another chat's building, the chats grouped; on
+  // any lot's ground or an area's, moved there; either with a toast and Undo
   onDropOn: (ids, target) => dropOnto(ids, target),
-  onDropOnArea: (ids, area, sites) => dropOntoArea(ids, area, sites),
   onAreaSites: (group, sites) => recordAreaSites(group, sites),
   onAreaRearranged: (ids, area, was) => onAreaRearranged(ids, area, was),
   onAreaMoved: (area, slot, oldSlot) => onAreaMoved(area, slot, oldSlot),

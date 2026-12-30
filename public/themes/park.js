@@ -16,8 +16,8 @@
 // The code is in themes/park/js/, a module per part of the park (each says what it is at its head); this is the
 // theme object the world sees, put together from them. (The tests import the modules they test.)
 import { GROUND, GROUND_GEN, setBounds, setGround, setGroundGen } from './park/js/map.js';
-import { adoptRides, syncRides, changeRide, AREA_CELL, stationAt, siteAt, placeSite,
-  drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, moveAgentToArea } from './park/js/placement.js';
+import { adoptRides, syncRides, changeRide, AREA_CELL, stationAt, siteAt, placeSite, placedOf,
+  drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, agentFreeOf, clearFreePlace, moveAgentToArea } from './park/js/placement.js';
 import { SCENERY, wall, adoptItems, syncItems, setTickets, tickets, catalog, cantBuild, TURNS, turnItem, placeItem,
   removeItem, itemInfo, runItem, parkItems, HIDE_ITEMS, showItems } from './park/js/items.js';
 import { railway } from './park/js/railway.js';
@@ -74,12 +74,15 @@ export default {
   siteAt,
   placeSite,
   drawGhost,
-  // the building drag and Move its ride (docs/specs/chat-list.md §9.3): its ride moved, kept as a ride put down is
+  // the building drag and Move its ride (docs/specs/chat-list.md §9.3): its ride moved, kept as a ride put down is;
+  // in its own garden it rearranges there, anywhere else (another garden included) it is put down free
   agentSiteAt,
-  moveAgent: (e, spot, plots, block = null) => (block?.area ? moveAgentToArea(e, spot, block) : placeSite(e, spot)),
+  moveAgent: (e, spot, plots, block = null, o = {}) => (block?.area && o.member !== false ? moveAgentToArea(e, spot, block) : placeSite(e, spot, { free: o.free ?? (placedOf(e)?.[2] === 1 || !!e.areaKey || !!block?.area) })),
   agentFootprint,
   agentPlaceOf,
   restoreAgentPlace,
+  agentFreeOf,
+  clearFreePlace,
   // what you've built (PARK.md: Your park)
   parkItems,
   drawAir,

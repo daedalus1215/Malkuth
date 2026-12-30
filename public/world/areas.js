@@ -1,15 +1,20 @@
 // Areas on the map: a group's fixed 10×10 block, its members' buildings standing there, its sign and centrepiece,
 // and moving the whole area to another cell. Kept apart from lots (world.groups holds the flags and group view); the
 // sheet draws the edge, centrepiece and sign through its area Core feature (theme.drawArea).
-import { PLOT, cellOf } from '../world.js';
+import { PLOT, cellOf, theme } from '../world.js';
 
 const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 const areas = {
-  /** The area a building stands in ({ key, id, name, hue, color, slot, ox, oy, sites, ents }), or null. */
+  /**
+   * The area a building stands in ({ key, id, name, hue, color, slot, ox, oy, sites, ents }), or null. A building
+   * put somewhere on purpose (theme.agentFreeOf) stands there, in its group still (its flag flies) but not in the
+   * area, until joining or giving the group an area lets go of that and it walks in.
+   */
   areaOfEnt(e) {
     const g = this.groupOfEnt?.(e);
-    return g?.area || null;
+    if (!g?.area || theme.agentFreeOf?.(e)) return null;
+    return g.area;
   },
 
   /** The area of group id, or null. */

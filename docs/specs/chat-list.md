@@ -342,11 +342,11 @@ From *Where a dragged building's place is kept* ([#45](https://github.com/daedal
 
 ### 9.1 Nothing new is kept
 
-A building dropped on empty ground within its lot is kept as the panel's *Move* keeps it today: a **Site** — the lot, an offset from the lot's corner, and the look it had — the same record that keeps a finished agent's tower standing, in the server's town (`lib/towns.js` `sites`, `public/townflow/placement.js` `moveTo`), so every page and sheet sees it. The lot's relayout goes round a site as it already does: a sited building stays put, newcomers take the stations round it, and a moved lot carries its sites with it.
+A building dropped on empty ground is kept as the panel's *Move* keeps it today: a **Site** — the block it stands on (its own lot's, another project's, or an area's), an offset from that block's corner, and the look that block's zone gives it — the same record that keeps a finished agent's tower standing, in the server's town (`lib/towns.js` `sites`, `public/townflow/placement.js` `moveTo`), so every page and sheet sees it. The blocks' relayout goes round a site wherever it stands: a sited building stays put, newcomers take the stations round it, and a moved block carries the sites on it. A site put on purpose outside the block its chat belongs to (its lot, or its group's area) is marked *free*, so it stands there even in a group with an area; joining such a group, or the group gaining an area, lets go of the mark and it walks in.
 
-### 9.2 Its own lot's ground only
+### 9.2 Any lot's ground, any zone
 
-A building goes anywhere on its own lot's block or the lawns round it. Another project's lot is not ground it can be placed on: a drop there goes back where it was lifted (or groups, landing on a building, §8). A drop that is neither a target nor a free place goes back too, with the reason as a toast. Changing a chat's lot stays the lot menu's *Join onto…*.
+A building goes anywhere on any lot's block or the lawns round any lot, in any zone, and on an area's ground — beside buildings of other projects and other groups, its own project and group unchanged (a drop on a building still groups, §8). A drop that is neither a target nor a free place goes back too, with the reason as a toast. Changing a chat's lot stays the lot menu's *Join onto…*; where its building stands is its own.
 
 ### 9.3 Placement is the flow's
 
@@ -362,7 +362,7 @@ A site is kept for good, as today. The 60-day clock stays the group's; a site go
 
 ### 9.6 Several together
 
-When the dragged building is part of the current selection (a box select, a control group, a group picked out from the list), every selected building on that lot lifts and drops with it, keeping their arrangement, each kept as its own site; selected buildings on other lots stay. **All or nothing**: if one has no free spot, the ghost shows it and the set goes back.
+When the dragged building is part of the current selection (a box select, a control group, a group picked out from the list), every selected building lifts and drops with it, on any lot, keeping their arrangement, each kept as its own site. **All or nothing**: if one has no free spot, the ghost shows it and the set goes back.
 
 ### 9.7 Undo, and the menu
 
@@ -443,9 +443,9 @@ From *The shortcut sheet and the lot and Build menus, now the chat menu and the 
 | Gesture | What it does |
 |---|---|
 | Click a building | select an agent |
-| Hold a building still | lift it: a ring fills under the pointer, then it rides with it; a selected one takes the selection on its lot too |
+| Hold a building still | lift it: a ring fills under the pointer, then it rides with it; a selected one takes the selection too |
 | Shift + click | add an agent (or a hall's agents) to the selection, or take it out |
-| Drop it on the ground | move it there: its own lot's ground only, anywhere else it goes back |
+| Drop it on the ground | move it there: any lot's ground or lawns, any zone, or an area's ground; where it can't go, it goes back |
 | Drop it on a building | group the two chats: join its group, or a new group of the two |
 | Esc or right-click while lifted | drop it back where it was |
 | Click a hall | select the lot's agents (again: the lot's menu) |
@@ -523,7 +523,7 @@ Every menu item is a verb and "it". The chat menu's title block, group submenu a
 - The **feed** (the chat's transcript view): its own effort, save for the fork and rollback §5.9 gives it.
 - **Nested groups**: not worth their folding rules.
 - An **order you set by dragging rows** within the list: it fights the state-then-recency sort.
-- **Moving a building onto another project's lot by dragging**: a lot is a folder, so a chat's lot changes only by the lot menu's *Join onto…*, and its building stays on its own lot's ground.
+- **Moving a building onto another project's lot by dragging** is in (§9.2): the building stands there, but the chat's lot is unchanged — a lot is a folder, so a chat's lot changes only by the lot menu's *Join onto…*.
 - **Room to arrange**: a lot that can be grown, or a project holding more than one lot. It changes the lot model every theme shares and the spec doesn't depend on it: its own effort when wanted.
 - A **box axis in History** while outposts don't feed History; numbered keys or a legend in History; hiding a History row.
 - **Grab-at-once** on the map, a Shift-drop out of a group, and merging two groups by a drag.

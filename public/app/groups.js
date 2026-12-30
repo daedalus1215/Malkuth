@@ -57,6 +57,13 @@ async function restoreSnapshots(snaps) {
   }
 }
 
+/** Chats (by session key) that joined a group with an area, or whose group gained one, walk in: a place they were
+ * put on purpose outside it lets go, and the world lays them out in the area. */
+function walkIntoArea(keys) {
+  for (const key of keys || []) if (key) world.clearFreePlace?.(key);
+  world.layout?.({ refit: false });
+}
+
 /** Records the places buildings took inside a group's area (as the world materialises them or a move keeps them). */
 function recordAreaSites(group, sites) {
   if (!group || !sites || !Object.keys(sites).length) return;
@@ -100,6 +107,7 @@ async function giveArea(group) {
   if (!g) return;
   const r = await send({ action: 'giveArea', group });
   if (!r) return;
+  walkIntoArea(g.members);
   const w = areaWord();
   toast(`${g.name} has ${areaArticle(w)} ${w}`, false, () => { send({ action: 'giveUpArea', group }); });
 }
@@ -112,8 +120,8 @@ async function giveUpArea(group) {
   const r = await send({ action: 'giveUpArea', group });
   if (!r) return;
   const w = areaWord();
-  toast(`${g.name} gave up its ${w}: its chats went home`, false, () => {
-    send({ action: 'giveArea', group, slot: snap.slot, sites: snap.sites });
+  toast(`${g.name} gave up its ${w}: its chats went home`, false, async () => {
+    if (await send({ action: 'giveArea', group, slot: snap.slot, sites: snap.sites })) walkIntoArea(g.members);
   });
 }
 
@@ -121,18 +129,6 @@ async function giveUpArea(group) {
 function moveAreaByClick(group) {
   const why = world.startMovingArea(group);
   toast(why || `Click a free cell for the ${areaWord()}: its chats and their places go with it · Esc or right-click to cancel`, !!why);
-}
-
-/** Chats dropped on an area's ground: they join its group there, at the places (sites: key → local [x, y]) they land. */
-async function dropOntoArea(ids, area, sites) {
-  const g = groups().find((x) => x.id === area);
-  const chats = ids.map(lookupAny);
-  if (!g || chats.some((a) => !a)) return;
-  const snaps = snapshotChats(ids);
-  if (!await send({ action: 'add', group: area, ids, ...(sites && Object.keys(sites).length ? { sites } : {}) })) return;
-  const name = (a) => a.title || a.name;
-  const said = ids.length === 1 ? `${name(chats[0])} joined ${g.name}` : `${ids.length} chats joined ${g.name}`;
-  toast(said, false, () => restoreSnapshots(snaps));
 }
 
 function onGroups(list) {
@@ -173,6 +169,7 @@ async function moveTo(id, group) {
   const snaps = touchesArea ? snapshotChats([id]) : null;
   const r = await send(group ? { action: 'add', group, ids: [id] } : { action: 'take', ids: [id] });
   if (!r) return;
+  if (to?.area) walkIntoArea([a.key]);
   const name = a.title || a.name;
   if (to?.area) toast(`${name} joined ${to.name}`, false, () => restoreSnapshots(snaps));
   else if (from?.area && !to) toast(`${name} went home`, false, () => restoreSnapshots(snaps));
@@ -195,6 +192,7 @@ async function moveAll(ids, group) {
   const snaps = touchesArea ? snapshotChats(ids) : null;
   const r = await send(group ? { action: 'add', group, ids } : { action: 'take', ids });
   if (!r) return;
+  if (to?.area) walkIntoArea(ids.map((x) => lookupAny(x)?.key));
   if (to?.area) toast(`${ids.length} chats joined ${to.name}`, false, () => restoreSnapshots(snaps));
   else if (!to && fromAreas.size === ids.length) toast(`${ids.length} chats went home`, false, () => restoreSnapshots(snaps));
   else if (!to && fromAreas.size) toast(`${ids.length} chats went home`, false, () => restoreSnapshots(snaps));
@@ -218,6 +216,7 @@ async function dropOnto(ids, target) {
   if (to) {
     const moving = ids.filter((id) => was.get(id) !== to.id);
     if (!moving.length || !await send({ action: 'add', group: to.id, ids: moving })) return;
+    if (to.area) walkIntoArea(moving.map((x) => lookupAny(x)?.key));
     const said = moving.length === 1 ? `${name(lookupAny(moving[0]))} joined ${to.name}` : `${moving.length} chats joined ${to.name}`;
     return toast(said, false, () => restoreSnapshots(snaps.filter((s) => moving.includes(s.id))));
   }
@@ -428,4 +427,4 @@ function bindGroups() {
 
 export { onGroups, rowHook, groupOf, groupNameHtml, groupButtonsHtml, renderGroupBar, frozen, any as anyGroups, bindGroups,
   makeGroup, moveTo, moveAll, breakUp, openGroup, openSideBySide, startRename, frameGroup, groups, dropOnto,
-  giveArea, giveUpArea, moveAreaByClick, onAreaMoved, onAreaRearranged, dropOntoArea, recordAreaSites };
+  giveArea, giveUpArea, moveAreaByClick, onAreaMoved, onAreaRearranged, recordAreaSites };

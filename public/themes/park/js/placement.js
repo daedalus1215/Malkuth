@@ -17,8 +17,9 @@ import { bandOf } from './carry.js';
 // slots clear of it, and past those go round the area's outside.
 
 // The top corner of each chat's ride where you've put it (Move ride, or placing a new chat's), by its session key, in
-// tiles on the map. Kept on the server with the town (lib/towns.js: rides), so every page has the same park, and in
-// the browser for a page that opens before the server's is in.
+// tiles on the map — with a third 1 when it was put there on purpose outside its group's garden, as a town site's
+// free (it stands there even in a group with a garden, until it walks in). Kept on the server with the town
+// (lib/towns.js: rides), so every page has the same park, and in the browser for a page that opens before the server's is in.
 const PLACED_STORE = 'malkuth.park.rides';
 const PLACED = new Map((() => { try { return Object.entries(JSON.parse(localStorage.getItem(PLACED_STORE)) || {}); } catch { return []; } })());
 const keepPlaced = () => { try { localStorage.setItem(PLACED_STORE, JSON.stringify(Object.fromEntries(PLACED))); } catch { /* no storage */ } };
@@ -39,7 +40,7 @@ function adopt(mine, theirs, ok) {
 /** Where the rides stand ({ key: [x, y] }) and which each is ({ key: kind }) as the server has them. */
 function adoptRides(rides, kinds) {
   if (!rides || typeof rides !== 'object') return false;
-  const moved = adopt(PLACED, rides, (v) => Array.isArray(v) && v.length === 2);
+  const moved = adopt(PLACED, rides, (v) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && v[2] === 1)));
   const swapped = adopt(KINDS, kinds, (v) => typeof v === 'string');
   keepPlaced();
   keepKinds();
@@ -91,6 +92,7 @@ const built = (box) => !!clash(box);
 function placedRides(e, plots) {
   const out = [];
   for (const q of plots?.values?.() || []) {
+    if (q.area) continue; // (a ride standing in a garden: its old put-down place is empty ground here)
     for (const o of q.ents || []) {
       if (o === e || o.station == null || o.gone != null) continue;
       const put = o.a?.key ? PLACED.get(o.a.key) : HELD.get(o.id);
@@ -231,14 +233,26 @@ function siteAt(e, at, ctx) {
   return { spot, ok: true };
 }
 
-/** Puts e's ride at spot (its top corner); the world lays the park out again. */
-function placeSite(e, spot) {
+/** Puts e's ride at spot (its top corner), free (on purpose outside its garden) if o.free; the world lays the park out again. */
+function placeSite(e, spot, o = {}) {
   if (!e?.a) return false;
   if (!e.a.key) { HELD.set(e.id, spot); return true; } // (no session yet: held, by the agent, till there is)
-  PLACED.set(e.a.key, spot);
+  const put = o?.free === true ? [spot[0], spot[1], 1] : [spot[0], spot[1]];
+  PLACED.set(e.a.key, put);
   keepPlaced();
-  RIDE_SINK?.({ rides: { [e.a.key]: spot } });
+  RIDE_SINK?.({ rides: { [e.a.key]: put } });
   return true;
+}
+/** Whether e's ride was put somewhere on purpose (a free place), standing there even in a group with a garden. */
+const agentFreeOf = (e) => placedOf(e)?.[2] === 1;
+/** Lets go of a ride's free hold (it joined a group with a garden, or the group gained one: it walks in, its old place kept). */
+function clearFreePlace(key) {
+  const put = key && PLACED.get(key);
+  if (!put || put[2] !== 1) return;
+  const spot = [put[0], put[1]];
+  PLACED.set(key, spot);
+  keepPlaced();
+  RIDE_SINK?.({ rides: { [key]: spot } });
 }
 
 // ---------- the building drag (docs/specs/chat-list.md §9.3): the chat's ride moved, kept here as a ride put down is ----------
@@ -251,7 +265,7 @@ const agentFootprint = (e) => { const [cx, cy] = rideAt(e); return { spot: [cx -
  * rest of a set lifted with it) }.
  */
 function agentSiteAt(e, at, plots, o = {}) {
-  if (o.block?.area || (e?.areaKey && plots?.get?.(e.areaKey))) { // (a ride dragged within its area's ground)
+  if (o.block?.area) { // (a ride dragged within its area's ground, its own garden passed as the block)
     const p = o.block?.area ? o.block : plots.get(e.areaKey);
     const spot = [Math.round(at[0] - 1.5), Math.round(at[1] - 1.5)];
     if (!p) return { spot, ok: false, why: 'Too far from its area', foot: 3 };
@@ -270,8 +284,8 @@ function agentSiteAt(e, at, plots, o = {}) {
   const here = r.ok && Math.hypot(r.spot[0] - x, r.spot[1] - y) < 1; // (a ride on its slot stands between the tiles)
   return { ...r, ...(here ? { ok: false, why: 'It stands there already', here } : {}), foot: 3, box: takes(r.spot) };
 }
-/** What keeps e's ride where it is (where it was put, or null: its slot), to put back with restoreAgentPlace. */
-const agentPlaceOf = (e) => (e?.a?.key && !e.areaKey && PLACED.get(e.a.key)?.slice()) || null;
+/** What keeps e's ride where it is (where it was put, marker and all, or null: its slot), to put back with restoreAgentPlace. */
+const agentPlaceOf = (e) => (e?.a?.key && PLACED.get(e.a.key)?.slice()) || null;
 /** A move undone: e's ride back where it was put, or (none) on its slot again. */
 function restoreAgentPlace(e, place) {
   const key = e?.a?.key;
@@ -311,6 +325,7 @@ function moveAgentToArea(e, corner, p) {
   const local = [corner[0] - p.ox, corner[1] - p.oy];
   p.sites[key] = local;
   (p.newSites ||= {})[key] = local;
+  clearFreePlace(key); // (back in the garden: a free ride place no longer holds it out)
   return true;
 }
 
@@ -338,4 +353,4 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
 }
 
 export { PLACED, keepPlaced, KINDS, RIDE_SINK, adoptRides, syncRides, changeRide, HELD, placedOf, AREA_CELL, freeSlot,
-  stationAt, takes, overlaps, siteAt, placeSite, drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, moveAgentToArea };
+  stationAt, takes, overlaps, siteAt, placeSite, drawGhost, agentFootprint, agentSiteAt, agentPlaceOf, restoreAgentPlace, agentFreeOf, clearFreePlace, moveAgentToArea };
