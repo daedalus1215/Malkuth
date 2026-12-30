@@ -3,8 +3,9 @@
 import park from './park.js';
 import city from './city.js';
 import asia from './asia.js';
+import matter from './matter.js';
 
-export const THEMES = { park, city, asia };
+export const THEMES = { park, city, asia, matter };
 export const DEFAULT_THEME = 'city';
 
 /** Old theme ids still taken (kept as malkuth.theme, or ?theme=): Japan is Asia now (docs/specs/eras.md §3.1). */
