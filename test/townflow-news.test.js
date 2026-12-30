@@ -168,8 +168,8 @@ test('Sengoku\'s headlines: its turret\'s tiers, its ward and landmarks, awaitin
 });
 
 test('a Town-flow theme has the news (and the Options\' toggle); Park has none', () => {
-  for (const id of ['city', 'asia']) assert.equal(typeof THEMES[id].news, 'function', id);
-  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'asia'].includes(id)) assert.equal(t.news, undefined, id);
+  for (const id of ['city', 'asia', 'matter']) assert.equal(typeof THEMES[id].news, 'function', id);
+  for (const [id, t] of Object.entries(THEMES)) if (!['city', 'asia', 'matter'].includes(id)) assert.equal(t.news, undefined, id);
 });
 
 test('the theme\'s news: the town pulse heard by the flow, the headline in the worn sheet\'s words', () => {

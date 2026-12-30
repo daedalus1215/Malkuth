@@ -1228,6 +1228,20 @@ body.dense-details .panel .p-alerts { display: none !important; }
   --accent: #8f6218;
 }
 
+/* Matter: the panels stay dark for reading too, in the dark of the scales, with a cold light for the lines and
+   accent — motes lit against the medium (its own family's light-panel rule below: Matter is not City's light panel) */
+:root[data-theme="matter"] {
+  --bg: #070a14;
+  --glass: rgba(12, 16, 30, 0.9);
+  --glass-strong: rgba(14, 18, 34, 0.96);
+  --line: rgba(122, 208, 255, 0.2);
+  --line-strong: rgba(122, 208, 255, 0.48);
+  --text: #e8ecf5;
+  --muted: #9aa4bc;
+  --dim: #67708a;
+  --accent: #7ad0ff;
+}
+
 /* Theme park: the panels stay dark for reading, in a deep fairground navy with candy-stripe red and gold for the lines */
 :root[data-theme="park"] {
   --bg: #6fb6ea;
@@ -1414,6 +1428,21 @@ body.dense-details .panel .p-alerts { display: none !important; }
   --line-strong: rgba(150, 108, 10, 0.5);
   --accent: #e9ad12;
 }
+/* Matter's own family rule: the panels stay dark and glowing under the light look too — motes are read against
+   the dark, so Matter never takes the paper (nor City's concrete); its lines and accent keep their cold light */
+:root[data-look="light"][data-family="matter"] :is(#hud, #roster, #box-rail, .panel, #launch, #options, #keys-sheet, #tooltip, #lot-pop, #toast, #banner, #build-pick, #panel-menu, #drawer) {
+  --glass: rgba(12, 16, 30, 0.92);
+  --glass-strong: rgba(14, 18, 34, 0.97);
+  --text: #e8ecf5;
+  --muted: #9aa4bc;
+  --dim: #67708a;
+  --line: rgba(122, 208, 255, 0.24);
+  --line-strong: rgba(122, 208, 255, 0.52);
+  --accent: #7ad0ff;
+}
+/* and its selects kept dark with the panels they sit in, where the light look would paint them paper */
+:root[data-look="light"][data-family="matter"] :is(#hud, #options, #launch) select { color-scheme: dark; }
+:root[data-look="light"][data-family="matter"] :is(#hud, #options, #launch) select :is(option, optgroup) { background-color: #10152a; color: #e8ecf5; }
 /* the open lists of the selects drawn light (the browser paints them itself) */
 :root[data-look="light"] :is(#hud, #options, #launch) select { color-scheme: light; }
 :root[data-look="light"] :is(#hud, #options, #launch) select :is(option, optgroup) { background-color: #ffffff; color: #1b2030; }
