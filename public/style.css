@@ -1439,10 +1439,22 @@ body.dense-details .panel .p-alerts { display: none !important; }
   --line: rgba(122, 208, 255, 0.24);
   --line-strong: rgba(122, 208, 255, 0.52);
   --accent: #7ad0ff;
+  /* and the light look's rest of the panel vars back to their dark ones: the panels stay dark glass, so the fills,
+     the fields and the state colours keep their dark-ground values, and the UA paints its own dark too */
+  --hi: rgba(255, 255, 255, 0.04);
+  --hi-strong: rgba(255, 255, 255, 0.08);
+  --field: rgba(0, 0, 0, 0.3);
+  --tool: #4fd3ff;
+  --blocked: #ff8a3d;
+  --done: #ffd34d;
+  --error: #ff5f6d;
+  color-scheme: dark;
 }
 /* and its selects kept dark with the panels they sit in, where the light look would paint them paper */
 :root[data-look="light"][data-family="matter"] :is(#hud, #options, #launch) select { color-scheme: dark; }
 :root[data-look="light"][data-family="matter"] :is(#hud, #options, #launch) select :is(option, optgroup) { background-color: #10152a; color: #e8ecf5; }
+/* and its date input too: the light look would paint its controls light on the dark panel */
+:root[data-look="light"][data-family="matter"] #d-date { color-scheme: dark; }
 /* the open lists of the selects drawn light (the browser paints them itself) */
 :root[data-look="light"] :is(#hud, #options, #launch) select { color-scheme: light; }
 :root[data-look="light"] :is(#hud, #options, #launch) select :is(option, optgroup) { background-color: #ffffff; color: #1b2030; }

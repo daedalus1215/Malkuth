@@ -54,7 +54,7 @@ const pieces = {
     ctx.save();
     ctx.globalAlpha = fade;
     const kin = this.kinOf(e); // (the rest of a lit group: a lesser ring in its colour)
-    drawSprite(ctx, x, y, o, () => theme.drawRings(ctx, e, { vs, t: this.t, x, y, selected, hovered, kin }));
+    drawSprite(ctx, x, y, o, () => theme.drawRings(ctx, e, { vs, t: this.t, x, y, selected, hovered, kin, scale: pop }));
     // its subagents: a theme's own (Park's, under Field guide), else small copies of it beside it
     const own = !!theme.drawMinions && (a.subagents || []).length > 0;
     if (own) theme.drawMinions(ctx, e, { t: this.t, pop, band: modelColor(a.model), subs: a.subagents });
