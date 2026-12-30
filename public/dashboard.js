@@ -19,15 +19,33 @@ const colorOf = (i) => PALETTE[i % PALETTE.length];
 const params = new URLSearchParams(location.search);
 const daysWanted = [7, 30, 90].includes(Number(params.get('days'))) ? Number(params.get('days')) : 30;
 const endWanted = params.get('end') || '';
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+let dayDate = isDate(params.get('date')) ? params.get('date') : (isDate(endWanted) ? endWanted : '');
+let todayDate = '';
 for (const b of document.querySelectorAll('.ranges button')) {
   const on = Number(b.dataset.days) === daysWanted;
   b.classList.toggle('on', on);
   b.addEventListener('click', () => {
     const q = new URLSearchParams({ days: b.dataset.days });
     if (endWanted) q.set('end', endWanted);
+    if (dayDate) q.set('date', dayDate);
     location.search = q.toString();
   });
 }
+
+const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const colorOfName = (name) => {
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 33 + ch.codePointAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+};
+const barRow = (label, ms, max, color, tip) => {
+  const pct = Math.round((100 * (ms || 0)) / Math.max(1, max || 0));
+  return `<div class="dtotal" title="${esc(tip || `${label}: ${duration(ms)}`)}">`
+    + `<span class="name" style="color:${color}">${esc(label)}</span>`
+    + `<span class="track"><span class="fill" style="width:${pct}%;background:${color}"></span></span>`
+    + `<span class="t">${duration(ms)}</span></div>`;
+};
 
 const deltaText = (cur, prev) => {
   if (!prev && !cur) return '';
@@ -103,12 +121,120 @@ function renderBreakdown(el, title, rows) {
 function renderDaily(m) {
   $('#daily').innerHTML = table(
     [['Day'], ['Agent time', 1], ['Wall', 1], ['Sessions', 1], ['Prompts', 1], ['Tool calls', 1], ['Git', 1], ['Links', 1], ['Under a minute', 1]],
-    m.daily.map((d) => `<tr${d.date === m.today ? ' style="background:rgba(143,180,255,0.07)"' : ''}><td>${esc(shortDay(d.date))}${d.date === m.today ? ' · today' : ''}</td>`
+    m.daily.map((d) => `<tr data-date="${d.date}"${d.date === m.today ? ' style="background:rgba(143,180,255,0.07)"' : ''}><td><button type="button" class="day-link" data-date="${d.date}">${esc(shortDay(d.date))}</button>${d.date === m.today ? ' · today' : ''}</td>`
       + `<td class="num">${duration(d.agentMs)}</td><td class="num">${duration(d.wallMs)}</td><td class="num">${num(d.sessions)}</td>`
       + `<td class="num">${num(d.prompts)}</td><td class="num">${num(d.toolCalls)}</td><td class="num">${num(d.actions)}</td>`
       + `<td class="num">${num(d.links)}</td><td class="num">${num(d.underMinute)}</td></tr>`),
     'No days.');
 }
+
+/** The selected day, in the style of enoch's day panel: project/group bars, then sessions with times and lengths. */
+function renderDayView(day) {
+  const err = $('#day-error');
+  if (day?.error) {
+    err.hidden = false;
+    err.textContent = day.error;
+    $('#day-sum').textContent = '';
+    $('#day-projects').innerHTML = '';
+    $('#day-groups').innerHTML = '';
+    $('#day-sessions').innerHTML = '';
+    return;
+  }
+  err.hidden = true;
+  $('#day-date').value = day.date;
+  const today = day.today || todayDate || day.date;
+  $('#day-date').max = today;
+  $('#day-next').disabled = day.date >= today;
+  const t = day.totals || { sessions: 0, projects: 0, agentMs: 0, wallMs: 0 };
+  const title = parseDay(day.date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  $('#day-sum').innerHTML = `${esc(title)}${day.date === today ? ' · today' : ''} · <b>${duration(t.agentMs)}</b> agent time`
+    + ` <span title="At least one agent working">· ${duration(t.wallMs)} wall</span>`
+    + ` · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${t.projects} project${t.projects === 1 ? '' : 's'}`;
+
+  const projects = day.projects || [];
+  const pmax = Math.max(1, ...projects.map((p) => p.agentMs || 0));
+  $('#day-projects').innerHTML = projects.length
+    ? projects.map((p) => barRow(p.project, p.agentMs, pmax, colorOfName(p.project),
+      `${p.cwd || p.project} · ${duration(p.agentMs)} agent time · wall ${duration(p.wallMs)} · ${p.sessions?.length || 0} sessions`)).join('')
+    : '<div class="empty">No project time.</div>';
+
+  const byGroup = new Map();
+  for (const s of day.sessions || []) {
+    const key = s.group || 'No group';
+    const g = byGroup.get(key) || { label: key, ms: 0, sessions: 0, hue: s.groupHue };
+    g.ms += s.activeMs || 0;
+    g.sessions++;
+    if (g.hue == null && s.groupHue != null) g.hue = s.groupHue;
+    byGroup.set(key, g);
+  }
+  const groups = [...byGroup.values()].sort((a, b) => b.ms - a.ms || a.label.localeCompare(b.label));
+  const gmax = Math.max(1, ...groups.map((g) => g.ms));
+  $('#day-groups').innerHTML = groups.length
+    ? groups.map((g) => barRow(g.label, g.ms, gmax,
+      g.hue != null ? `hsl(${g.hue} 65% 65%)` : 'var(--muted)',
+      `${g.label} · ${duration(g.ms)} · ${g.sessions} session${g.sessions === 1 ? '' : 's'}`)).join('')
+    : '<div class="empty">No sessions that day.</div>';
+
+  const sessions = [...(day.sessions || [])].sort((a, b) => a.first - b.first);
+  $('#day-sessions').innerHTML = sessions.length ? sessions.map((s) => {
+    const project = s.project || s.cwd || '(no project)';
+    const color = colorOfName(project);
+    const prompts = (s.turns || []).filter((x) => x.prompt).length;
+    const title = s.title || s.name || s.sessionId || project;
+    const range = `${hhmm(s.first)}–${hhmm(s.last)}`;
+    const meta = [`<span class="ds-proj" style="color:${color}">${esc(project)}</span>`];
+    if (s.group) meta.push(Number.isFinite(s.groupHue)
+      ? `<span class="gchip" style="--gh:${s.groupHue}">${esc(s.group)}</span>`
+      : `<span class="gchip nohue">${esc(s.group)}</span>`);
+    const model = [s.harness, s.model].filter(Boolean).join(' · ');
+    if (model) meta.push(`<span>${esc(model)}</span>`);
+    if (prompts) meta.push(`<span>${prompts} prompt${prompts === 1 ? '' : 's'}</span>`);
+    const tip = [title, `${project}${s.cwd ? ` (${s.cwd})` : ''}`, s.group ? `Group: ${s.group}` : '',
+      s.branch ? `branch ${s.branch}` : '', `${range} · ${duration(s.activeMs)} working`, s.outcome ? `ended: ${s.outcome}` : '']
+      .filter(Boolean).join('\n');
+    return `<li class="dsess" title="${esc(tip)}"><span class="ds-time">${range}</span>`
+      + `<span class="ds-body"><span class="ds-title" style="color:${color}">${esc(title)}</span>`
+      + `<span class="ds-meta">${meta.join('')}</span></span>`
+      + `<span class="ds-dur" title="Working time">${duration(s.activeMs)}</span></li>`;
+  }).join('') : '<li class="empty">No agent sessions that day.</li>';
+}
+
+let dayToken = 0;
+async function loadDay(date) {
+  const token = ++dayToken;
+  const q = new URLSearchParams();
+  if (date) q.set('date', date);
+  $('#day-sum').textContent = 'Reading that day…';
+  try {
+    const res = await fetch(`/api/day?${q}`);
+    const j = await res.json();
+    if (token !== dayToken) return;
+    if (!j.ok) throw new Error(j.error || 'Could not read that day');
+    dayDate = j.date;
+    const url = new URL(location.href);
+    url.searchParams.set('date', j.date);
+    history.replaceState(null, '', url);
+    renderDayView(j);
+  } catch (e) {
+    if (token !== dayToken) return;
+    renderDayView({ error: e.message || 'Could not read that day' });
+  }
+}
+
+$('#day-prev').addEventListener('click', () => { if (dayDate) loadDay(shiftDay(dayDate, -1)); });
+$('#day-next').addEventListener('click', () => {
+  if (!dayDate) return;
+  const next = shiftDay(dayDate, 1);
+  if (!todayDate || next <= todayDate) loadDay(next);
+});
+$('#day-date').addEventListener('change', (e) => { if (e.target.value) loadDay(e.target.value); });
+$('#day-today').addEventListener('click', () => { if (todayDate) loadDay(todayDate); });
+$('#daily').addEventListener('click', (e) => {
+  const row = e.target.closest('tr[data-date]');
+  if (!row) return;
+  loadDay(row.dataset.date);
+  $('#day-view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 const TOOL_ORDER = ['edit', 'shell', 'read', 'search', 'web', 'agent', 'plan', 'ask', 'other'];
 function renderTools(m) {
@@ -140,13 +266,17 @@ async function main() {
       + `<div class="card"><div class="label">Git actions by kind</div><div class="value" style="font-size:15px;padding-top:5px">`
       + `${num(m.actionKinds.commits)} commits · ${num(m.actionKinds.pushes)} pushes · ${num(m.actionKinds.github)} GitHub</div>`
       + `<div class="delta">${deltaText(m.actions, prev?.actions || 0)}${prev ? ` (was ${num(kinds.commits)} / ${num(kinds.pushes)} / ${num(kinds.github)})` : ''}</div></div>`;
+    todayDate = m.today;
+    if (!dayDate || dayDate > todayDate) dayDate = todayDate;
     renderChart(m);
     renderProjects(m);
+    renderBreakdown($('#by-group'), 'Group', m.byGroup || []);
     renderBreakdown($('#by-harness'), 'Harness', m.byHarness);
     renderBreakdown($('#by-model'), 'Model', m.byModel);
     renderBreakdown($('#by-box'), 'Box', m.byBox);
     renderTools(m);
     renderDaily(m);
+    loadDay(dayDate);
   } catch (e) {
     const el = $('#error');
     el.hidden = false;

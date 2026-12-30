@@ -57,5 +57,45 @@ td.num, th.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
 .chip b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.day-panel { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; }
+.day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.day-head h2 { margin: 0; }
+.day-nav { display: inline-flex; align-items: center; gap: 4px; }
+.day-nav button { font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--muted); padding: 3px 8px; cursor: pointer; }
+.day-nav button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.day-nav button:disabled { opacity: 0.4; cursor: default; }
+#day-date { background: rgba(255, 255, 255, 0.03); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 3px 7px; font: inherit; color-scheme: dark; }
+.day-sum { margin-left: auto; font-size: 12px; text-align: right; }
+.day-sum b { color: var(--text); }
+.day-grid { display: grid; grid-template-columns: minmax(220px, 310px) minmax(0, 1fr); gap: 22px; margin-top: 12px; }
+.day-panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 6px; }
+.day-totals h3:not(:first-child) { margin-top: 16px; }
+.dtotal { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(40px, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+.dtotal .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtotal .track { display: block; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.dtotal .fill { display: block; height: 100%; border-radius: 4px; opacity: 0.85; }
+.dtotal .t { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11px; }
+.dsessions { list-style: none; margin: 0; padding: 0; }
+.dsess { display: grid; grid-template-columns: 98px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.dsess:last-child { border-bottom: 0; }
+.ds-time { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ds-body { min-width: 0; }
+.ds-title { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.ds-proj { color: var(--muted); }
+.gchip { display: inline-block; border: 1px solid hsl(var(--gh) 55% 62% / 0.65); background: hsl(var(--gh) 55% 55% / 0.16); color: hsl(var(--gh) 70% 74%); border-radius: 999px; padding: 0 7px; font-size: 10px; line-height: 16px; }
+/* A group without a hue renders muted, matching its bar in By group. */
+.gchip.nohue { border-color: var(--line-strong); background: var(--panel); color: var(--muted); }
+.ds-dur { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.day-link { all: unset; cursor: pointer; color: var(--accent); }
+.day-link:hover { text-decoration: underline; }
+tr[data-date] { cursor: pointer; }
+tr[data-date]:hover { background: rgba(255, 255, 255, 0.035); }
+@media (max-width: 720px) {
+  .day-grid { grid-template-columns: 1fr; }
+  .day-sum { margin-left: 0; text-align: left; width: 100%; }
+  .dsess { grid-template-columns: 1fr auto; }
+  .ds-time { grid-column: 1 / -1; }
+}
 footer { margin-top: 32px; font-size: 12px; max-width: 760px; }
 .empty { color: var(--muted); padding: 10px 2px; }
