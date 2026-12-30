@@ -183,7 +183,9 @@ function renderDayView(day) {
     const title = s.title || s.name || s.sessionId || project;
     const range = `${hhmm(s.first)}–${hhmm(s.last)}`;
     const meta = [`<span class="ds-proj" style="color:${color}">${esc(project)}</span>`];
-    if (s.group) meta.push(`<span class="gchip" style="--gh:${Number.isFinite(s.groupHue) ? s.groupHue : 270}">${esc(s.group)}</span>`);
+    if (s.group) meta.push(Number.isFinite(s.groupHue)
+      ? `<span class="gchip" style="--gh:${s.groupHue}">${esc(s.group)}</span>`
+      : `<span class="gchip nohue">${esc(s.group)}</span>`);
     const model = [s.harness, s.model].filter(Boolean).join(' · ');
     if (model) meta.push(`<span>${esc(model)}</span>`);
     if (prompts) meta.push(`<span>${prompts} prompt${prompts === 1 ? '' : 's'}</span>`);

@@ -83,7 +83,9 @@ td.num, th.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .ds-title { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .ds-proj { color: var(--muted); }
-.gchip { display: inline-block; border: 1px solid hsl(var(--gh, 270) 55% 62% / 0.65); background: hsl(var(--gh, 270) 55% 55% / 0.16); color: hsl(var(--gh, 270) 70% 74%); border-radius: 999px; padding: 0 7px; font-size: 10px; line-height: 16px; }
+.gchip { display: inline-block; border: 1px solid hsl(var(--gh) 55% 62% / 0.65); background: hsl(var(--gh) 55% 55% / 0.16); color: hsl(var(--gh) 70% 74%); border-radius: 999px; padding: 0 7px; font-size: 10px; line-height: 16px; }
+/* A group without a hue renders muted, matching its bar in By group. */
+.gchip.nohue { border-color: var(--line-strong); background: var(--panel); color: var(--muted); }
 .ds-dur { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .day-link { all: unset; cursor: pointer; color: var(--accent); }
 .day-link:hover { text-decoration: underline; }
