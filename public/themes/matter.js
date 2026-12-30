@@ -1,0 +1,41 @@
+// Matter (#174, #170): a Town-flow theme whose eras are scales of matter rather than periods of history — the same
+// town worn as Dust, Cells and Atoms, each a whole sheet through the era machinery (eras.js, docs/specs/eras.md,
+// ADR 0001). The picker's era row becomes a magnification: you do not travel through time, you travel into matter,
+// so the row reads Scale (sheetChoice), not Era. Its own theme with its own dark, glowing chrome (data-theme
+// "matter", its own light-panel rule in style.css — Matter is not City's light panel). The sheets are placeholders
+// until #171–#173 land (matter/placeholder.js); the rails they are built inside are settled in #176: particles are
+// the idiom, anchors are the law; the ground is the scale's medium; growth reads in steps; zoomed out, motes
+// condense into their anchor's drift.
+import { eraTheme } from './eras.js';
+import { matterSheet } from './matter/placeholder.js';
+
+// one mark for the theme until an era brings its own: a mote lit in the dark, grit around it
+const FAVICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
+  + "<rect x='2' y='2' width='60' height='60' rx='12' fill='%230a0e1c'/>"
+  + "<circle cx='20' cy='42' r='1.6' fill='%23566080'/><circle cx='45' cy='22' r='1.4' fill='%23566080'/>"
+  + "<circle cx='36' cy='48' r='1.2' fill='%23475070'/><circle cx='16' cy='24' r='1.1' fill='%23475070'/>"
+  + "<circle cx='32' cy='31' r='7.5' fill='%237ad0ff' opacity='0.22'/>"
+  + "<circle cx='32' cy='31' r='4.4' fill='none' stroke='%23ffd166' stroke-width='1.2' opacity='0.7'/>"
+  + "<circle cx='32' cy='31' r='2.6' fill='%23bfe6ff'/>"
+  + '</svg>';
+
+const DUST = matterSheet({ id: 'matter.dust', label: 'Dust', hint: 'the coarsest scale', favicon: FAVICON });
+const CELLS = matterSheet({ id: 'matter.cells', label: 'Cells', hint: 'the living scale', favicon: FAVICON });
+const ATOMS = matterSheet({ id: 'matter.atoms', label: 'Atoms', hint: 'the deepest scale', favicon: FAVICON });
+
+export default eraTheme({
+  id: 'matter',
+  label: 'Matter',
+  description: 'The same town, magnified into matter — dust, cells, atoms',
+  family: 'matter', // (its own light-panel rule: dark and glowing, not City's paper — style.css)
+  eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
+    { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },
+    { id: 'cells', sheet: CELLS, hint: 'the living scale' },
+    { id: 'atoms', sheet: ATOMS, hint: 'the deepest scale' },
+  ],
+  defaultEra: 'dust',
+  own: () => ({
+    // the Options row's word: these eras are scales, not periods (#174)
+    sheetChoice: { label: 'Scale', aria: 'Scale: how far into the matter the town is drawn' },
+  }),
+});
