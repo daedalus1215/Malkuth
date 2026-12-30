@@ -87,7 +87,7 @@ const layout = {
       p.cols = Math.min(maxStation + 1, PER_ROW);
       for (const e of visible) {
         // a theme that lays its own stations out (theme.stationAt: the park's rides are 3 x 3), else rows of desks
-        const own = theme.stationAt?.(e.station, e, p, plots); // (all the areas: one past its own room goes round it)
+        const own = theme.stationAt?.(e.station, e, p, blocks); // (all the blocks: one past its own room goes round it, and a building put on another block stands there)
         if (own) [e.gx, e.gy] = [p.ox + own.at[0], p.oy + own.at[1]];
         else {
           const r = Math.floor(e.station / PER_ROW);
@@ -154,7 +154,7 @@ const layout = {
       for (let x = p.ox; x < p.ox + PLOT; x++) for (let y = p.oy; y < p.oy + PLOT; y++) set(x, y, 'yard');
       if (theme.stationAt) { // the theme's own stations: a deck under each one's footprint
         for (const e of p.ents || []) {
-          const o = theme.stationAt(p.area ? 0 : e.station, e, p, p.area ? new Map([...this.plots, ...[...this.areas.values()].map((a) => [a.key, a])]) : this.plots);
+          const o = theme.stationAt(p.area ? 0 : e.station, e, p, new Map([...this.plots, ...[...(this.areas?.values?.() || [])].map((a) => [a.key, a])]));
           const [x0, y0, x1, y1] = o.deck;
           for (let x = p.ox + x0; x < p.ox + x1; x++) for (let y = p.oy + y0; y < p.oy + y1; y++) set(x, y, 'deck');
           // (one put out beyond its lot: the map reaches to it)
