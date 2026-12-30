@@ -65,6 +65,7 @@ const loop = {
   },
 
   update(dt) {
+    this.roamStep?.(dt); // (the flow's roam capability, when the theme's sheet drives it: world/roam.js)
     for (const e of this.ents.values()) {
       if (e.fresh && e.cur && e.plot) this.rallyTo(e);
       const ps = e.particles;

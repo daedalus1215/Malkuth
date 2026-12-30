@@ -9,6 +9,7 @@ const input = {
     const cv = this.cv;
     let down = null;
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'wheel']) cv.addEventListener(ev, () => this.wake(), { passive: true });
+    addEventListener('blur', () => this.roamCancel()); // (a grab let go of when the window loses focus mid-drag)
     cv.addEventListener('pointerdown', (e) => {
       // a left drag: a box to select every agent in it, as the game's does (dragMode 'select'); right or middle drag
       // moves the map. Shift swaps the left button's two. With dragMode 'pan' a plain left drag moves the map instead.
@@ -26,7 +27,12 @@ const input = {
       const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.button === 0 && e.pointerType !== 'touch' && plain && !this.placing) {
         const h = this.hitAt(e.clientX, e.clientY);
-        if (h?.id) this.holdStart(h.id, e.clientX, e.clientY);
+        if (h?.id) {
+          this.holdStart(h.id, e.clientX, e.clientY);
+          // a theme whose motes roam (#180): a press on one is a grab's candidate — a drag flings it, a drop on
+          // another's mote groups them (world/roam.js)
+          if (this.roamPress?.(h.id)) down.mote = true;
+        }
       }
     });
     cv.addEventListener('pointermove', (e) => {
@@ -41,7 +47,11 @@ const input = {
         const dx = e.clientX - down.x;
         const dy = e.clientY - down.y;
         if (!down.moved && Math.hypot(dx, dy) > 4) { down.moved = true; this.holdEnd(); }
-        if (down.moved && down.box) {
+        if (down.mote && this.roamHold) {
+          // (a mote's drag — past the threshold a grab: the mote rides under the pointer; world/roam.js)
+          if (!this.roamHold.active) this.roamActivate();
+          this.roamDrag(e.clientX, e.clientY);
+        } else if (down.moved && down.box) {
           this.box = { x0: down.x, y0: down.y, x1: e.clientX, y1: e.clientY };
           this.hooks.onHover?.(null);
         } else if (down.moved) {
@@ -60,8 +70,9 @@ const input = {
     cv.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       this.cancelLift(); // (a right-click while lifted: back where it was, §7.5)
+      this.roamCancel(); // (a right-click while a mote is held: it stays where it was)
     });
-    cv.addEventListener('pointercancel', () => { this.holdEnd(); this.cancelLift(); down = null; });
+    cv.addEventListener('pointercancel', () => { this.holdEnd(); this.cancelLift(); this.roamCancel(); down = null; });
     cv.addEventListener('pointerup', (e) => {
       this.holdEnd(); // (let go before it lifted: the click it always was)
       if (this.lift) { // let go while lifted: dropped there (§8, §9), and the selection left alone
@@ -75,7 +86,8 @@ const input = {
         if (!e.buttons) down = null;
         return;
       }
-      if (down?.lay) {
+      if (down?.mote && e.button === 0 && this.roamHold?.active) this.roamRelease(); // (flung, or grouped on another's mote: world/roam.js)
+      else if (down?.lay) {
         if (e.button === 0) this.layDone(e.clientX, e.clientY);
       } else if (down && !down.moved && this.placing) {
         if (e.button === 2) this.cancelPlacing();
@@ -87,6 +99,7 @@ const input = {
         this.hooks.onSelectBox?.(this.idsInBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1));
       }
       this.box = null;
+      this.roamHold = null;
       down = null;
       cv.dataset.cursor = this.placing ? 'place' : this.hovered ? 'pointer' : 'default';
     });

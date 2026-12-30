@@ -1,0 +1,304 @@
+// The roam capability (#180, the free-movement prototype): position and velocity as a generic flow capability a
+// sheet drives. The sheet's `roam` config (theme.roam) says how its motes move; the flow owns the rest: each ent's
+// drawn position — e.pos, which the world already reads for feet, depth, hit boxes, box selection, pings and the
+// minimap — so hit-testing, rings, flags and names follow the drawn mote wherever it roams. The anchor survives as
+// identity and as the far-view condense target: zoomed out, the anchor's pull wins and the mote settles into its
+// anchor's drift (#176's "structure reasserts at distance", kept). State lives in the physics: busy swirls, waiting
+// orbits, error scatters, idle settles, a group coheres.
+// (World's methods, as world/'s other parts: world.js puts them on World.prototype.)
+import { clamp, hash } from '../draw.js';
+import { theme, BUSY } from '../world.js';
+import { dropRule, dropWords } from './lift.js';
+
+const TAU = Math.PI * 2;
+const EPS = 0.02; // below this a mote counts as still
+const TRAIL_MS = 110; // the pointer's last stretch, kept for the fling's velocity
+const WAKE_MS = 250; // how long the frame stays smooth past the last mote in motion
+
+const smooth = (k) => k * k * (3 - 2 * k); // (the condense, eased: no snap as the zoom crosses)
+
+/** What a state does to the mote, by pose — the sheet's roam.states, keyed by these. */
+const poseOf = (vs) => (vs === 'error' ? 'error' : vs === 'blocked' ? 'wait' : BUSY.has(vs) ? 'busy' : vs === 'asleep' || vs === 'rested' ? 'rest' : 'idle');
+
+const roam = {
+  /** Whether agent id's mote roams: a theme with roam on, the chat's (a session, running), standing, not done with. */
+  roamable(id) {
+    const e = this.ents.get(id);
+    return !!(theme.roam && e && e.gone == null && e.gx != null && e.a?.key && !e.a.rested);
+  },
+
+  /** A mote's roam state, at its anchor: fresh for a new ent (and a new session's), kept across frames. */
+  roamOf(e) {
+    return { x: e.gx + 0.5, y: e.gy + 0.5, vx: 0, vy: 0, ax: 0, ay: 0, vs: null, sign: hash(e.id) % 2 ? 1 : -1 };
+  },
+
+  /** A press on a mote that roams (input.js): the grab's candidate, with the rest of the selection if it's in one.
+   * True when this one is to be grabbed. */
+  roamPress(id) {
+    if (!this.roamable(id) || this.placing || this.lift || this.roamHold) return false;
+    const inSel = this.selected === id || !!this.group?.has(id);
+    const mates = inSel ? [...(this.group || []), this.selected].filter((x) => x != null && x !== id && this.roamable(x)) : [];
+    this.roamHold = { id, ids: [id, ...mates], sx: 0, sy: 0, active: false, trail: [], target: null, rule: null };
+    return true;
+  },
+
+  /** The press became a drag (past the threshold): the mote — and the selection with it, keeping its arrangement —
+   * leaves its anchor for the pointer. */
+  roamActivate() {
+    const H = this.roamHold;
+    if (!H || H.active) return;
+    const lead = this.ents.get(H.id);
+    if (!lead) return;
+    const lr = lead.roam || (lead.roam = this.roamOf(lead));
+    H.offs = H.ids.map((x) => {
+      const e = this.ents.get(x);
+      const r = e?.roam || (e && (e.roam = this.roamOf(e)));
+      return r ? [r.x - lr.x, r.y - lr.y] : null;
+    });
+    H.active = true;
+    this.holdEnd();
+    this.box = null;
+    this.cv.dataset.cursor = 'grabbing';
+    this.hovered = H.id; // (its ring and its name ride with it)
+    this.wake();
+  },
+
+  /** The held set rides under the pointer (the arrangement kept); its last stretch is kept, for the fling. */
+  roamDrag(sx, sy) {
+    const H = this.roamHold;
+    if (!H?.active) return;
+    const lead = this.ents.get(H.id);
+    if (!lead || lead.gone != null) return this.roamCancel(); // (its chat went while it was held)
+    const [wx, wy] = this.screenToWorld(sx, sy);
+    const lr = lead.roam;
+    Object.assign(lr, { x: wx, y: wy, vx: 0, vy: 0 });
+    this.put(lead, wx, wy);
+    H.ids.slice(1).forEach((x, i) => {
+      const e = this.ents.get(x);
+      const off = H.offs?.[i + 1];
+      if (!e || e.gone != null || !off) return;
+      const r = e.roam || (e.roam = this.roamOf(e));
+      Object.assign(r, { x: wx + off[0], y: wy + off[1], vx: 0, vy: 0 });
+      this.put(e, r.x, r.y);
+    });
+    Object.assign(H, { sx, sy });
+    const now = performance.now();
+    H.trail.push({ t: now, x: wx, y: wy });
+    while (H.trail.length > 2 && now - H.trail[0].t > TRAIL_MS) H.trail.shift();
+    // over another chat's mote: the drop groups them, as the building drag's does (§8.1)
+    const h = this.hitAt(sx, sy);
+    const t = h?.id && !H.ids.includes(h.id) ? this.ents.get(h.id) : null;
+    H.target = t && t.gone == null && t.gx != null && t.a?.key && !t.a.rested ? t.id : null;
+    H.rule = H.target ? dropRule(H.ids.map((x) => this.groupOfEnt(this.ents.get(x))), this.groupOfEnt(t)) : null;
+    this.wake();
+  },
+
+  /** Let go: over another chat's mote, the set groups with it (the app's dropOnto: a toast and an Undo with it);
+   * anywhere else, the set is flung with the pointer's last velocity, and the physics takes it from there. */
+  roamRelease() {
+    const H = this.roamHold;
+    this.roamHold = null;
+    this.cv.dataset.cursor = this.hovered ? 'pointer' : 'default';
+    if (!H?.active) return; // (never moved: the click it always was)
+    const lead = this.ents.get(H.id);
+    if (!lead || lead.gone != null) return;
+    if (H.target) {
+      const rule = H.rule || dropRule(H.ids.map((x) => this.groupOfEnt(this.ents.get(x))), this.groupOfEnt(this.ents.get(H.target)));
+      if (rule.kind !== 'none') this.hooks.onDropOn?.(H.ids, H.target, rule);
+      return this.wake();
+    }
+    const tr = H.trail;
+    if (tr.length >= 2) {
+      const a = tr[0];
+      const b = tr[tr.length - 1];
+      const dt = Math.max(0.016, (b.t - a.t) / 1000);
+      const max = theme.roam?.flingMax || 16;
+      let vx = (b.x - a.x) / dt;
+      let vy = (b.y - a.y) / dt;
+      const sp = Math.hypot(vx, vy);
+      if (sp > max) { vx *= max / sp; vy *= max / sp; }
+      for (const x of H.ids) {
+        const e = this.ents.get(x);
+        if (!e || e.gone != null) continue;
+        const r = e.roam || (e.roam = this.roamOf(e));
+        r.vx = vx + (Math.random() - 0.5) * 0.6; // (a breath between them, so a flung set doesn't ride as one)
+        r.vy = vy + (Math.random() - 0.5) * 0.6;
+      }
+    }
+    this.wake();
+  },
+
+  /** The grab let go of early (a cancel, the window losing focus, the theme changing): the motes stay where held. */
+  roamCancel() {
+    if (!this.roamHold) return;
+    this.roamHold = null;
+    this.cv.dataset.cursor = this.hovered ? 'pointer' : 'default';
+    this.wake();
+  },
+
+  /** One frame of the physics (loop.update): every live mote's drawn position, under the sheet's roam config.
+   * With no config (another theme, or Motion set to Anchored), every mote is back at its anchor. */
+  roamStep(dt) {
+    const cfg = theme.roam;
+    if (!cfg) {
+      this.roamCancel();
+      for (const e of this.ents.values()) if (e.pos) e.pos = null;
+      return;
+    }
+    const live = [];
+    for (const e of this.ents.values()) if (e.gx != null && e.gone == null) live.push(e);
+    for (const e of live) if (!e.roam) e.roam = this.roamOf(e);
+    // separation: motes too close lean apart, each pair once
+    const R = cfg.sepRadius ?? 1.3;
+    const SEP = cfg.sepForce ?? 6;
+    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; }
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i].roam;
+      for (let j = i + 1; j < live.length; j++) {
+        const b = live[j].roam;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= R * R || d2 === 0) continue;
+        const d = Math.sqrt(d2);
+        const f = (SEP * (1 - d / R)) / d; // (the closer, the harder, along the pair's axis)
+        a.ax += dx * f; a.ay += dy * f;
+        b.ax -= dx * f; b.ay -= dy * f;
+      }
+    }
+    // the groups' centres: cohesion pulls each group's motes together
+    const centres = new Map();
+    for (const e of live) {
+      const g = this.groupOfEnt(e);
+      if (!g) continue;
+      const c = centres.get(g.id) || { x: 0, y: 0, n: 0 };
+      c.x += e.roam.x; c.y += e.roam.y; c.n++;
+      centres.set(g.id, c);
+    }
+    // the condense: zoomed out, the anchor's pull wins and the town reasserts (#176's far view, kept)
+    const from = cfg.condenseFrom ?? 0.8;
+    const to = cfg.condenseTo ?? 0.35;
+    const condense = smooth(clamp((from - this.cam.z) / (from - to || 1), 0, 1));
+    const far = cfg.far || {};
+    const held = this.roamHold?.active ? this.roamHold.id : null;
+    let active = held != null;
+    for (const e of live) {
+      const r = e.roam;
+      if (e.id === held) { this.put(e, r.x, r.y); continue; } // (riding under the pointer: the physics waits on it)
+      const pose = poseOf(e.a.vs || e.a.state);
+      const st = cfg.states?.[pose] || {};
+      if (st.frozen || pose === 'rest') { this.put(e, r.x, r.y); continue; } // (asleep, at rest: where it was left)
+      const ax0 = e.gx + 0.5;
+      const ay0 = e.gy + 0.5;
+      const g = this.groupOfEnt(e);
+      const c = g && centres.get(g.id);
+      const together = !!(c && c.n > 1);
+      // the centre it answers to: its group's, or its anchor's — and, the further zoomed out, the anchor's
+      const mx = together ? c.x / c.n : ax0;
+      const my = together ? c.y / c.n : ay0;
+      const cx = mx + (ax0 - mx) * condense;
+      const cy = my + (ay0 - my) * condense;
+      // error: a burst the moment it turns to error — it scatters from where it stood
+      if (pose === 'error' && r.vs !== 'error' && st.burst) {
+        const ang = Math.atan2(r.y - cy, r.x - cx) + (Math.random() - 0.5) * 1.6;
+        r.vx += Math.cos(ang) * st.burst;
+        r.vy += Math.sin(ang) * st.burst;
+        active = true;
+      }
+      r.vs = pose;
+      // the spring home, eased into the anchor's as the zoom draws out
+      const spring = (st.spring ?? 1) + ((far.spring ?? 8) - (st.spring ?? 1)) * condense;
+      const swirl = (st.swirl ?? 0) + ((far.swirl ?? 0) - (st.swirl ?? 0)) * condense;
+      const damp = (st.damp ?? 2) + ((far.damp ?? 3) - (st.damp ?? 2)) * condense;
+      r.ax += (cx - r.x) * spring;
+      r.ay += (cy - r.y) * spring;
+      // the swirl round its centre: busy motes circle it, each its own way
+      if (swirl) {
+        let dx = r.x - cx;
+        let dy = r.y - cy;
+        let d = Math.hypot(dx, dy);
+        if (d < 0.25) { // (at the centre — where every mote begins: a seed's angle, so the swirl has something to turn on)
+          dx = Math.cos(e.seed || 0);
+          dy = Math.sin(e.seed || 0);
+          d = 1;
+        }
+        r.ax += (-dy / d) * swirl * r.sign;
+        r.ay += (dx / d) * swirl * r.sign;
+      }
+      // the jitter of an error, and the lean of a group's cohesion
+      if (st.jitter) {
+        r.ax += (Math.random() - 0.5) * st.jitter;
+        r.ay += (Math.random() - 0.5) * st.jitter;
+        active = true;
+      }
+      if (together && cfg.cohesion) {
+        const pull = cfg.cohesion * (1 - condense);
+        r.ax += (mx - r.x) * pull;
+        r.ay += (my - r.y) * pull;
+      }
+      // integrate: semi-implicit Euler, damped
+      r.vx = (r.vx + r.ax * dt) * Math.exp(-damp * dt);
+      r.vy = (r.vy + r.ay * dt) * Math.exp(-damp * dt);
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      // the map's rim: a soft wall, so a fling stays on the map
+      const b = this.bounds;
+      const m = cfg.bounds ?? 2;
+      if (r.x < b.minX - m) { r.x = b.minX - m; r.vx = Math.abs(r.vx) * 0.4; }
+      else if (r.x > b.maxX + m) { r.x = b.maxX + m; r.vx = -Math.abs(r.vx) * 0.4; }
+      if (r.y < b.minY - m) { r.y = b.minY - m; r.vy = Math.abs(r.vy) * 0.4; }
+      else if (r.y > b.maxY + m) { r.y = b.maxY + m; r.vy = -Math.abs(r.vy) * 0.4; }
+      // settled and still: keep it so, so the frame can rest
+      if (!swirl && !st.jitter && Math.abs(r.vx) < EPS && Math.abs(r.vy) < EPS) {
+        r.vx = 0; r.vy = 0;
+      } else if (Math.abs(r.vx) > EPS || Math.abs(r.vy) > EPS) active = true;
+      this.put(e, r.x, r.y);
+    }
+    if (active) this.wake(WAKE_MS);
+  },
+
+  /** An ent's drawn position, set in place (the world reads e.pos for feet, depth, hits, box selection, pings). */
+  put(e, x, y) {
+    if (e.pos) { e.pos[0] = x; e.pos[1] = y; } else e.pos = [x, y];
+  },
+
+  /** While a mote is held: the word by the pointer (what the drop would do) and the target ringed round its mote,
+   * as the building drag's are (§7.3, §7.4). */
+  drawRoamDrag(ctx) {
+    const H = this.roamHold;
+    if (!H?.active) return;
+    const t = H.target && this.ents.get(H.target);
+    if (t) {
+      const [x, y] = this.feet(t);
+      ctx.save();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = H.rule?.group?.color || theme.boxLine || '#36e04a';
+      ctx.setLineDash([8, 5]);
+      ctx.lineDashOffset = -(this.t * 40) % 13;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 9, 15, 15, 0, 0, TAU); // (round the mote, where it hangs over its feet)
+      ctx.stroke();
+      ctx.restore();
+    }
+    const word = H.rule ? dropWords(H.rule, H.ids.length) : null;
+    if (word) {
+      const dpr = this.dpr || 1;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = '600 12px system-ui, sans-serif';
+      const w = ctx.measureText(word).width + 16;
+      const x = Math.max(8, Math.min(H.sx + 16, this.W - w - 8));
+      const y = Math.max(8, Math.min(H.sy + 18, this.H - 30));
+      ctx.fillStyle = H.rule.kind === 'none' ? 'rgba(154,163,184,0.9)' : H.rule.group?.color || 'rgba(122,162,255,0.95)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = '#101418';
+      ctx.fillText(word, x + 8, y + 15);
+      ctx.restore();
+    }
+    this.wake();
+  },
+};
+
+export { roam, poseOf };

@@ -6,7 +6,7 @@
 // call's float rises off it while it works. Headquarters, ways' traffic, river, zoning, country and rim stand in the
 // town and take no drawing here. The rails each real sheet is built inside are settled in #176: particles are the
 // idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
-import { iso, hash2, MONO, trunc } from '../../draw.js';
+import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
 
 const TAU = Math.PI * 2;
@@ -39,22 +39,32 @@ function drawAgent(ctx, x, y, o) {
   ctx.restore();
 }
 
-/** Its anchor in the medium: a faint ring where the mote belongs (anchors are the law, #176), and where it's to be
- * clicked — the mote hangs a little above its anchor, so the box reaches up over it (the world pushes it as a hit). */
+/** Its anchor in the medium: a faint ring where the mote belongs — its identity, and the far view's condense target
+ * (#180: the mote is no longer bound to it, but it is still where the mote is of). The drawn mote is what's clicked
+ * (the world pushes drawAgent's box round its feet); a tether, fainter the further it stretches, shows the anchor's
+ * pull while the mote is away from it. */
 function drawStation(ctx, e) {
-  if (e.gx == null && !e.pos) return;
-  const [fx, fy] = e.pos || [e.gx + 0.5, e.gy + 0.5];
-  const [x, y] = iso(fx, fy);
+  if (e.gx == null) return;
+  const [ax, ay] = iso(e.gx + 0.5, e.gy + 0.5);
+  const away = e.pos && (Math.abs(e.pos[0] - e.gx - 0.5) > 0.08 || Math.abs(e.pos[1] - e.gy - 0.5) > 0.08);
   const a0 = ctx.globalAlpha;
   ctx.save();
-  ctx.globalAlpha = a0 * 0.35;
   ctx.strokeStyle = '#8fa3cc';
   ctx.lineWidth = 1;
+  ctx.globalAlpha = a0 * (away ? 0.2 : 0.35);
   ctx.beginPath();
-  ctx.ellipse(x, y, 5.5, 2.75, 0, 0, TAU); // (a ring on the ground: the isometric squashes it)
+  ctx.ellipse(ax, ay, 5.5, 2.75, 0, 0, TAU); // (a ring on the ground: the isometric squashes it)
   ctx.stroke();
+  if (away) {
+    const [mx, my] = iso(e.pos[0], e.pos[1]);
+    const d = Math.hypot(mx - ax, my - ay);
+    ctx.globalAlpha = a0 * clamp(0.28 - d / 300, 0.05, 0.28);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(mx, my - 6); // (to the mote, which hangs a little above its position)
+    ctx.stroke();
+  }
   ctx.restore();
-  return { x0: x - 13, y0: y - 20, x1: x + 13, y1: y + 5 };
 }
 
 /** A tool call's float: up off the mote (the loop emits it; the world's drawParticles draws it). */
@@ -160,6 +170,31 @@ export function matterSheet({ id, label, hint, favicon }) {
     bands: BANDS,
     defaultBand: BANDS[0],
     ground: GROUND,
+    // the free-movement prototype (#180): the mote roams world-free — drawn-only, its identity on the grid — under
+    // the flow's roam capability (world/roam.js), which this config drives. State lives in the physics: busy swirls,
+    // waiting orbits, error scatters, idle settles, a group coheres. Zoomed out, the anchor's pull wins and the mote
+    // condenses into its anchor's drift. Motion: Anchored (Options' Scale section) takes the config away — the mote
+    // keeps to its anchor, as #176 settled it.
+    roam: {
+      sepRadius: 1.4, // grid squares: motes closer than this lean apart
+      sepForce: 7,
+      cohesion: 1.6, // a group's motes lean to its centre
+      states: {
+        busy: { spring: 0.8, swirl: 1.6, damp: 1.2 }, // (thinking, tool, responding: a swirl round its centre)
+        wait: { spring: 0.9, swirl: 1.5, damp: 0.8 }, // (blocked, waiting on you: a steady orbit)
+        error: { spring: 0.12, swirl: 0, damp: 0.8, jitter: 26, burst: 8 }, // (a scatter: the burst on the turn, the jitter while)
+        idle: { spring: 4.5, swirl: 0, damp: 3.5 }, // (done, idle: settles at its anchor)
+        rest: { frozen: true }, // (asleep, at rest: where it was left)
+      },
+      far: { spring: 9, swirl: 0.4, damp: 3.5 }, // (condensed: the anchor's drift)
+      condenseFrom: 0.8, // the zoom the condense starts at
+      condenseTo: 0.35, // the zoom it's complete at
+      flingMax: 17, // the fastest a hand-fling leaves the hand
+      bounds: 2, // the soft wall past the map's rim
+    },
+    settings: [
+      { key: 'motion', label: 'Motion', choices: [['free', 'Free — motes roam, are flung, group'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
+    ],
     roofColor: (hue) => [hue, 60, 62],
     voices: {}, // (silent, until an era's build brings its voices)
     ambience: [],
