@@ -53,16 +53,27 @@ const CLEAR_WORDS = { river: 'The river runs there', built: "You've built there"
  * stand; and its own out on the lawns, that go with it, not onto another block or the park in the middle.
  */
 const blockClear = (ox, oy, key, plots) => PLACE.blockClear(ox, oy, key, plots, CLEAR_WORDS);
-const MOVE_WORDS = { nokey: 'It can be moved once it has a session (after its first prompt)', far: 'Too far from its block: on the block, or the lawns round it',
+const MOVE_WORDS = { nokey: 'It can be moved once it has a session (after its first prompt)', far: 'Not on a lot, or the lawns round one',
   here: 'It stands there already', taken: 'Something stands there' };
 /**
- * Where agent e's building would go, moved, with the pointer at map point at (the world's agentSiteAt): a free place on
- * its own block or the lawns round it. { spot, ok, why, foot, box }. o.skip: the rest of a set lifted with it.
+ * Where agent e's building would go, moved, with the pointer at map point at (the world's agentSiteAt): a free place
+ * on any lot's block (any zone) or the lawns round any lot, or on an area's ground. { spot, ok, why, foot, box,
+ * block }. o.block: the block to start from (its own lot for a free move, its area to rearrange inside it);
+ * o.skip: the rest of a set lifted with it.
  */
 const blockFor = (e, plots, block = null) => block || (e?.areaKey && plots?.get?.(e.areaKey)) || plots?.get?.(e?.plotKey);
 const agentSiteAt = (e, at, plots, o = {}) => PLACE.moveSite(e, at, blockFor(e, plots, o.block), plots, MOVE_WORDS, o.skip);
-/** Agent e's building moved to spot (from agentSiteAt), kept there for good: whether it was. */
-const moveAgent = (e, spot, plots, block = null) => PLACE.moveTo(e, spot, blockFor(e, plots, block));
+/** Agent e's building moved to spot (from agentSiteAt), kept there for good: whether it was. o: moveTo's { member, free }. */
+const moveAgent = (e, spot, plots, block = null, o = {}) => PLACE.moveTo(e, spot, blockFor(e, plots, block), o);
+/** Whether e's building was put somewhere on purpose (a free site), standing there even in a group with an area. */
+const agentFreeOf = (e) => siteOf(e?.a?.key)?.free === true;
+/** Lets go of e's free site's hold (it joined a group with an area, or the group gained one: it walks in). */
+function clearFreePlace(key) {
+  const site = siteOf(key);
+  if (!site?.free) return;
+  const { free, ...rest } = site;
+  keepSite(key, rest);
+}
 /** Where agent e's building stands now ({ spot, foot }: the dashed footprint a lifted one leaves). */
 const agentFootprint = (e) => PLACE.footprintOf(e);
 /** What keeps agent e's building where it is (its site, or null: its station), to put back with restoreAgentPlace. */
@@ -565,7 +576,7 @@ function drawRings(ctx, e, { vs, t, selected, hovered, kin }) {
 }
 
 export {
-  FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
+  FOOT, SLOTS, CROWNS, LOOK_KINDS, SETS, setOf, slotOf, placesFor, freeSpot, stationAt, blockClear, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace, agentFreeOf, clearFreePlace, stationDepth, blockLook, lookOf, changeLook, lookHas, heightOf, drawStation,
   drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawBeacon, drawOverlay, drawRings, drawFlag, layoutOverlays,
 };
 
