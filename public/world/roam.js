@@ -6,7 +6,7 @@
 // anchor's drift (#176's "structure reasserts at distance", kept). State lives in the physics: busy swirls, waiting
 // orbits, error scatters, idle settles, a group coheres.
 // (World's methods, as world/'s other parts: world.js puts them on World.prototype.)
-import { clamp, hash } from '../draw.js';
+import { clamp, hash, TW, TH } from '../draw.js';
 import { theme, BUSY } from '../world.js';
 import { dropRule, dropWords } from './lift.js';
 
@@ -16,6 +16,10 @@ const TRAIL_MS = 110; // the pointer's last stretch, kept for the fling's veloci
 const WAKE_MS = 250; // how long the frame stays smooth past the last mote in motion
 
 const smooth = (k) => k * k * (3 - 2 * k); // (the condense, eased: no snap as the zoom crosses)
+
+// screenToWorld answers in the camera's iso space; e.pos and the physics live in map (grid) space — this is
+// draw.js's iso inverted, so a held mote rides under the pointer instead of flying off by a second projection.
+const uniso = (ix, iy) => [ix / TW + iy / TH, iy / TH - ix / TW];
 
 /** What a state does to the mote, by pose — the sheet's roam.states, keyed by these. */
 const poseOf = (vs) => (vs === 'error' ? 'error' : vs === 'blocked' ? 'wait' : BUSY.has(vs) ? 'busy' : vs === 'asleep' || vs === 'rested' ? 'rest' : 'idle');
@@ -69,7 +73,8 @@ const roam = {
     if (!H?.active) return;
     const lead = this.ents.get(H.id);
     if (!lead || lead.gone != null) return this.roamCancel(); // (its chat went while it was held)
-    const [wx, wy] = this.screenToWorld(sx, sy);
+    const [ix, iy] = this.screenToWorld(sx, sy);
+    const [wx, wy] = uniso(ix, iy);
     const lr = lead.roam;
     Object.assign(lr, { x: wx, y: wy, vx: 0, vy: 0 });
     this.put(lead, wx, wy);
@@ -107,8 +112,10 @@ const roam = {
       if (rule.kind !== 'none') this.hooks.onDropOn?.(H.ids, H.target, rule);
       return this.wake();
     }
+    const now = performance.now();
+    while (H.trail.length > 2 && now - H.trail[0].t > TRAIL_MS) H.trail.shift();
     const tr = H.trail;
-    if (tr.length >= 2) {
+    if (tr.length >= 2 && now - tr[tr.length - 1].t <= TRAIL_MS) { // (let go while still moving: held still, the set drops from rest)
       const a = tr[0];
       const b = tr[tr.length - 1];
       const dt = Math.max(0.016, (b.t - a.t) / 1000);
