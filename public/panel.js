@@ -2217,65 +2217,72 @@ export class Panel {
     let i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && echoMatchesEvent(p.matchKey, ev.text));
     if (i >= 0) {
       // Absorb the matching echo found by key comparison.
-      const [rec] = this.pendingEchoes.splice(i, 1);
-      clearTimeout(rec.timer);
-      const el = rec.el;
-      if (rec.state === 'grace') {
+      return absorbEcho(i, ev, rec => {
+        if (rec.state === 'grace') {
+          rec.state = 'resolved';
+          if (rec.el) {
+            if (ev.seq) rec.el.dataset.seq = String(ev.seq);
+            if (ev.msg) rec.el.dataset.msg = ev.msg;
+            if (ev.t != null) rec.el.dataset.t = String(ev.t);
+            rec.el.title = clock(ev.t);
+          }
+          return true;
+        }
+        // Upgrade in place (§4).
         rec.state = 'resolved';
-        if (el) {
-          if (ev.seq) el.dataset.seq = String(ev.seq);
-          if (ev.msg) el.dataset.msg = ev.msg;
-          if (ev.t != null) el.dataset.t = String(ev.t);
-          el.title = clock(ev.t);
+        if (rec.el) {
+          rec.el.className = 'ev user';
+          if (ev.seq) rec.el.dataset.seq = String(ev.seq);
+          if (ev.msg) rec.el.dataset.msg = ev.msg;
+          if (ev.t != null) rec.el.dataset.t = String(ev.t);
+          rec.el.title = clock(ev.t);
+          rec.el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
         }
         return true;
-      }
-      // Upgrade in place (\§4).
-      rec.state = 'resolved';
-      if (el) {
-        el.className = 'ev user';
-        if (ev.seq) el.dataset.seq = String(ev.seq);
-        if (ev.msg) el.dataset.msg = ev.msg;
-        if (ev.t != null) el.dataset.t = String(ev.t);
-        el.title = clock(ev.t);
-        el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
-      }
-      return true;
+      });
     }
     // Fall back to raw text comparison: if the raw trimmed texts match,
     // the echo should be absorbed even if the truncated keys differ
     // (e.g. when picture paths were added to the sent message but not the feed event).
-    i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && p.rawText === ev.text?.trim());
+    // Use trimmed comparison on both sides to handle untrimmed rawText storage.
+    const rawMatch = String(ev.text ?? '').trim();
+    i = this.pendingEchoes.findIndex((p) => (p.state === 'pending' || p.state === 'grace') && (String(p.rawText ?? '').trim() === rawMatch));
     if (i >= 0) {
-      // Absorb the matching echo found by raw text comparison.
-      const [rec] = this.pendingEchoes.splice(i, 1);
-      clearTimeout(rec.timer);
-      const el = rec.el;
-      if (rec.state === 'grace') {
+      return absorbEcho(i, ev, rec => {
+        if (rec.state === 'grace') {
+          rec.state = 'resolved';
+          if (rec.el) {
+            if (ev.seq) rec.el.dataset.seq = String(ev.seq);
+            if (ev.msg) rec.el.dataset.msg = ev.msg;
+            if (ev.t != null) rec.el.dataset.t = String(ev.t);
+            rec.el.title = clock(ev.t);
+          }
+          return true;
+        }
+        // Upgrade in place (§4).
         rec.state = 'resolved';
-        if (el) {
-          if (ev.seq) el.dataset.seq = String(ev.seq);
-          if (ev.msg) el.dataset.msg = ev.msg;
-          if (ev.t != null) el.dataset.t = String(ev.t);
-          el.title = clock(ev.t);
+        if (rec.el) {
+          rec.el.className = 'ev user';
+          if (ev.seq) rec.el.dataset.seq = String(ev.seq);
+          if (ev.msg) rec.el.dataset.msg = ev.msg;
+          if (ev.t != null) rec.el.dataset.t = String(ev.t);
+          rec.el.title = clock(ev.t);
+          rec.el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
         }
         return true;
-      }
-      // Upgrade in place (\§4).
-      rec.state = 'resolved';
-      if (el) {
-        el.className = 'ev user';
-        if (ev.seq) el.dataset.seq = String(ev.seq);
-        if (ev.msg) el.dataset.msg = ev.msg;
-        if (ev.t != null) el.dataset.t = String(ev.t);
-        el.title = clock(ev.t);
-        el.innerHTML = `<div class="who">You <span class="t">${clock(ev.t)}</span></div><div class="body">${esc(ev.text)}</div>`;
-      }
-      return true;
+      });
     }
     // No matching pending echo found.
     return false;
-  }  async retryPendingEcho(el) {
+  }
+
+  // Shared helper: absorb or upgrade a pending echo at index i
+  absorbEcho(i, ev, handleRec) {
+    const [rec] = this.pendingEchoes.splice(i, 1);
+    clearTimeout(rec.timer);
+    return handleRec(rec);
+  }
+  async retryPendingEcho(el) {
     const rec = this.pendingEchoes.find((p) => p.el === el && p.state === 'failed');
     if (!rec || this.sending || !this.agent) return;
     // Reuse the original uploads (§4): the pic objects keep their cached paths.
