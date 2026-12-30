@@ -157,12 +157,12 @@ function drawResponder() {
         const w = walker(ctx, ...at(u, v), { dir: c.dir, seed: sd, pose, kind: 'vigile', top: '#a84a35' });
         if (sd === 1) light(ctx, w.px, w.py);
       }
-      const [px, py] = iso(...at(0.25, 0.18), 0);
-      box(ctx, px - 8, py - 8, 16, 8, 5, faceCols(dim('#8a5a3a')), 3); // the hand siphon pump
-      box(ctx, px + 5, py - 13, 3, 5, 5, faceCols(dim('#7a6a52')), 4);
+      const [gx, gy] = at(0.25, 0.18); // the hand siphon pump beside the runners, in grid squares (box() calls iso itself, like the cart above)
+      box(ctx, gx - 0.16, gy - 0.1, 0.32, 0.2, 5, faceCols(dim('#8a5a3a')), 0); // its body on the ground
+      box(ctx, gx - 0.055, gy - 0.055, 0.11, 0.11, 4, faceCols(dim('#7a6a52')), 5); // its tank on top
       ctx.strokeStyle = T('darkwood'); ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.moveTo(...iso(...at(-0.5, 0.2), 0)); ctx.lineTo(...iso(...at(-0.5, 0.2), 19)); ctx.stroke(); // long hook
-      if (night() && c.on) glow(ctx, px, py - 8, 26, alpha('#ff9a40', 0.45 * darkness()));
+      if (night() && c.on) glow(ctx, ...iso(gx, gy, 8), 26, alpha('#ff9a40', 0.45 * darkness()));
     } else if (policeHow() === 'unit') { // urban cohort squad across the road
       const zoom = (ctx.getTransform?.().a || 1) / (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
       const fl = 0.86 + 0.14 * Math.sin(t * 6.3 + c.seed);

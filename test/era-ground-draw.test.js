@@ -164,6 +164,7 @@ const { drawStorefront: westStorefront } = await import('../public/themes/city/w
 const bridgesMod = await import('../public/themes/city/js/bridges.js');
 const { eraRoster: romanEraRoster } = await import('../public/themes/city/roman/traffic.js');
 const { setPeople: setRomanPeople } = await import('../public/themes/city/roman/people.js');
+const { ALONG_X, SIGN } = await import('../public/townflow/traffic.js');
 
 const H = 3.6e6;
 const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -547,6 +548,64 @@ test('roman litter (lectica) draws its chair between its two bearers at grid coo
         assert.ok(top.x1 - top.x0 > 12 && top.x1 - top.x0 < 32, `chair is building-scale (~19px wide), got ${(top.x1 - top.x0).toFixed(1)}px`);
         assert.ok(ctx.paintOps > 15, 'two bearers plus poles and chair drew');
       }
+    }
+  }
+});
+
+test('roman vigiles draw their hand siphon pump at grid coordinates beside them, with no NaN paths', (t) => {
+  t.after(() => { setRomanPeople('unlined', 'unit'); setDarkness(0); });
+  setRomanPeople('drawn', 'unit'); // flat figures so all parts draw deterministically
+  const roster = romanEraRoster({ car: { quiet: 4, perBusy: 1, most: 10, speed: 0.55 }, walker: {}, lorry: {}, bus: {}, call: {} });
+  for (const dark of [0, 1]) {
+    setDarkness(dark);
+    const bodyCol = faceCols(dim('#8a5a3a')).top; // the pump body's top face fill as box() fills it
+    for (const dir of ['E', 'S', 'W', 'N']) {
+      const ctx = strictCtx();
+      const kerb = 1, c = { id: 'fire-1', x: 12.5, y: 20.5, dir, seed: 7, kind: 'fire', kerb, served: false, on: true };
+      const hit = roster.call.draw(ctx, c, 0);
+      assert.ok(hit?.id === 'fire-1', 'the responder reports its bounds');
+      assert.deepEqual(ctx.nonFinite, [], `pump ${dir} dark ${dark}: no non-finite coordinates`);
+      assert.deepEqual(ctx.errors.filter((e) => !ctx.nonFinite.length), [], 'no bad colours');
+      // The pump body's top face sits at z = 0 + 5 above its grid spot at(0.25, 0.18) — not at iso(screenX, screenY)
+      // kilometres away and not 16 squares wide (#164's screen-into-grid box bug).
+      const pump = ctx.polys.find((p) => p.fill === bodyCol);
+      assert.ok(pump, `pump body drawn (top colour ${bodyCol}) for ${dir} dark ${dark}`);
+      const along = ALONG_X[dir], s = SIGN[dir];
+      const [gx, gy] = along ? [c.x + s * 0.25, c.y + 0.18 * kerb] : [c.x + 0.18 * kerb, c.y + s * 0.25];
+      const [ex, ey] = iso(gx, gy, 5);
+      const [px, py] = [(pump.x0 + pump.x1) / 2, (pump.y0 + pump.y1) / 2];
+      assert.ok(Math.hypot(px - ex, py - ey) < 2, `pump centred on its grid spot (${px.toFixed(1)},${py.toFixed(1)} vs ${ex.toFixed(1)},${ey.toFixed(1)})`);
+      assert.ok(pump.x1 - pump.x0 > 10 && pump.x1 - pump.x0 < 26, `pump is building-scale (~17px wide), got ${(pump.x1 - pump.x0).toFixed(1)}px`);
+      assert.ok(ctx.paintOps > 10, 'four vigiles plus pump and hook drew');
+    }
+  }
+});
+
+test('western bucket brigade draws its hose cart at grid coordinates beside them, with no NaN paths', (t) => {
+  t.after(() => { setWestPeople('unlined', 'unit'); setDarkness(0); });
+  setWestPeople('drawn', 'unit'); // flat figures so all parts draw deterministically
+  const roster = westEraRoster({ car: { quiet: 4, perBusy: 1, most: 10, speed: 0.55 }, walker: {}, lorry: {}, bus: {}, call: {} });
+  for (const dark of [0, 1]) {
+    setDarkness(dark);
+    const bodyCol = faceCols(dim('#8a5a3a')).top; // the cart body's top face fill as box() fills it
+    for (const dir of ['E', 'S', 'W', 'N']) {
+      const ctx = strictCtx();
+      const kerb = 1, c = { id: 'fire-1', x: 12.5, y: 20.5, dir, seed: 7, kind: 'fire', kerb, served: false, on: true };
+      const hit = roster.call.draw(ctx, c, 0);
+      assert.ok(hit?.id === 'fire-1', 'the responder reports its bounds');
+      assert.deepEqual(ctx.nonFinite, [], `hose cart ${dir} dark ${dark}: no non-finite coordinates`);
+      assert.deepEqual(ctx.errors.filter((e) => !ctx.nonFinite.length), [], 'no bad colours');
+      // The cart body's top face sits at z = 0 + 5 above its grid spot at(0.22, 0.18) — not at iso(screenX, screenY)
+      // kilometres away and not 14 squares wide (#164's screen-into-grid box bug, Western's copy).
+      const cart = ctx.polys.find((p) => p.fill === bodyCol);
+      assert.ok(cart, `hose cart drawn (top colour ${bodyCol}) for ${dir} dark ${dark}`);
+      const along = ALONG_X[dir], s = SIGN[dir];
+      const [gx, gy] = along ? [c.x + s * 0.22, c.y + 0.18 * kerb] : [c.x + 0.18 * kerb, c.y + s * 0.22];
+      const [ex, ey] = iso(gx, gy, 5);
+      const [px, py] = [(cart.x0 + cart.x1) / 2, (cart.y0 + cart.y1) / 2];
+      assert.ok(Math.hypot(px - ex, py - ey) < 2, `hose cart centred on its grid spot (${px.toFixed(1)},${py.toFixed(1)} vs ${ex.toFixed(1)},${ey.toFixed(1)})`);
+      assert.ok(cart.x1 - cart.x0 > 10 && cart.x1 - cart.x0 < 26, `hose cart is building-scale (~17px wide), got ${(cart.x1 - cart.x0).toFixed(1)}px`);
+      assert.ok(ctx.paintOps > 10, 'four brigade members plus cart and pole drew');
     }
   }
 });
