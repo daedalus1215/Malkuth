@@ -27,9 +27,9 @@ const placing = {
   },
 
   /**
-   * Starts moving agent id's own building (Town flow's: theme.moveAgent) to another place on its block or the lawns
-   * round it: its footprint follows the pointer, green where it can go, and a click puts it there. Returns null, or why
-   * it can't.
+   * Starts moving agent id's own building (Town flow's: theme.moveAgent) to anywhere it may stand: any lot's block
+   * or the lawns round one, or an area's ground. Its footprint follows the pointer, green where it can go, and a
+   * click puts it there. Returns null, or why it can't.
    */
   startMovingAgent(id) {
     const e = id && this.ents.get(id);
@@ -204,7 +204,8 @@ const placing = {
     if (pl.agent) {
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
-      pl.res = theme.agentSiteAt(e, at, this.allBlocks ? this.allBlocks() : this.plots, this.siteCtx(false));
+      const blocks = this.allBlocks ? this.allBlocks() : this.plots;
+      pl.res = theme.agentSiteAt(e, at, blocks, { ...this.siteCtx(false), plots: blocks, block: blocks.get?.(e.plotKey) || null });
       return this.wake();
     }
     const e = this.ents.get(pl.id);
@@ -291,15 +292,18 @@ const placing = {
       if ((shift || theme.laysItem?.(pl.item)) && pl.item.kind) return this.aim(sx, sy); // (a walkway stays in hand)
       return this.cancelPlacing();
     }
-    if (pl.agent) { // an agent's own building, moved on its block (Town flow's)
+    if (pl.agent) { // an agent's own building, moved anywhere (Town flow's; Park's ride likewise)
       const e = this.ents.get(pl.agent);
       if (!e || e.gone != null) return this.cancelPlacing();
       const blocks = this.allBlocks ? this.allBlocks() : this.plots;
-      const r = theme.agentSiteAt(e, at, blocks, this.siteCtx(false));
+      const r = theme.agentSiteAt(e, at, blocks, { ...this.siteCtx(false), plots: blocks, block: blocks.get?.(e.plotKey) || null });
       if (!r?.ok) return this.hooks.onPlaceFail?.(r?.why || "Can't put it there");
-      const block = e.areaKey && blocks.get?.(e.areaKey);
+      const host = r.block || null; // (the block the place belongs to; Park's rides are put down in the open)
+      const ga = this.groupOfEnt?.(e)?.area || null;
+      const member = !!(host?.area && ga && ga.id === host.id);
+      const block = member ? host : null; // (rearranging in its own area, kept on the area)
       const oldAreaSite = block?.area && e.a?.key && block.sites?.[e.a.key] ? block.sites[e.a.key].slice() : null;
-      if (!theme.moveAgent(e, r.spot, blocks, block || null)) return this.hooks.onPlaceFail?.("Can't put it there");
+      if (!theme.moveAgent(e, r.spot, blocks, host, { member, free: !member && (!!ga || (host && host.key !== e.plotKey)) })) return this.hooks.onPlaceFail?.("Can't put it there");
       if (block?.area) delete block.newSites;
       this.layout({ refit: false });
       if (block?.area) this.hooks.onAreaRearranged?.([e.id], block.id, [[e.id, oldAreaSite]]);
