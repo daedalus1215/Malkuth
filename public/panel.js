@@ -1305,6 +1305,19 @@ export class Panel {
     else this.toast(message);
   }
 
+  /**
+   * The key an event presses into the agent's terminal while its Terminal tab is up, or null: the arrows, Enter,
+   * Tab (Shift+Tab for ⇧Tab), Escape and Ctrl+C — the ⋯ menu's "Send a key" buttons, by the physical keys, so
+   * answering a prompt needs no menu. The message box keeps its own keys while it's being typed in.
+   */
+  termKey(e) {
+    if (this.tab !== 'term' || !this.agent?.control || e.isComposing) return null;
+    if (e.metaKey || e.altKey) return null; // ⌘C and the rest stay the browser's
+    if (e.ctrlKey) return !e.shiftKey && e.key.toLowerCase() === 'c' ? 'C-c' : null;
+    if (e.shiftKey) return e.key === 'Tab' ? 'BTab' : null; // Shift+Enter stays the message box's new line
+    return { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Enter: 'Enter', Tab: 'Tab', Escape: 'Escape' }[e.key] || null;
+  }
+
   async key(key) {
     if (key === 'C-c' && !confirm('Send Ctrl+C to this agent? Pressing it twice quits most agents.')) return;
     const r = await this.input({ action: 'key', key });

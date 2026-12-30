@@ -74,6 +74,7 @@ export function keySections(drag = 'select') {
         [k('Esc'), 'leave the message box'],
         [k('F'), 'focus its terminal'],
         [k('T'), 'its terminal in the panel'],
+        ['Arrows, Enter, Tab, ⇧Tab, Esc, Ctrl+C', 'while its Terminal tab is up: pressed into the agent, as the ⋯ menu\'s "Send a key" buttons do'],
         [k('G'), 'its changes'],
         [or(k('E'), k('Ctrl', 'E')), 'panel taller, then expanded (Ctrl+E while typing too)'],
         [or(k('-'), k('=')), 'feed text smaller / larger'],
