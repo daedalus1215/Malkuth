@@ -278,14 +278,23 @@ const roam = {
       const d = Math.hypot(dx, dy) || 1;
       round.set(e, (dx * e.roam.vy - dy * e.roam.vx) / d); // (signed: + is anticlockwise)
     }
+    // no home (the sheet's roam.home 'none', Motion: Free): nothing pulls a mote to its cell or its zone — a
+    // lone mote's centre is a hover point that trails it, so it stays where it's left (or flung) and a busy one's
+    // swirl wanders with it; a sleeper settles where it is. Only the far view still condenses.
+    const homeless = cfg.home === 'none';
+    const follow = cfg.hoverFollow ?? 0.6;
     let active = heldId != null;
     for (const e of live) {
       const r = e.roam;
+      if (r.hx == null) { r.hx = r.x; r.hy = r.y; }
+      const fk = Math.min(1, dt * follow);
+      r.hx += (r.x - r.hx) * fk; // (the hover point trails the mote, held or not)
+      r.hy += (r.y - r.hy) * fk;
       if (e.id === heldId) { this.put(e, r.x, r.y); continue; } // (riding under the pointer: the physics waits on it)
       const pose = poseOf(e.a.vs || e.a.state);
       const st = cfg.states?.[pose] || {};
       if (st.frozen) { this.put(e, r.x, r.y); continue; } // (a sheet that wants its sleepers left where they were)
-      const resting = pose === 'rest'; // (asleep, at rest: no flock, no group — it drifts slowly home to its anchor)
+      const resting = pose === 'rest'; // (asleep, at rest: no flock, no group — it drifts slowly home to its anchor, or with no home settles where it is)
       const ax0 = e.gx + 0.5;
       const ay0 = e.gy + 0.5;
       const c = !resting && gid.get(e) != null ? centres.get(gid.get(e)) || null : null;
@@ -293,8 +302,8 @@ const roam = {
       const f = near.get(e);
       const flocking = !resting && f.w > 0;
       // the centre it answers to: its flock's (its group weighing most), or its anchor's — and, the further zoomed out, the anchor's
-      const mx = flocking ? f.x / f.w : ax0;
-      const my = flocking ? f.y / f.w : ay0;
+      const mx = flocking ? f.x / f.w : !homeless ? ax0 : resting ? r.x : r.hx;
+      const my = flocking ? f.y / f.w : !homeless ? ay0 : resting ? r.y : r.hy;
       const cx = mx + (ax0 - mx) * condense;
       const cy = my + (ay0 - my) * condense;
       // error: a burst the moment it turns to error — it scatters from where it stood
@@ -382,12 +391,12 @@ const roam = {
             r.ay -= (dy / d) * vr * al * 0.5;
           }
         }
-        const home = (cfg.anchorPull ?? 0) * (1 - condense);
+        const home = homeless ? 0 : (cfg.anchorPull ?? 0) * (1 - condense);
         r.ax += (ax0 - r.x) * home;
         r.ay += (ay0 - r.y) * home;
       }
       // its zone's soft wall: outside its lot's or Area's region, a pull back in (not for a group gathered across lots, nor a sleeper)
-      const L = !resting && (e.areaKey || !together) ? lots.get(zoneOf(e)) : null; // (an Area holds its group; a group with none gathers across lots, unwalled)
+      const L = !homeless && !resting && (e.areaKey || !together) ? lots.get(zoneOf(e)) : null; // (an Area holds its group; a group with none gathers across lots, unwalled)
       if (L) {
         const dx = r.x - L.x;
         const dy = r.y - L.y;

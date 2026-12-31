@@ -28,13 +28,17 @@ export default eraTheme({
   label: 'Matter',
   description: 'The same town, magnified into matter — dust, cells, atoms',
   family: 'matter', // (its own light-panel rule: dark and glowing, not City's paper — style.css)
-  // the free-movement prototype (#180): Motion (the Scale section's own setting) decides whether the sheet's roam
-  // config drives the motes — Anchored takes it away, and they keep to their anchors as #176 settled it
+  // the free-movement prototype (#180): Motion (the Scale section's own setting) picks how the sheet's roam config
+  // drives the motes — Free: no home (roam.free laid over it, and no anchor ring or tether drawn); Zoned: motes keep
+  // to their lot or their group's Area; Anchored: no roam at all, they keep to their anchors as #176 settled it.
   // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
-  dress: (sheet, { setting }) => (setting('motion') === 'anchored' ? { ...sheet, roam: null } : sheet.roam ? {
-    ...sheet,
-    roam: { ...sheet.roam, tune: () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') }) },
-  } : sheet),
+  dress: (sheet, { setting }) => {
+    const motion = setting('motion');
+    if (motion === 'anchored' || !sheet.roam) return { ...sheet, roam: null };
+    const tune = () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') });
+    if (motion === 'zoned') return { ...sheet, roam: { ...sheet.roam, tune } };
+    return { ...sheet, roam: { ...sheet.roam, ...sheet.roam.free, tune }, features: { ...sheet.features, building: { ...sheet.features.building, drawStation: () => {} } } }; // (no anchor ring or tether: nothing on the map says where home is)
+  },
   eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
     { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },
     { id: 'cells', sheet: CELLS, hint: 'the living scale' },

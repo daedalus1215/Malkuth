@@ -200,9 +200,14 @@ export function matterSheet({ id, label, hint, favicon }) {
       condenseTo: 0.35, // the zoom it's complete at
       flingMax: 17, // the fastest a hand-fling leaves the hand
       bounds: 2, // the soft wall past the map's rim
+      // Motion: Free (the default): no home — no pull to the cell, no zone wall, no anchor ring or tether, and the
+      // far view's condense only once zoomed well out (the fitted town sits below 0.8, so the Zoned range would
+      // pull motes home at the everyday view). Zoned keeps the config above as it is.
+      free: { home: 'none', condenseFrom: 0.3, condenseTo: 0.15 },
+      hoverFollow: 0.6, // with no home: how fast a lone mote's hover point trails it (per second)
     },
     settings: [
-      { key: 'motion', label: 'Motion', choices: [['free', 'Free — motes roam, are flung, group'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
+      { key: 'motion', label: 'Motion', choices: [['free', 'Free — no home: motes flock and roam where they are'], ['zoned', 'Zoned — motes keep to their lot or Area'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
       // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
       { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
       { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },
