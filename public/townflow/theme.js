@@ -96,7 +96,7 @@ function townTheme(sheet, { ambienceOn = () => true, seen = () => null } = {}) {
         if (seasonal) turnSeason(); // (a sheet that keeps seasons: the season looked at again each frame, its ground laid again when it turns)
         const v = viewFrame(w);
         const k = seasonal ? `${hooks.backdropKey(w)}|${seasonNow()}` : hooks.backdropKey(w);
-        return v ? k + v : k;
+        return k == null ? k : v ? k + v : k; // (no key: a backdrop that moves this frame, view or not — Matter's glide)
       },
     } : {}),
     ...(seasonal ? { setSeason } : {}), // (the Options' Season and In winter: shown for a sheet that keeps seasons, and only then)

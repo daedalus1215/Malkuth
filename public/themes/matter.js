@@ -9,6 +9,8 @@
 import { eraTheme } from './eras.js';
 import { matterSheet } from './matter/placeholder.js';
 import { levelOf } from './matter/js/gpu.js';
+import { ownKinds } from './matter/js/pieces.js';
+import { addKinds } from './city/js/build.js';
 
 // one mark for the theme until an era brings its own: a mote lit in the dark, grit around it
 const FAVICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
@@ -51,6 +53,7 @@ export default eraTheme({
     { id: 'atoms', sheet: ATOMS, hint: 'what everything is made of' },
   ],
   defaultEra: 'dust',
+  register: (era) => addKinds(ownKinds(era)), // (each scale's four pieces, with no City piece: City's build rules take them — matter/js/pieces.js)
   own: () => ({
     // the Options row's word: these eras are scales, not periods (#174)
     sheetChoice: { label: 'Scale', aria: 'Scale: how far into the matter the town is drawn' },
