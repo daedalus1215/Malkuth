@@ -31,6 +31,7 @@ const loop = {
     if (theme.lively?.()) return LIVE_MS; // (something of the theme's own on the move that wants it smooth: a city's fire engine)
     for (const e of this.ents.values()) {
       if (e.gone != null || this.t - e.born < 1 || e.particles.length || e.a.subagents?.length || e.a.background?.length) return LIVE_MS;
+      if (theme.playing?.(e)) return LIVE_MS; // (a theme's own effects on an agent still playing out: Matter's sparks and dust)
       const vs = e.a.vs || e.a.state;
       if (BUSY.has(vs) || vs === 'blocked') return LIVE_MS;
     }
@@ -65,6 +66,7 @@ const loop = {
   },
 
   update(dt) {
+    this.roamStep?.(dt); // (the flow's roam capability, when the theme's sheet drives it: world/roam.js)
     for (const e of this.ents.values()) {
       if (e.fresh && e.cur && e.plot) this.rallyTo(e);
       const ps = e.particles;

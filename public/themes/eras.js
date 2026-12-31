@@ -68,6 +68,10 @@ export function eraTheme({ id, label, description, family, eras, defaultEra, leg
     const s = (entry(era).sheet.settings || []).find((x) => x.key === key);
     if (!s) return undefined;
     const v = keys.load(`${era}.${key}`, null);
+    if (s.range) { // (a scale: { range: [min, max, step], default } — a number in its range, else its default)
+      const n = Number(v);
+      return v != null && Number.isFinite(n) && n >= s.range[0] && n <= s.range[1] ? n : s.default;
+    }
     const ok = (c) => (Array.isArray(c) ? c[0] === v : c.choices?.some(([x]) => x === v)); // (a group: { group, choices })
     return s.choices.some(ok) ? v : s.default;
   }
@@ -101,7 +105,9 @@ export function eraTheme({ id, label, description, family, eras, defaultEra, leg
     /** The era's own settings, worded by its sheet, as kept: [{ key, label, choices, value }]; legend: its name. */
     eraSettings: () => ({ legend: entry(ERA).label, list: (entry(ERA).sheet.settings || []).map((s) => ({ ...s, value: settingOf(ERA, s.key) })) }),
     setEraSetting(key, value) {
-      keys.save(`${ERA}.${key}`, value);
+      const s = (entry(ERA).sheet.settings || []).find((x) => x.key === key);
+      keys.save(`${ERA}.${key}`, s?.range ? Number(value) : value);
+      if (s?.range) return; // (a scale is read live, through its setting(), every frame: nothing to put together again)
       THEMES.delete(ERA); // (its words may have changed: put together again)
     },
   };

@@ -221,6 +221,7 @@ const drawing = {
     // a press held on a building, its ring filling; a lifted one's word by the pointer
     this.drawHold(ctx);
     this.drawLiftWord(ctx);
+    this.drawRoamDrag?.(ctx); // (a held mote's word and target ring, as the building drag's: world/roam.js)
     // the box being dragged out (shift and drag), as the game draws it
     if (this.box) {
       const { x0, y0, x1, y1 } = this.box;

@@ -50,6 +50,9 @@ const pieces = {
     const hovered = this.hovered === e.id;
     const o = {
       harness: a.harness, vs, t: e.clock ?? this.t, seed: e.seed, scale: pop, band: modelColor(a.model), tool: a.tool?.cat, ...this.gait(e, vs),
+      // a theme's own effects on it (e.fx, kept by its tick), and where it's drawn in map squares (they're kept in those)
+      fx: e.fx || null, at: e.pos || (e.gx != null ? [e.gx + 0.5, e.gy + 0.5] : null),
+      age, goneFor: e.gone != null ? this.t - e.gone : null, // (how long it's been here, or gone: a theme's arrival and leaving)
     };
     ctx.save();
     ctx.globalAlpha = fade;
@@ -82,6 +85,7 @@ const pieces = {
     if (!e.particles.length) return;
     ctx.textAlign = 'center';
     for (const p of e.particles) {
+      if (p.draw) { p.draw(ctx, p, clamp(p.life / p.max, 0, 1)); continue; } // (a theme's float that draws itself: Matter's glyphs of light)
       ctx.font = p.font;
       ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.9;
       ctx.fillStyle = p.c;

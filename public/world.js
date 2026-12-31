@@ -19,6 +19,7 @@ import { drawing } from './world/drawing.js';
 import { pieces } from './world/pieces.js';
 import { groups } from './world/groups.js';
 import { lift } from './world/lift.js';
+import { roam } from './world/roam.js';
 import { areas } from './world/areas.js';
 import { SLOTS } from './slots.js';
 
@@ -216,7 +217,7 @@ export class World {
 }
 
 // World's methods, by part, from world/ (each as the class had it): on its prototype, not enumerable, as a class's are
-for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups, areas, lift]) {
+for (const part of [news, layout, camera, input, loop, placing, drawing, pieces, groups, areas, lift, roam]) {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(part))) Object.defineProperty(World.prototype, k, { ...d, enumerable: false });
 }
 
