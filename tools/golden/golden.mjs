@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The drift check: City (and Japan's eras) drawn from a made-up map at fixed clocks and zooms, and the notes a scripted session plays,
+// The drift check: City (and Japan's eras, Asia's, Matter's scales) drawn from a made-up map at fixed clocks and zooms, and the notes a scripted session plays,
 // compared with what's committed in test/golden/, exactly (zero pixel tolerance, every note).
 //
 //   node tools/golden/golden.mjs            check: exits 1, naming what differs, if anything does
@@ -95,6 +95,15 @@ const SHOTS = [
   { name: 'asia-meiji-zones', theme: 'asia&era=meiji', t: at(12), zones: ZONED },
   { name: 'asia-meiji-railway', theme: 'asia&era=meiji', t: at(12), railway: true, extraSteps: 240 },
   { name: 'asia-meiji-grid', theme: 'asia&era=meiji', t: at(23), supply: true },
+  // Matter (#174), each scale: the town fitted, close on a mote, and with a group's Area; Dust far out too (the motes
+  // condensed to their anchors). Drawn in software, so Particles: Auto is Light here (no bloom); the motes' physics
+  // runs on the frozen clock and seeded random numbers, so it lands the same each run.
+  ...['dust', 'cells', 'atoms'].flatMap((era) => [
+    { name: `matter-${era}`, theme: `matter&era=${era}`, isolated: true, t: at(12) },
+    { name: `matter-${era}-close`, theme: `matter&era=${era}`, isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
+    { name: `matter-${era}-area`, theme: `matter&era=${era}`, isolated: true, t: at(12), area: true },
+  ]),
+  { name: 'matter-dust-far', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.2 } },
 ];
 
 const opt = args();
