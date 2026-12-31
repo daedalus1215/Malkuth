@@ -157,23 +157,29 @@ const roam = {
     const live = [];
     for (const e of this.ents.values()) if (e.gx != null && e.gone == null) live.push(e);
     for (const e of live) if (!e.roam) e.roam = this.roamOf(e);
-    // the neighbourhood: motes too close lean apart (separation); motes near enough answer to each other's
-    // centre — the flock's cohesion rides the spring below. A group is the stronger flock: groupmates count at any
-    // distance and weigh groupWeight against a stranger's 1, and only groupmates match each other's motion
-    // (alignment) — so a group reads as its own cluster in the crowd, and strangers' swirls never cancel each
-    // other. Strangers also keep a wider berth than groupmates. The ones at rest and the one in hand are scenery
-    // the flock flows round: they push, they are not drawn toward.
+    // the flock: a mote's lot is its flock — lotmates answer to each other's centre (cohesion), match the motion
+    // of the ones close by (alignment) and lean apart when too close (separation), and the three together keep
+    // them circulating round each other inside their lot. A group is the stronger flock: groupmates count from
+    // any lot and weigh groupWeight against a lotmate's 1, so a group gathers across lots. Motes of other lots
+    // and groups only keep their distance (a wider berth). The ones at rest and the one in hand are scenery the
+    // flock flows round: they push, they are not drawn toward.
+    // The user's scales (the sheet's tune(): Options' sliders, read live each frame) multiply the four forces.
+    const T = cfg.tune?.() || {};
+    const kSep = T.separation ?? 1;
+    const kCoh = T.cohesion ?? 1;
+    const kAlign = T.alignment ?? 1;
+    const kCirc = T.circulation ?? 1;
     const R = cfg.sepRadius ?? 2.2;
     const RS = cfg.sepStranger ?? R * 1.5;
-    const SEP = cfg.sepForce ?? 6;
-    const FR = cfg.flock?.radius ?? 8;
+    const SEP = (cfg.sepForce ?? 6) * kSep;
+    const AR = cfg.flock?.alignRadius ?? 4;
     const GW = cfg.flock?.groupWeight ?? 4;
     const heldId = this.roamHold?.active ? this.roamHold.id : null;
     const rest = new Set(live.filter((e) => poseOf(e.a.vs || e.a.state) === 'rest'));
     const social = (e) => e.id !== heldId && !rest.has(e);
     const gid = new Map(live.map((e) => [e, this.groupOfEnt(e)?.id ?? null]));
     const near = new Map(); // each live mote: its neighbourhood's weighted centre, and its groupmates' motion, summed so far
-    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; near.set(e, { x: 0, y: 0, w: 0, vx: 0, vy: 0, nv: 0, lead: e }); }
+    for (const e of live) { e.roam.ax = 0; e.roam.ay = 0; near.set(e, { x: 0, y: 0, w: 0, close: [], lead: e }); }
     for (let i = 0; i < live.length; i++) {
       const ea = live[i];
       const a = ea.roam;
@@ -185,23 +191,21 @@ const roam = {
         const d2 = dx * dx + dy * dy;
         if (d2 === 0) continue;
         const mates = gid.get(ea) != null && gid.get(ea) === gid.get(eb);
-        const r0 = mates ? R : RS;
+        const lotmates = ea.plotKey != null && ea.plotKey === eb.plotKey;
+        const r0 = mates || lotmates ? R : RS;
         if (d2 < r0 * r0) {
           const d = Math.sqrt(d2);
           const f = (SEP * (1 - d / r0)) / d; // (the closer, the harder, along the pair's axis)
           a.ax += dx * f; a.ay += dy * f;
           b.ax -= dx * f; b.ay -= dy * f;
         }
-        if (!social(ea) || !social(eb) || (!mates && d2 >= FR * FR)) continue;
+        if (!social(ea) || !social(eb) || !(mates || lotmates)) continue;
         const w = mates ? GW : 1;
         const na = near.get(ea);
         const nb = near.get(eb);
         na.x += b.x * w; na.y += b.y * w; na.w += w; if (String(eb.id) < String(na.lead.id)) na.lead = eb;
         nb.x += a.x * w; nb.y += a.y * w; nb.w += w; if (String(ea.id) < String(nb.lead.id)) nb.lead = ea;
-        if (mates) {
-          na.vx += b.vx; na.vy += b.vy; na.nv++;
-          nb.vx += a.vx; nb.vy += a.vy; nb.nv++;
-        }
+        if (d2 < AR * AR) { na.close.push(eb); nb.close.push(ea); } // (the ones close by, for alignment)
       }
     }
     // the groups' centres: cohesion pulls each group's motes together
@@ -213,11 +217,37 @@ const roam = {
       c.x += e.roam.x; c.y += e.roam.y; c.n++;
       centres.set(g.id, c);
     }
+    // each lot's region: round its anchors' centre, as wide as they spread and a margin — a lot's motes are held
+    // inside it by a soft wall (the fling still carries one out; the wall brings it back)
+    const lots = new Map();
+    for (const e of live) {
+      if (e.plotKey == null) continue;
+      const L = lots.get(e.plotKey) || { x: 0, y: 0, n: 0, r: 0, list: [] };
+      L.x += e.gx + 0.5; L.y += e.gy + 0.5; L.n++; L.list.push(e);
+      lots.set(e.plotKey, L);
+    }
+    for (const L of lots.values()) {
+      L.x /= L.n; L.y /= L.n;
+      for (const e of L.list) L.r = Math.max(L.r, Math.hypot(e.gx + 0.5 - L.x, e.gy + 0.5 - L.y));
+      L.r += cfg.lotMargin ?? 3;
+    }
     // the condense: zoomed out, the anchor's pull wins and the town reasserts (#176's far view, kept)
     const from = cfg.condenseFrom ?? 0.8;
     const to = cfg.condenseTo ?? 0.35;
     const condense = smooth(clamp((from - this.cam.z) / (from - to || 1), 0, 1));
     const far = cfg.far || {};
+    // each flocking mote's way round its flock's centre: its speed along the circle (for alignment, below — on a
+    // ring, the neighbours' plain average velocity is about nothing, so matching it would only brake the circling;
+    // alignment here is going round the same way, at the neighbours' pace)
+    const round = new Map();
+    for (const e of live) {
+      const f = near.get(e);
+      if (!f.w) continue;
+      const dx = e.roam.x - f.x / f.w;
+      const dy = e.roam.y - f.y / f.w;
+      const d = Math.hypot(dx, dy) || 1;
+      round.set(e, (dx * e.roam.vy - dy * e.roam.vx) / d); // (signed: + is anticlockwise)
+    }
     let active = heldId != null;
     for (const e of live) {
       const r = e.roam;
@@ -247,17 +277,34 @@ const roam = {
       r.vs = pose;
       // the spring home, eased into the anchor's as the zoom draws out — capped, so a far flockmate leans
       // gently instead of slingshotting; the cap lifts as the condense's anchor-law takes over
-      const spring = (st.spring ?? 1) + ((far.spring ?? 8) - (st.spring ?? 1)) * condense;
+      const spring = (st.spring ?? 1) * (flocking ? kCoh : 1) + ((far.spring ?? 8) - (st.spring ?? 1) * (flocking ? kCoh : 1)) * condense;
       const swirl = (st.swirl ?? 0) + ((far.swirl ?? 0) - (st.swirl ?? 0)) * condense;
       const damp = (st.damp ?? 2) + ((far.damp ?? 3) - (st.damp ?? 2)) * condense;
       let sx = (cx - r.x) * spring;
       let sy = (cy - r.y) * spring;
-      const cap = (cfg.springMax ?? 2) + ((far.spring ?? 8) * 3) * condense;
+      const cap = (cfg.springMax ?? 2) * (flocking ? kCoh : 1) + ((far.spring ?? 8) * 3) * condense; // (the Cohesion scale lifts the cap with the pull)
       const sm = Math.hypot(sx, sy);
       if (sm > cap) { sx *= cap / sm; sy *= cap / sm; }
       r.ax += sx;
       r.ay += sy;
-      // the swirl round its centre: busy motes circle it, each its own way
+      // which way it turns: a lone mote its own; in a flock, the flock's — a group turns its group's way, lotmates
+      // their lot's lead's (the lowest id, so it's stable) — since neighbours circling against each other collide
+      // and stall (measured: four in a cluster crawl at a ninth of a lone mote's speed)
+      const gs = gid.get(e);
+      const turn = !flocking ? r.sign : gs != null && together ? (hash(String(gs)) % 2 ? 1 : -1) : f.lead.roam.sign;
+      // the circulation: a flock's motes go round their centre, all one way — every awake mote in a lot with
+      // company, not only the busy (whose swirl adds to it)
+      const circ = flocking ? (cfg.circulate ?? 0) * kCirc * (1 - condense) : 0;
+      if (circ) {
+        const dx = r.x - cx;
+        const dy = r.y - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.25) {
+          r.ax += (-dy / d) * circ * turn;
+          r.ay += (dx / d) * circ * turn;
+        }
+      }
+      // the swirl round its centre: busy motes circle it
       if (swirl) {
         let dx = r.x - cx;
         let dy = r.y - cy;
@@ -267,11 +314,6 @@ const roam = {
           dy = Math.sin(e.seed || 0);
           d = 1;
         }
-        // which way: a lone mote its own; in a flock, the flock's — a group turns its group's way, strangers their
-        // neighbourhood's lead's (the lowest id, so it's stable) — since neighbours circling against each other
-        // collide and stall (measured: four in a cluster crawl at a ninth of a lone mote's speed)
-        const gs = gid.get(e);
-        const turn = !flocking ? r.sign : gs != null && together ? (hash(String(gs)) % 2 ? 1 : -1) : f.lead.roam.sign;
         r.ax += (-dy / d) * swirl * turn;
         r.ay += (dx / d) * swirl * turn;
       }
@@ -282,20 +324,45 @@ const roam = {
         active = true;
       }
       if (together && cfg.groupCohesion) {
-        const pull = cfg.groupCohesion * (1 - condense);
+        const pull = cfg.groupCohesion * kCoh * (1 - condense);
         r.ax += (c.x / c.n - r.x) * pull;
         r.ay += (c.y / c.n - r.y) * pull;
       }
       // the flock's motion: match the neighbourhood's velocity, and lean weakly home even in its arms
       if (flocking) {
-        if (f.nv && !swirl) { // (groupmates only, and never a swirling mote: alignment would cancel the swirl that says it's busy)
-          const al = (cfg.flock?.align ?? 0) * (1 - condense);
-          r.ax += (f.vx / f.nv - r.vx) * al;
-          r.ay += (f.vy / f.nv - r.vy) * al;
+        const close = f.close.filter((x) => round.has(x));
+        if (close.length) { // (the flockmates close by: match their pace round the centre, the flock's way)
+          const al = (cfg.flock?.align ?? 0) * kAlign * (1 - condense);
+          const dx = r.x - cx;
+          const dy = r.y - cy;
+          const d = Math.hypot(dx, dy);
+          if (d > 0.25) {
+            const pace = Math.abs(close.reduce((t, x) => t + round.get(x), 0) / close.length);
+            const mine = round.get(e) * turn;
+            const k = (pace - mine) * al; // (behind them: a push along; ahead: a brake)
+            r.ax += (-dy / d) * turn * k;
+            r.ay += (dx / d) * turn * k;
+            // and no drift across the circle: the motion off it is damped, as alignment's
+            const vr = (dx * r.vx + dy * r.vy) / d;
+            r.ax -= (dx / d) * vr * al * 0.5;
+            r.ay -= (dy / d) * vr * al * 0.5;
+          }
         }
         const home = (cfg.anchorPull ?? 0) * (1 - condense);
         r.ax += (ax0 - r.x) * home;
         r.ay += (ay0 - r.y) * home;
+      }
+      // its lot's soft wall: outside its lot's region, a pull back in (not for a group gathered across lots, nor a sleeper)
+      const L = !together && !resting ? lots.get(e.plotKey) : null;
+      if (L) {
+        const dx = r.x - L.x;
+        const dy = r.y - L.y;
+        const d = Math.hypot(dx, dy);
+        if (d > L.r) {
+          const k = (cfg.lotWall ?? 3) * (d - L.r) * (1 - condense) / d;
+          r.ax -= dx * k;
+          r.ay -= dy * k;
+        }
       }
       // integrate: semi-implicit Euler, damped
       r.vx = (r.vx + r.ax * dt) * Math.exp(-damp * dt);
@@ -310,7 +377,7 @@ const roam = {
       if (r.y < b.minY - m) { r.y = b.minY - m; r.vy = Math.abs(r.vy) * 0.4; }
       else if (r.y > b.maxY + m) { r.y = b.maxY + m; r.vy = -Math.abs(r.vy) * 0.4; }
       // settled and still: keep it so, so the frame can rest
-      if (!swirl && !st.jitter && Math.abs(r.vx) < EPS && Math.abs(r.vy) < EPS) {
+      if (!swirl && !circ && !st.jitter && Math.abs(r.vx) < EPS && Math.abs(r.vy) < EPS) {
         r.vx = 0; r.vy = 0;
       } else if (Math.abs(r.vx) > EPS || Math.abs(r.vy) > EPS) active = true;
       this.put(e, r.x, r.y);

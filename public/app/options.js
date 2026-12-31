@@ -43,8 +43,10 @@ function eraChoice() {
   $('#o-era-legend').textContent = legend;
   const option = (s) => ([v, label]) => `<option value="${esc(v)}"${v === s.value ? ' selected' : ''}>${esc(label)}</option>`;
   const choice = (s) => (c) => (Array.isArray(c) ? option(s)(c) : `<optgroup label="${esc(c.group)}">${c.choices.map(option(s)).join('')}</optgroup>`); // (a group: { group, choices })
-  $('#o-era-settings').innerHTML = list.map((s) => `<label class="o-range">${esc(s.label)} <select data-era-setting="${esc(s.key)}" aria-label="${esc(s.label)}">${
-    s.choices.map(choice(s)).join('')}</select></label>`).join('');
+  $('#o-era-settings').innerHTML = list.map((s) => (s.range // (a scale: a slider, read live; double-click it for its default)
+    ? `<label class="o-range" title="${esc(s.hint || s.label)} · double-click for the default">${esc(s.label)} <input type="range" data-era-setting="${esc(s.key)}" data-default="${s.default}" min="${s.range[0]}" max="${s.range[1]}" step="${s.range[2] ?? 0.1}" value="${s.value}" aria-label="${esc(s.label)}"></label>`
+    : `<label class="o-range">${esc(s.label)} <select data-era-setting="${esc(s.key)}" aria-label="${esc(s.label)}">${
+      s.choices.map(choice(s)).join('')}</select></label>`)).join('');
 }
 
 /** A town's (City's, Japan's): Detail zoomed out, Land and the News ticker; else none of them. */
@@ -180,7 +182,10 @@ function bindOptions() {
       world.retheme?.();
       eraChoice();
     }
-    if (e.target.dataset?.eraSetting) { // (one of the era's own: its words, its keep, its celebration)
+    if (e.target.dataset?.eraSetting && e.target.type === 'range') { // (a scale: kept, and read live — no retheme per tick)
+      getTheme().setEraSetting(e.target.dataset.eraSetting, e.target.value);
+      world.wake?.();
+    } else if (e.target.dataset?.eraSetting) { // (one of the era's own: its words, its keep, its celebration)
       getTheme().setEraSetting(e.target.dataset.eraSetting, e.target.value);
       applyTheme(store.theme);
       world.wake?.();
@@ -204,6 +209,12 @@ function bindOptions() {
     render();
   });
   $('#options-form').soundVol.addEventListener('change', () => chime('select')); // let go: so you hear how loud
+  $('#o-era-settings').addEventListener('dblclick', (e) => { // (a scale double-clicked: back to its default, as A− / A+ are)
+    const r = e.target.closest?.('input[type="range"][data-default]');
+    if (!r) return;
+    r.value = r.dataset.default;
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   $('#o-done').addEventListener('click', () => $('#options').close());
   $('#btn-options').addEventListener('click', () => openOptions());
 }

@@ -176,9 +176,12 @@ export function matterSheet({ id, label, hint, favicon }) {
     // condenses into its anchor's drift. Motion: Anchored (Options' Scale section) takes the config away — the mote
     // keeps to its anchor, as #176 settled it.
     roam: {
-      flock: { radius: 8, groupWeight: 4, align: 0.7 }, // the neighbourhood: within this reach a mote answers to strangers' centre; groupmates count at any reach and weigh groupWeight, and only they align — a group is its own cluster in the crowd
+      flock: { groupWeight: 4, align: 0.7, alignRadius: 4 }, // the flock is the lot: lotmates answer to each other's centre, and match the motion of the ones within alignRadius; groupmates count from any lot and weigh groupWeight — a group gathers across lots
+      circulate: 2, // the flock's motes go round their centre, all one way (the busy's swirl adds to it)
+      lotMargin: 3, // grid squares past its anchors' spread: a lot's region, its motes held inside by a soft wall
+      lotWall: 3, // how hard the wall pulls a mote back in, per square outside
       sepRadius: 2.2, // grid squares: groupmates closer than this lean apart (flockmates bump before they merge)
-      sepStranger: 3.4, // strangers keep a wider berth, so a group's cluster stands apart from its neighbours
+      sepStranger: 3.4, // motes of other lots and groups keep a wider berth, so a lot's or a group's flock stands apart
       sepForce: 7,
       springMax: 2, // the cap on the centre's pull: a far flockmate leans gently, never slingshots
       anchorPull: 0.15, // homesickness: even in the flock's arms, each mote leans weakly to its own anchor
@@ -198,6 +201,11 @@ export function matterSheet({ id, label, hint, favicon }) {
     },
     settings: [
       { key: 'motion', label: 'Motion', choices: [['free', 'Free — motes roam, are flung, group'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
+      // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
+      { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
+      { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },
+      { key: 'alignment', label: 'Alignment', hint: 'how closely motes match their neighbours\' motion', range: [0, 3, 0.1], default: 1 },
+      { key: 'circulation', label: 'Circulation', hint: "how fast a lot's motes go round each other", range: [0, 3, 0.1], default: 1 },
     ],
     roofColor: (hue) => [hue, 60, 62],
     voices: {}, // (silent, until an era's build brings its voices)

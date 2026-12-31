@@ -30,7 +30,11 @@ export default eraTheme({
   family: 'matter', // (its own light-panel rule: dark and glowing, not City's paper — style.css)
   // the free-movement prototype (#180): Motion (the Scale section's own setting) decides whether the sheet's roam
   // config drives the motes — Anchored takes it away, and they keep to their anchors as #176 settled it
-  dress: (sheet, { setting }) => (setting('motion') === 'anchored' ? { ...sheet, roam: null } : sheet),
+  // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
+  dress: (sheet, { setting }) => (setting('motion') === 'anchored' ? { ...sheet, roam: null } : sheet.roam ? {
+    ...sheet,
+    roam: { ...sheet.roam, tune: () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation') }) },
+  } : sheet),
   eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
     { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },
     { id: 'cells', sheet: CELLS, hint: 'the living scale' },
