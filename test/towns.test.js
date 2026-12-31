@@ -139,3 +139,18 @@ test("towns: what you've built in the city goes in as the park's does, its own; 
   assert.equal(mergeTowns(t, { park: { opened: '2026-11-27' } }).towns.park.opened, '2026-11-27');
   assert.deepEqual(mergeTowns({ ...emptyTowns(), city: undefined }, { city: { items: { 'item:z': { kind: 'mast', at: [1, 1] } } } }).towns.city.items, { 'item:z': { kind: 'mast', at: [1, 1] } }, '(a town saved before the city built)');
 });
+
+test('towns: where a chat\'s mote was put is kept by session, and let go of with null', () => {
+  let r = mergeTowns(emptyTowns(), { motes: { 'claude:abc': '/home/me/proj', 'omp:x': 'area:g1', 'pi:y': 'box2:/srv/app' } });
+  assert.equal(r.changed, true);
+  assert.deepEqual(r.towns.motes, { 'claude:abc': '/home/me/proj', 'omp:x': 'area:g1', 'pi:y': 'box2:/srv/app' });
+  assert.equal(mergeTowns(r.towns, { motes: { 'claude:abc': '/home/me/proj' } }).changed, false); // (the same: no change)
+  r = mergeTowns(r.towns, { motes: { 'claude:abc': null } });
+  assert.deepEqual(Object.keys(r.towns.motes).sort(), ['omp:x', 'pi:y']);
+});
+
+test('towns: a mote\'s place that isn\'t a lot or an Area is turned away', () => {
+  const t = emptyTowns();
+  for (const v of [42, '', 'industry', ['x'], { a: 1 }, 'x'.repeat(2000)]) assert.equal(mergeTowns(t, { motes: { 'claude:abc': v } }).changed, false);
+  assert.equal(mergeTowns(t, { motes: ['/a'] }).changed, false);
+});

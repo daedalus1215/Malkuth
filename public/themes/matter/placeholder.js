@@ -176,8 +176,14 @@ export function matterSheet({ id, label, hint, favicon }) {
     // condenses into its anchor's drift. Motion: Anchored (Options' Scale section) takes the config away — the mote
     // keeps to its anchor, as #176 settled it.
     roam: {
-      flock: { radius: 24, align: 0.7 }, // the neighbourhood: within this reach a mote answers to the others' centre and motion — the flock, not the anchor, is home while motes are near (the reach spans the town's plot spacing)
-      sepRadius: 2.2, // grid squares: motes closer than this lean apart (flockmates bump before they merge)
+      flock: { groupWeight: 4, align: 0.7, alignRadius: 4 }, // the flock is the lot: lotmates answer to each other's centre, and match the motion of the ones within alignRadius; groupmates count from any lot and weigh groupWeight — a group gathers across lots
+      circulate: 2, // the flock's motes go round their centre, all one way (the busy's swirl adds to it)
+      lotMargin: 3, // grid squares past its anchors' spread: a lot's region, its motes held inside by a soft wall
+      lotWall: 3, // how hard the wall pulls a mote back in, per square outside
+      groupSpacing: 10, // grid squares: groups' centres closer than this push apart, so each group hovers in a place of its own (one with an Area hovers over it)
+      groupRepel: 10, // how hard, at no distance (easing to nothing at groupSpacing)
+      sepRadius: 2.2, // grid squares: groupmates closer than this lean apart (flockmates bump before they merge)
+      sepStranger: 3.4, // motes of other lots and groups keep a wider berth, so a lot's or a group's flock stands apart
       sepForce: 7,
       springMax: 2, // the cap on the centre's pull: a far flockmate leans gently, never slingshots
       anchorPull: 0.15, // homesickness: even in the flock's arms, each mote leans weakly to its own anchor
@@ -187,16 +193,30 @@ export function matterSheet({ id, label, hint, favicon }) {
         wait: { spring: 0.9, swirl: 1.5, damp: 0.8 }, // (blocked, waiting on you: a steady orbit)
         error: { spring: 0.12, swirl: 0, damp: 0.8, jitter: 26, burst: 8 }, // (a scatter: the burst on the turn, the jitter while)
         idle: { spring: 1.5, swirl: 0, damp: 3.5 }, // (done, idle: settles — at its anchor when alone, into the flock when near one)
-        rest: { frozen: true }, // (asleep, at rest: where it was left)
+        rest: { spring: 0.3, swirl: 0, damp: 2.5 }, // (asleep, at rest: no flock — it drifts slowly home, so a flung sleeper never strands)
       },
       far: { spring: 9, swirl: 0.4, damp: 3.5 }, // (condensed: the anchor's drift)
       condenseFrom: 0.8, // the zoom the condense starts at
       condenseTo: 0.35, // the zoom it's complete at
       flingMax: 17, // the fastest a hand-fling leaves the hand
       bounds: 2, // the soft wall past the map's rim
+      // Motion: Free (the default): no home — no pull to the cell, no zone wall, no anchor ring or tether, and the
+      // far view's condense only once zoomed well out (the fitted town sits below 0.8, so the Zoned range would
+      // pull motes home at the everyday view). Zoned keeps the config above as it is.
+      free: { home: 'none', condenseFrom: 0.3, condenseTo: 0.15 },
+      // Motion: Zoned (the default): no home cell either, but a zone — its lot, its group's Area, or one it's been
+      // dragged into — holds it by a soft wall at the zone's ground; anywhere inside is its own
+      zoned: { home: 'none', contain: 'zone', condenseFrom: 0.3, condenseTo: 0.15 },
+      hoverFollow: 0.6, // with no home: how fast a lone mote's hover point trails it (per second)
     },
     settings: [
-      { key: 'motion', label: 'Motion', choices: [['free', 'Free — motes roam, are flung, group'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
+      { key: 'motion', label: 'Motion', choices: [['zoned', 'In its lot — each mote anywhere in its lot or Area; drag one into another'], ['free', 'Free — no home: motes flock and roam where they are'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'zoned' },
+      // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
+      { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
+      { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },
+      { key: 'alignment', label: 'Alignment', hint: 'how closely motes match their neighbours\' motion', range: [0, 3, 0.1], default: 1 },
+      { key: 'groupSpacing', label: 'Group spacing', hint: 'how far apart groups keep (0: they may overlap)', range: [0, 3, 0.1], default: 1 },
+      { key: 'circulation', label: 'Circulation', hint: "how fast a lot's motes go round each other", range: [0, 3, 0.1], default: 1 },
     ],
     roofColor: (hue) => [hue, 60, 62],
     voices: {}, // (silent, until an era's build brings its voices)

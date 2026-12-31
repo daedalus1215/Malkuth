@@ -28,9 +28,17 @@ export default eraTheme({
   label: 'Matter',
   description: 'The same town, magnified into matter — dust, cells, atoms',
   family: 'matter', // (its own light-panel rule: dark and glowing, not City's paper — style.css)
-  // the free-movement prototype (#180): Motion (the Scale section's own setting) decides whether the sheet's roam
-  // config drives the motes — Anchored takes it away, and they keep to their anchors as #176 settled it
-  dress: (sheet, { setting }) => (setting('motion') === 'anchored' ? { ...sheet, roam: null } : sheet),
+  // the free-movement prototype (#180): Motion (the Scale section's own setting) picks how the sheet's roam config
+  // drives the motes — Zoned (the default): each kept anywhere in its zone (its lot, its group's Area, or one it's
+  // dragged into: roam.zoned); Free: no home at all (roam.free); neither draws an anchor ring or tether. Anchored:
+  // no roam at all, they keep to their anchors as #176 settled it.
+  // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
+  dress: (sheet, { setting }) => {
+    const motion = setting('motion');
+    if (motion === 'anchored' || !sheet.roam) return { ...sheet, roam: null };
+    const tune = () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') });
+    return { ...sheet, roam: { ...sheet.roam, ...(motion === 'free' ? sheet.roam.free : sheet.roam.zoned), tune }, features: { ...sheet.features, building: { ...sheet.features.building, drawStation: () => {} } } }; // (no anchor ring or tether: nothing on the map says where home is)
+  },
   eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
     { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },
     { id: 'cells', sheet: CELLS, hint: 'the living scale' },
