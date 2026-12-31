@@ -50,6 +50,8 @@ const pieces = {
     const hovered = this.hovered === e.id;
     const o = {
       harness: a.harness, vs, t: e.clock ?? this.t, seed: e.seed, scale: pop, band: modelColor(a.model), tool: a.tool?.cat, ...this.gait(e, vs),
+      // a theme's own effects on it (e.fx, kept by its tick), and where it's drawn in map squares (they're kept in those)
+      fx: e.fx || null, at: e.pos || (e.gx != null ? [e.gx + 0.5, e.gy + 0.5] : null),
     };
     ctx.save();
     ctx.globalAlpha = fade;
