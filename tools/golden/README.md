@@ -1,6 +1,6 @@
 # Golden images and the cue log
 
-The drift check for moving City onto Town flow (and for Japan's eras): each drawn
+The drift check for moving City onto Town flow (and for Japan's eras, Asia's, and Matter's scales): each drawn
 from a made-up map at fixed clocks and zooms, and every note a scripted session plays, compared **exactly** with
 the baselines in `test/golden/`.
 
@@ -33,6 +33,13 @@ heard from); the rest is every audio node, value and start that came of it.
 
 **Machines.** The baselines are exact for one machine's Chromium and fonts. On another machine, re-baseline first, in
 its own commit, before relying on it.
+
+## Matter
+
+Matter's shots (`matter-*`: each scale fitted, close and with an Area, and Dust far out) are drawn in software like
+the rest, so its *Particles: Auto* setting picks Light: no bloom, fewer particles. The Full look with a GPU isn't
+covered here. The motes move (roam's flocking), but on the frozen clock and seeded random numbers, so they land in
+the same place every run. Matter has no cue log yet: its scales have no sounds.
 
 ## When a pure move drifts
 
