@@ -14,6 +14,8 @@ import { makeGroups } from './js/groups.js';
 import { cellsLook } from './js/cells.js';
 import { atomsLook } from './js/atoms.js';
 import { register, blend, morph, wear, gliding } from './js/glide.js';
+import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
+import { ITEMS, tickets, cantBuild, siteAt, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -253,6 +255,50 @@ function drawDecor(ctx, d, t) {
   ctx.restore();
 }
 
+// ---------- what you build (#179: each scale its own four pieces, on City's build rules: js/pieces.js) ----------
+
+// City's refusals, in matter's words: its streets and lawns aren't drawn here, but its rules still keep to them
+const SAYS = [
+  [/street|cars keep/, 'That\'s a channel between the lots: nothing settles in it'],
+  [/river|water/, 'That\'s a channel: nothing settles in it'],
+  [/footpath|lawns/, 'Only in the open medium, off the lots\' paving'],
+];
+const reword = (r) => { if (r?.why) for (const [re, why] of SAYS) if (re.test(r.why)) return { ...r, why }; return r; };
+
+/** What's built, as this scale draws it, for the world to draw among the rest: [{ d, draw(ctx, t) -> hit }]. */
+function matterItems() {
+  const out = [];
+  for (const [id, it] of ITEMS) {
+    if (!it.art?.startsWith('matter.')) continue;
+    const n = sizeOf(it.kind);
+    out.push({ d: it.at[0] + it.at[1] + n, draw: (ctx, t) => { const hit = drawPiece(ctx, it.art, it.at, t); return hit ? { ...hit, item: itemInfo(id) } : null; } });
+  }
+  return out;
+}
+
+/** While placing one: its squares, green where it can go, and it, faint. */
+function drawGhost(ctx, e, spot, ok, o = {}) {
+  const item = o.item;
+  if (!item || !spot) return;
+  const moving = item.id ? ITEMS.get(item.id) : null;
+  const kind = moving?.art || item.kind;
+  const n = sizeOf(moving?.kind || ruleOf(item.kind) || item.kind);
+  ctx.save();
+  ctx.beginPath();
+  [iso(spot[0], spot[1]), iso(spot[0] + n, spot[1]), iso(spot[0] + n, spot[1] + n), iso(spot[0], spot[1] + n)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = ok ? 'rgba(120,230,200,0.14)' : 'rgba(255,95,111,0.16)';
+  ctx.fill();
+  ctx.setLineDash([6, 5]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = ok ? 'rgba(140,240,210,0.85)' : 'rgba(255,95,111,0.85)';
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha *= ok ? 0.75 : 0.4;
+  drawPiece(ctx, kind, spot, performance.now() / 1000);
+  ctx.restore();
+}
+
 /**
  * A placeholder sheet: the whole contract, the least drawing. id and label name the scale, hint its line in the
  * Options' Scale row, favicon the theme's mark (one for all three, until an era brings its own).
@@ -274,10 +320,17 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); },
     drawGround: mood.drawGround,
   };
+  const scale = id.slice(id.indexOf('.') + 1); // (dust, cells or atoms)
   const sheet = {
     fx,
     id,
     label,
+    ...tablesOf(scale), // (its four pieces: kinds, their counterparts at the other two scales (direct), what each does)
+    /** Each time it's put on: its pieces drawn as this scale has them, and what's built shown again that way. */
+    wear() {
+      useItemArt(pieceArt, { streetFootbridges: false });
+      reshow();
+    },
     era: { label, hint },
     favicon,
     words: look === 'atoms' ? {
@@ -368,22 +421,39 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
         drawPlotShadow: blend(id, 'drawPlotShadow', raw.drawPlotShadow), // (each lot's glow by its day's work: js/mood.js)
         noCutout: () => true,
         keepsRested: true,
+        lotClear, // (a lot that would land on what you've built: not there)
       }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
       // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)
       shows: { particle, drawOverlay, drawRings },
       flag: { drawFlag: blend(id, 'drawFlag', raw.drawFlag) }, // (no flag: each member noted for its group's threads, drawn over the motes)
       area: { drawArea: blend(id, 'drawArea', raw.drawArea) }, // (a nebula in the group's colour; its name, the group's menu)
       headquarters: { drawBuilding: noop, drawSign: noop }, // (kept, not drawn)
-      responders: { lively: () => gliding(id) != null }, // (a glide between scales: drawn smoothly meanwhile)
-      build: {},
+      responders: { lively: () => gliding(id) != null || stirring() }, // (a glide between scales, or a piece warming or cooling: drawn smoothly meanwhile)
+      // what you build (Build, B): its four pieces, on City's build rules, kept with the town as its city
+      build: {
+        builtIn: 'city',
+        catalog: () => catalogOf(scale, tickets().have),
+        tickets,
+        cantBuild,
+        siteAt: (e, at, ctx) => reword(siteAt(e, at, ctx)),
+        drawGhost,
+        placeItem,
+        removeItem,
+        turnItem,
+        turns,
+        itemInfo,
+        showItems,
+        hiddenItems, // (what's kept but not drawn at this scale: City's and Asia's pieces; the Build menu lists them)
+        removeHidden,
+      },
       pulse: {},
       landmarks: {},
       time: { drawSky: blend(id, 'drawSky', raw.drawSky, 'cover'), drawLight: mood.drawLight, drawLow: blend(id, 'drawLow', raw.drawLow), drawAir: blend(id, 'drawAir', raw.drawAir) }, // (the beam and its dust, the bloom — one bloom, the new scale's, over both while gliding)
       cues: {},
       // (the ground: one dark medium, each lot a pool of light.) Sky and ground keep still between layings: the world
       // keeps them as one picture while the camera's still — but not while gliding, when they're drawn every frame
-      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
-      traffic: {},
+      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); stirFrom(w, BUSY_VS); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
+      traffic: { parkItems: matterItems }, // (what you've built, each at its depth)
       river: {},
       zoning: {},
       country: {},
