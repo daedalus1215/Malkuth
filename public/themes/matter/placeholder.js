@@ -204,10 +204,13 @@ export function matterSheet({ id, label, hint, favicon }) {
       // far view's condense only once zoomed well out (the fitted town sits below 0.8, so the Zoned range would
       // pull motes home at the everyday view). Zoned keeps the config above as it is.
       free: { home: 'none', condenseFrom: 0.3, condenseTo: 0.15 },
+      // Motion: Zoned (the default): no home cell either, but a zone — its lot, its group's Area, or one it's been
+      // dragged into — holds it by a soft wall at the zone's ground; anywhere inside is its own
+      zoned: { home: 'none', contain: 'zone', condenseFrom: 0.3, condenseTo: 0.15 },
       hoverFollow: 0.6, // with no home: how fast a lone mote's hover point trails it (per second)
     },
     settings: [
-      { key: 'motion', label: 'Motion', choices: [['free', 'Free — no home: motes flock and roam where they are'], ['zoned', 'Zoned — motes keep to their lot or Area'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'free' },
+      { key: 'motion', label: 'Motion', choices: [['zoned', 'Zoned — each mote kept in its zone, anywhere in it; drag one to another zone'], ['free', 'Free — no home: motes flock and roam where they are'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'zoned' },
       // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
       { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
       { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },

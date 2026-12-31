@@ -7,14 +7,18 @@
 // orbits, error scatters, idle settles, a group coheres — and, near enough to each other, a flock answers to
 // its neighbourhood: cohesion, separation, alignment.
 // (World's methods, as world/'s other parts: world.js puts them on World.prototype.)
-import { clamp, hash, TW, TH } from '../draw.js';
-import { theme, BUSY } from '../world.js';
+import { clamp, hash, iso, TW, TH } from '../draw.js';
+import { theme, BUSY, cellOf, PLOT } from '../world.js';
 import { dropRule, dropWords } from './lift.js';
 
 const TAU = Math.PI * 2;
 const EPS = 0.02; // below this a mote counts as still
 const TRAIL_MS = 110; // the pointer's last stretch, kept for the fling's velocity
 const WAKE_MS = 250; // how long the frame stays smooth past the last mote in motion
+
+const ZONES_KEY = 'malkuth.matter.zones'; // (each mote's zone, by its session: { [key]: zone key }, this browser's)
+const loadZones = () => { try { return JSON.parse(localStorage.getItem(ZONES_KEY)) || {}; } catch { return {}; } };
+const saveZones = (z) => { try { localStorage.setItem(ZONES_KEY, JSON.stringify(z)); } catch { /* private mode */ } };
 
 const smooth = (k) => k * k * (3 - 2 * k); // (the condense, eased: no snap as the zoom crosses)
 
@@ -34,7 +38,66 @@ const roam = {
 
   /** A mote's roam state, at its anchor: fresh for a new ent (and a new session's), kept across frames. */
   roamOf(e) {
-    return { x: e.gx + 0.5, y: e.gy + 0.5, vx: 0, vy: 0, ax: 0, ay: 0, vs: null, sign: hash(e.id) % 2 ? 1 : -1 };
+    let [x, y] = [e.gx + 0.5, e.gy + 0.5];
+    // one dragged into another zone (Zoned): it comes back there, not at its cell (a reload, a new page), a step off its centre
+    if (theme.roam?.contain === 'zone' && e.a?.key && (this.roamKept ??= loadZones())[e.a.key]) {
+      const z = this.roamZones().byKey.get(this.roamKept[e.a.key]);
+      if (z) {
+        const ang = ((hash(e.id) % 360) * Math.PI) / 180;
+        [x, y] = [(z.x0 + z.x1) / 2 + Math.cos(ang) * 1.5, (z.y0 + z.y1) / 2 + Math.sin(ang) * 1.5];
+      }
+    }
+    return { x, y, vx: 0, vy: 0, ax: 0, ay: 0, vs: null, sign: hash(e.id) % 2 ? 1 : -1 };
+  },
+
+  /** The zones on the map, as ground: every lot's and every Area's, each the cells it covers (its own, and any
+   * its motes' anchors stand on), as a rectangle of map squares inset from the streets. { byKey, cells }. */
+  roamZones() {
+    const cell = cellOf();
+    const cellKey = (x, y) => `${Math.floor((x + 4) / cell)},${Math.floor((y + 4) / cell)}`;
+    const byKey = new Map();
+    const cells = new Map();
+    const add = (key, name, x, y) => {
+      const ck = cellKey(x, y);
+      if (cells.has(ck) && cells.get(ck) !== key) return; // (a cell is one zone's: the first to claim it)
+      cells.set(ck, key);
+      const [cx, cy] = ck.split(',').map(Number);
+      const z = byKey.get(key) || { key, name, cx0: cx, cy0: cy, cx1: cx, cy1: cy };
+      z.cx0 = Math.min(z.cx0, cx); z.cy0 = Math.min(z.cy0, cy); z.cx1 = Math.max(z.cx1, cx); z.cy1 = Math.max(z.cy1, cy);
+      byKey.set(key, z);
+    };
+    for (const a of this.areas?.values?.() || []) if (a.ox != null) add(a.key, a.name, a.ox + 1, a.oy + 1);
+    for (const p of this.plots?.values?.() || []) if (p.ox != null) add(p.key, p.name, p.ox + 1, p.oy + 1);
+    for (const e of this.ents.values()) {
+      const k = e.areaKey ?? e.plotKey;
+      if (e.gx != null && e.gone == null && byKey.has(k)) add(k, byKey.get(k).name, e.gx, e.gy);
+    }
+    for (const z of byKey.values()) { // (the ground: the cells' plots, half a square in from their edge)
+      z.x0 = z.cx0 * cell - 4 + 0.5;
+      z.y0 = z.cy0 * cell - 4 + 0.5;
+      z.x1 = z.cx1 * cell - 4 + PLOT - 0.5;
+      z.y1 = z.cy1 * cell - 4 + PLOT - 0.5;
+    }
+    return { byKey, cells, at: (x, y) => cells.get(cellKey(x, y)) ?? null };
+  },
+
+  /** The zone mote e answers to: the one it was dragged into (while it's on the map), else its group's Area, else its lot. */
+  roamZoneOf(e, zones) {
+    const kept = e.a?.key ? (this.roamKept ??= loadZones())[e.a.key] : null;
+    if (kept && (!zones || zones.byKey.has(kept))) return kept;
+    return e.areaKey ?? e.plotKey ?? null;
+  },
+
+  /** Motes ids dragged into zone key: kept, by session, in this browser. Into their own lot or Area: the kept one let go. */
+  roamSetZone(ids, key) {
+    const kept = (this.roamKept ??= loadZones());
+    for (const id of ids) {
+      const e = this.ents.get(id);
+      if (!e?.a?.key) continue;
+      if (key === (e.areaKey ?? e.plotKey)) delete kept[e.a.key];
+      else kept[e.a.key] = key;
+    }
+    saveZones(kept);
   },
 
   /** A press on a mote that roams (input.js): the grab's candidate, with the rest of the selection if it's in one.
@@ -88,7 +151,7 @@ const roam = {
       Object.assign(r, { x: wx + off[0], y: wy + off[1], vx: 0, vy: 0 });
       this.put(e, r.x, r.y);
     });
-    Object.assign(H, { sx, sy });
+    Object.assign(H, { sx, sy, wx, wy });
     const now = performance.now();
     H.trail.push({ t: now, x: wx, y: wy });
     while (H.trail.length > 2 && now - H.trail[0].t > TRAIL_MS) H.trail.shift();
@@ -97,6 +160,12 @@ const roam = {
     const t = h?.id && !H.ids.includes(h.id) ? this.ents.get(h.id) : null;
     H.target = t && t.gone == null && t.gx != null && t.a?.key && !t.a.rested ? t.id : null;
     H.rule = H.target ? dropRule(H.ids.map((x) => this.groupOfEnt(this.ents.get(x))), this.groupOfEnt(t)) : null;
+    // over a zone's ground (Motion: Zoned): the drop puts the set in that zone
+    if (!H.target && theme.roam?.contain === 'zone') {
+      H.zones ??= this.roamZones();
+      const zk = H.zones.at(wx, wy);
+      H.zone = zk && zk !== this.roamZoneOf(lead, H.zones) ? H.zones.byKey.get(zk) : null;
+    } else H.zone = null;
     this.wake();
   },
 
@@ -114,6 +183,7 @@ const roam = {
       if (rule.kind !== 'none') this.hooks.onDropOn?.(H.ids, H.target, rule);
       return this.wake();
     }
+    if (H.zone) this.roamSetZone(H.ids, H.zone.key); // (dropped on another zone's ground: it's theirs now)
     const now = performance.now();
     while (H.trail.length > 2 && now - H.trail[0].t > TRAIL_MS) H.trail.shift();
     const tr = H.trail;
@@ -176,7 +246,9 @@ const roam = {
     const kSpace = T.groupSpacing ?? 1;
     // a mote's zone: its group's Area when it stands in one (the group hovers over the place it's been given), else
     // its project's lot — the zone is its flock and holds it with a soft wall
-    const zoneOf = (e) => e.areaKey ?? e.plotKey ?? null;
+    const contain = cfg.contain === 'zone';
+    const zones = contain ? this.roamZones() : null;
+    const zoneOf = (e) => (contain ? this.roamZoneOf(e, zones) : e.areaKey ?? e.plotKey ?? null);
     const GW = cfg.flock?.groupWeight ?? 4;
     const heldId = this.roamHold?.active ? this.roamHold.id : null;
     const rest = new Set(live.filter((e) => poseOf(e.a.vs || e.a.state) === 'rest'));
@@ -396,7 +468,15 @@ const roam = {
         r.ay += (ay0 - r.y) * home;
       }
       // its zone's soft wall: outside its lot's or Area's region, a pull back in (not for a group gathered across lots, nor a sleeper)
-      const L = !homeless && !resting && (e.areaKey || !together) ? lots.get(zoneOf(e)) : null; // (an Area holds its group; a group with none gathers across lots, unwalled)
+      // (Zoned: its zone's ground holds it — the one it was dragged into, its group's Area, or its lot — whatever its
+      // state; a group with no Area gathers across zones unwalled, unless a member was dragged into a zone of its own)
+      const Z = contain && (!together || e.areaKey || zoneOf(e) !== (e.areaKey ?? e.plotKey)) ? zones.byKey.get(zoneOf(e)) : null;
+      if (Z) {
+        const k = (cfg.lotWall ?? 3) * (1 - condense);
+        if (r.x < Z.x0) r.ax += (Z.x0 - r.x) * k; else if (r.x > Z.x1) r.ax -= (r.x - Z.x1) * k;
+        if (r.y < Z.y0) r.ay += (Z.y0 - r.y) * k; else if (r.y > Z.y1) r.ay -= (r.y - Z.y1) * k;
+      }
+      const L = !contain && !homeless && !resting && (e.areaKey || !together) ? lots.get(zoneOf(e)) : null; // (an Area holds its group; a group with none gathers across lots, unwalled)
       if (L) {
         const dx = r.x - L.x;
         const dy = r.y - L.y;
@@ -451,7 +531,21 @@ const roam = {
       ctx.stroke();
       ctx.restore();
     }
-    const word = H.rule ? dropWords(H.rule, H.ids.length) : null;
+    if (H.zone) { // (the zone the drop would put it in: its ground outlined)
+      const z = H.zone;
+      const pts = [[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]].map(([x, y]) => iso(x, y));
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = theme.boxLine || '#7aa2ff';
+      ctx.setLineDash([8, 5]);
+      ctx.lineDashOffset = -(this.t * 40) % 13;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    const word = H.rule ? dropWords(H.rule, H.ids.length) : H.zone ? `Into ${H.zone.name || 'this zone'}` : null;
     if (word) {
       const dpr = this.dpr || 1;
       ctx.save();
@@ -460,7 +554,7 @@ const roam = {
       const w = ctx.measureText(word).width + 16;
       const x = Math.max(8, Math.min(H.sx + 16, this.W - w - 8));
       const y = Math.max(8, Math.min(H.sy + 18, this.H - 30));
-      ctx.fillStyle = H.rule.kind === 'none' ? 'rgba(154,163,184,0.9)' : H.rule.group?.color || 'rgba(122,162,255,0.95)';
+      ctx.fillStyle = H.rule?.kind === 'none' ? 'rgba(154,163,184,0.9)' : H.rule?.group?.color || 'rgba(122,162,255,0.95)';
       ctx.beginPath();
       ctx.roundRect(x, y, w, 22, 6);
       ctx.fill();
