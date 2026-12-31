@@ -12,6 +12,7 @@ import { musicEl, setTrack, playMusic } from './music.js';
 import { renderTickets, toggleParkBuild } from './parkitems.js';
 import { pickOutLot } from './buildings.js';
 import { renderLegend } from './views.js';
+import { fewestRested } from './rested.js';
 
 /** The season, for a theme that has them (the Options' Season section), and the time of day. */
 const seasonPrefs = () => ({ season: store.season, snow: store.snow, daylight: store.daylight, weather: store.weather });
@@ -46,8 +47,9 @@ function applyTheme(id, { persist = true } = {}) {
   if (typeof render === 'function' && store.byId) render();
   if (store.selected && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
   if (audio) theme.prepare?.(audio);
-  if (keptRested != null && keptRested !== !!theme.keepsRested) pushWorld(true); // (their buildings come, or go at once)
-  keptRested = !!theme.keepsRested;
+  const keeps = theme.keepsRested ? `kept|${theme.restedPerLot ?? 'all'}` : 'none'; // (all of them, a few a lot, or none)
+  if (keptRested != null && keptRested !== keeps) pushWorld(true); // (their buildings come, or go at once)
+  keptRested = keeps;
   if (typeof musicEl !== 'undefined') {
     musicEl?.pause();
     setTrack(0);
@@ -56,12 +58,15 @@ function applyTheme(id, { persist = true } = {}) {
 }
 /**
  * What the map shows: the agents, the sleepers, and in a theme that builds (keepsRested: the city, the park) the
- * sessions done with, whose buildings stand. One of each session: a sleeper or one done with gives way to it live.
+ * sessions done with, whose buildings stand — in one that keeps only a few a lot (restedPerLot: Matter), its latest few.
+ * One of each session: a sleeper or one done with gives way to it live.
  */
 function mapList() {
   const seen = new Set(store.agents.map((a) => a.key).filter(Boolean));
   const out = [...store.agents];
-  for (const a of [...store.sleepers, ...(getTheme().keepsRested ? store.rested : [])]) {
+  const th = getTheme();
+  const rested = th.keepsRested ? fewestRested(store.rested, th.restedPerLot, store.selected) : [];
+  for (const a of [...store.sleepers, ...rested]) {
     if (a.key && seen.has(a.key)) continue;
     if (a.key) seen.add(a.key);
     out.push(a);
@@ -69,7 +74,7 @@ function mapList() {
   return out.filter(inMap);
 }
 const pushWorld = (drop = false) => world.setAgents(mapList(), { drop });
-let keptRested = null; // (whether the theme as last dressed showed the sessions done with: switching, the map is told)
+let keptRested = null; // (which of the sessions done with the theme as last dressed showed: switching, the map is told)
 
 /** The theme picker's choices, and what changing it does; the season looked at again each minute. (Once, as the page loads: app.js.) */
 function bindThemes() {

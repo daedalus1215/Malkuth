@@ -421,6 +421,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
         drawPlotShadow: blend(id, 'drawPlotShadow', raw.drawPlotShadow), // (each lot's glow by its day's work: js/mood.js)
         noCutout: () => true,
         keepsRested: true,
+        restedPerLot: 3, // (only each lot's latest three: a mote each, hundreds only crowd it — the rest are in History)
         lotClear, // (a lot that would land on what you've built: not there)
       }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
       // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)

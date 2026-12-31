@@ -258,7 +258,7 @@ const roam = {
     // them circulating round each other inside their lot. A group is the stronger flock: groupmates count from
     // any lot and weigh groupWeight against a lotmate's 1, so a group gathers across lots. Motes of other lots
     // and groups only keep their distance (a wider berth). The ones at rest and the one in hand are scenery the
-    // flock flows round: they push, they are not drawn toward.
+    // flock flows round: they push, they are not drawn toward (and a sleeper is not pushed).
     // The user's scales (the sheet's tune(): Options' sliders, read live each frame) multiply the four forces.
     const T = cfg.tune?.() || {};
     const kSep = T.separation ?? 1;
@@ -292,14 +292,19 @@ const roam = {
         const dy = a.y - b.y;
         const d2 = dx * dx + dy * dy;
         if (d2 === 0) continue;
+        // a sleeper holds its place: it pushes the awake round it, and nothing pushes it — so a crowd of sleepers
+        // never spreads (hundreds of them, all leaning apart, spilt past their lot and stacked against the map's rim)
+        const ra = rest.has(ea);
+        const rb = rest.has(eb);
+        if (ra && rb) continue;
         const mates = gid.get(ea) != null && gid.get(ea) === gid.get(eb);
         const lotmates = zoneOf(ea) != null && zoneOf(ea) === zoneOf(eb);
         const r0 = mates || lotmates ? R : RS;
         if (d2 < r0 * r0) {
           const d = Math.sqrt(d2);
           const f = (SEP * (1 - d / r0)) / d; // (the closer, the harder, along the pair's axis)
-          a.ax += dx * f; a.ay += dy * f;
-          b.ax -= dx * f; b.ay -= dy * f;
+          if (!ra) { a.ax += dx * f; a.ay += dy * f; }
+          if (!rb) { b.ax -= dx * f; b.ay -= dy * f; }
         }
         if (!social(ea) || !social(eb) || !(mates || lotmates)) continue;
         const w = mates ? GW : 1;
