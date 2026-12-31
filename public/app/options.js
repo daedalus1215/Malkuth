@@ -49,6 +49,30 @@ function eraChoice() {
       s.choices.map(choice(s)).join('')}</select></label>`)).join('');
 }
 
+/** Wears era id, live (the whole sheet: the theme put on again, the world rethemed, the Options' row as it now is). */
+function wearEra(era) {
+  if (!getTheme().setEra?.(era)) return false;
+  applyTheme(store.theme);
+  world.retheme?.();
+  eraChoice();
+  return true;
+}
+
+/**
+ * The wheel pushed past the closest zoom (dir 'in') or the farthest ('out'), at (sx, sy) on screen: for a theme whose
+ * eras are a magnification (Matter's scales: zoomEras), the next era finer or coarser, if there is one, and the camera
+ * eased back from the limit: in, to an everyday zoom about the point you pushed into; out, to the whole town.
+ */
+function zoomScale(dir, sx, sy) {
+  const t = getTheme();
+  if (!t.zoomEras || !t.eras) return;
+  const ids = t.eras().map((e) => e.id);
+  const next = ids[ids.indexOf(t.era()) + (dir === 'in' ? 1 : -1)];
+  if (!next || !wearEra(next)) return;
+  if (dir === 'in') world.zoomAbout(sx, sy, 1);
+  else world.fit();
+}
+
 /** A town's (City's, Japan's): Detail zoomed out, Land and the News ticker; else none of them. */
 function townChoice() {
   const t = getTheme();
@@ -177,11 +201,7 @@ function bindOptions() {
     getTheme().setSeason?.(seasonPrefs());
     world.wake?.();
     if (e.target === f.notify && store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-    if (e.target === f.era && getTheme().setEra?.(f.era.value)) { // (another era: the whole sheet worn, live)
-      applyTheme(store.theme);
-      world.retheme?.();
-      eraChoice();
-    }
+    if (e.target === f.era) wearEra(f.era.value); // (another era: the whole sheet worn, live)
     if (e.target.dataset?.eraSetting && e.target.type === 'range') { // (a scale: kept, and read live — no retheme per tick)
       getTheme().setEraSetting(e.target.dataset.eraSetting, e.target.value);
       world.wake?.();
@@ -227,4 +247,4 @@ function applyLayoutMode(refit = 'smooth') {
   updateInsets(refit);
 }
 
-export { openOptions, stepBox, bindOptions, flipLook, applyLayoutMode };
+export { openOptions, stepBox, bindOptions, flipLook, applyLayoutMode, zoomScale };

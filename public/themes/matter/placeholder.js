@@ -13,6 +13,7 @@ import { makeMood } from './js/mood.js';
 import { makeGroups } from './js/groups.js';
 import { cellsLook } from './js/cells.js';
 import { atomsLook } from './js/atoms.js';
+import { register, blend, morph, wear, gliding } from './js/glide.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -261,6 +262,18 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
   const L = look === 'cells' ? cellsLook() : look === 'atoms' ? atomsLook() : null; // (a scale's own look over Dust's: js/cells.js, js/atoms.js)
   const mood = makeMood(fx, L?.mood);
   const groups = makeGroups(fx, L?.groups); // (an Area a nebula, groupmates threaded: js/groups.js) // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
+  // the scale's own hooks, as drawn on their own; the sheet wears them blended with the last scale's while it glides
+  // into this one (js/glide.js)
+  const raw = {
+    drawAgent: L ? (ctx, x, y, o) => L.drawAgent(ctx, x, y, o, fx.level) : (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level, fx.level === 'off' ? 0 : mood.beamAt(x, y - 9)),
+    drawPlotShadow: mood.drawLotGlow,
+    drawFlag: groups.drawFlag,
+    drawArea: groups.drawArea,
+    drawSky: L?.drawSky || drawSky,
+    drawLow: mood.drawLow,
+    drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); },
+    drawGround: mood.drawGround,
+  };
   const sheet = {
     fx,
     id,
@@ -348,26 +361,28 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
       building: {
         drawStation,
-        drawAgent: L ? (ctx, x, y, o) => L.drawAgent(ctx, x, y, o, fx.level) : (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level, fx.level === 'off' ? 0 : mood.beamAt(x, y - 9)),
+        drawAgent: morph(id, raw.drawAgent), // (morphing out of the last scale's form while gliding: js/glide.js)
         drawFootprint: (ctx, x, y, o) => drawPool(ctx, x, y, o, fx.level),
         tick: (e, dt, o) => tickMote(e, dt, o, fx.level), // (each mote's effects, every frame: js/motes.js)
         playing: (e) => fx.level !== 'off' && motePlaying(e), // (sparks or dust still in the air: keep the frame going)
-        drawPlotShadow: mood.drawLotGlow, // (each lot's glow by its day's work: js/mood.js)
+        drawPlotShadow: blend(id, 'drawPlotShadow', raw.drawPlotShadow), // (each lot's glow by its day's work: js/mood.js)
         noCutout: () => true,
         keepsRested: true,
       }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
       // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)
       shows: { particle, drawOverlay, drawRings },
-      flag: { drawFlag: groups.drawFlag }, // (no flag: each member noted for its group's threads, drawn over the motes)
-      area: { drawArea: groups.drawArea }, // (a nebula in the group's colour; its name, the group's menu)
+      flag: { drawFlag: blend(id, 'drawFlag', raw.drawFlag) }, // (no flag: each member noted for its group's threads, drawn over the motes)
+      area: { drawArea: blend(id, 'drawArea', raw.drawArea) }, // (a nebula in the group's colour; its name, the group's menu)
       headquarters: { drawBuilding: noop, drawSign: noop }, // (kept, not drawn)
-      responders: {},
+      responders: { lively: () => gliding(id) != null }, // (a glide between scales: drawn smoothly meanwhile)
       build: {},
       pulse: {},
       landmarks: {},
-      time: { drawSky: L?.drawSky || drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); } }, // (the beam and its dust, the bloom)
+      time: { drawSky: blend(id, 'drawSky', raw.drawSky, 'cover'), drawLight: mood.drawLight, drawLow: blend(id, 'drawLow', raw.drawLow), drawAir: blend(id, 'drawAir', raw.drawAir) }, // (the beam and its dust, the bloom — one bloom, the new scale's, over both while gliding)
       cues: {},
-      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: mood.drawGround, backdropKey: (w) => `${id}|${w.groundGen}` } /* (sky and ground keep still between layings: the world keeps them as one picture while the camera's still) */, // (the ground: one dark medium, each lot a pool of light)
+      // (the ground: one dark medium, each lot a pool of light.) Sky and ground keep still between layings: the world
+      // keeps them as one picture while the camera's still — but not while gliding, when they're drawn every frame
+      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
       traffic: {},
       river: {},
       zoning: {},
@@ -375,6 +390,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       rim: { drawEdges: noop },
     },
   };
+  register(id, raw, look ? 1 : 0.45); // (for the glide from this scale to the next: Dust's mote a speck beside a cell or an atom)
   if (L?.roam) sheet.roam = { ...sheet.roam, ...L.roam }; // (a scale's own motion: Atoms' molecules held closer)
   return sheet;
 }
