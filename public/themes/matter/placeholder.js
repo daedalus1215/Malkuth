@@ -15,7 +15,8 @@ import { cellsLook } from './js/cells.js';
 import { atomsLook } from './js/atoms.js';
 import { register, blend, morph, wear, gliding } from './js/glide.js';
 import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
-import { ITEMS, tickets, cantBuild, siteAt, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
+import { siteAt } from './js/site.js';
+import { ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -255,15 +256,7 @@ function drawDecor(ctx, d, t) {
   ctx.restore();
 }
 
-// ---------- what you build (#179: each scale its own four pieces, on City's build rules: js/pieces.js) ----------
-
-// City's refusals, in matter's words: its streets and lawns aren't drawn here, but its rules still keep to them
-const SAYS = [
-  [/street|cars keep/, 'That\'s a channel between the lots: nothing settles in it'],
-  [/river|water/, 'That\'s a channel: nothing settles in it'],
-  [/footpath|lawns/, 'Only in the open medium, off the lots\' paving'],
-];
-const reword = (r) => { if (r?.why) for (const [re, why] of SAYS) if (re.test(r.why)) return { ...r, why }; return r; };
+// ---------- what you build (#179: each scale its own four pieces, on City's build machinery: js/pieces.js; where they settle: js/site.js) ----------
 
 /** What's built, as this scale draws it, for the world to draw among the rest: [{ d, draw(ctx, t) -> hit }]. */
 function matterItems() {
@@ -436,7 +429,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
         catalog: () => catalogOf(scale, tickets().have),
         tickets,
         cantBuild,
-        siteAt: (e, at, ctx) => reword(siteAt(e, at, ctx)),
+        siteAt, // (anywhere in the open medium, off the lots: js/site.js)
         drawGhost,
         placeItem,
         removeItem,
