@@ -9,6 +9,7 @@
 import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
 import { tickMote, drawMote, motePlaying } from './js/motes.js';
+import { makeMood } from './js/mood.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -159,6 +160,7 @@ function drawDecor(ctx, d, t) {
  */
 export function matterSheet({ id, label, hint, favicon }) {
   const fx = { level: 'full' }; // (this scale's Particles setting, put in by the theme's dress: matter.js)
+  const mood = makeMood(fx); // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
   return {
     fx,
     id,
@@ -249,9 +251,9 @@ export function matterSheet({ id, label, hint, favicon }) {
       build: {},
       pulse: {},
       landmarks: {},
-      time: { drawSky },
+      time: { drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: mood.drawAir }, // (the beam and its dust, the bloom)
       cues: {},
-      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop }, // (the ground's tiles are the world's own fallback)
+      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: mood.drawGround }, // (the ground: one dark medium, each lot a pool of light)
       traffic: {},
       river: {},
       zoning: {},
