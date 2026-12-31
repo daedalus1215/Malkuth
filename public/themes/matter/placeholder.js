@@ -12,6 +12,7 @@ import { tickMote, drawMote, motePlaying, drawArrival, drawFloat, colourOf, bobO
 import { makeMood } from './js/mood.js';
 import { makeGroups } from './js/groups.js';
 import { cellsLook } from './js/cells.js';
+import { atomsLook } from './js/atoms.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -257,16 +258,22 @@ function drawDecor(ctx, d, t) {
  */
 export function matterSheet({ id, label, hint, favicon, look = null }) {
   const fx = { level: 'full' }; // (this scale's Particles setting, put in by the theme's dress: matter.js)
-  const L = look === 'cells' ? cellsLook() : null; // (a scale's own look over Dust's: Cells, js/cells.js)
+  const L = look === 'cells' ? cellsLook() : look === 'atoms' ? atomsLook() : null; // (a scale's own look over Dust's: js/cells.js, js/atoms.js)
   const mood = makeMood(fx, L?.mood);
   const groups = makeGroups(fx, L?.groups); // (an Area a nebula, groupmates threaded: js/groups.js) // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
-  return {
+  const sheet = {
     fx,
     id,
     label,
     era: { label, hint },
     favicon,
-    words: L ? {
+    words: look === 'atoms' ? {
+      brand: 'Malkuth',
+      emptyTitle: 'The lattice is still',
+      canvasLabel: 'Isometric crystal of matter, agents as atoms',
+      agent: 'atom',
+      standing: 'its atom stays where it was left',
+    } : L ? {
       brand: 'Malkuth',
       emptyTitle: 'The tissue is still',
       canvasLabel: 'Isometric living tissue, agents as cells',
@@ -368,4 +375,6 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       rim: { drawEdges: noop },
     },
   };
+  if (L?.roam) sheet.roam = { ...sheet.roam, ...L.roam }; // (a scale's own motion: Atoms' molecules held closer)
+  return sheet;
 }

@@ -22,7 +22,8 @@ const rand = (i, k) => {
 const hsla = (hue, l, a) => `hsla(${hue},75%,${l}%,${a})`;
 
 /** Matter's group hooks, reading fx.level (Particles) as they draw. */
-/** opts.tissue(ctx, a, { t, hue, dense }): a scale's own drawing of an Area under its haze (Cells: a colony). */
+/** opts.tissue(ctx, a, { t, hue, dense }): a scale's own drawing of an Area under its haze (Cells: a colony; Atoms: a
+ * crystal). opts.bond: threads drawn as bonds — straight double lines, a shared electron shuttling along each (Atoms). */
 export function makeGroups(fx, opts = {}) {
   let noted = []; // (this frame's members: { x, y, vs, color, hue })
 
@@ -139,27 +140,47 @@ export function makeGroups(fx, opts = {}) {
         const nx = -(q.y - p.y) / d;
         const ny = (q.x - p.x) / d;
         const bow = d * (0.12 + 0.04 * Math.sin(t * 0.6 + i));
-        const kx = mx + nx * bow;
-        const ky = my + ny * bow;
+        const bond = !!opts.bond;
+        const kx = bond ? mx : mx + nx * bow; // (a bond: straight)
+        const ky = bond ? my : my + ny * bow;
         const fade = Math.min(1, 160 / d); // (long threads fainter)
         ctx.strokeStyle = color;
-        ctx.globalAlpha = a0 * (both ? 0.4 : one ? 0.26 : 0.14) * fade;
-        ctx.lineWidth = both ? 1.3 : 1;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.quadraticCurveTo(kx, ky, q.x, q.y);
-        ctx.stroke();
+        if (bond) {
+          // a bond: a soft glow along it, and two fine lines (a double bond), brighter where its atoms are excited
+          const bf = Math.max(fade, 0.5);
+          ctx.globalAlpha = a0 * (both ? 0.16 : 0.09) * bf;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.stroke();
+          ctx.globalAlpha = a0 * (both ? 0.75 : one ? 0.55 : 0.38) * bf;
+          ctx.lineWidth = 1;
+          for (const off of [-1.7, 1.7]) {
+            ctx.beginPath();
+            ctx.moveTo(p.x + nx * off, p.y + ny * off);
+            ctx.lineTo(q.x + nx * off, q.y + ny * off);
+            ctx.stroke();
+          }
+        } else {
+          ctx.globalAlpha = a0 * (both ? 0.4 : one ? 0.26 : 0.14) * fade;
+          ctx.lineWidth = both ? 1.3 : 1;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.quadraticCurveTo(kx, ky, q.x, q.y);
+          ctx.stroke();
+        }
         // a bead of light running along a busy thread, from the busier end
-        if (one && fx.level !== 'off') {
+        if ((one || bond) && fx.level !== 'off') {
           const u = ((t * 0.35 + i * 0.37) % 1);
-          const s = BUSY.has(p.vs) ? u : 1 - u;
+          const s = bond ? 0.5 + 0.45 * Math.sin(t * (one ? 2.4 : 0.8) + i * 1.7) : BUSY.has(p.vs) ? u : 1 - u; // (a bond's: its shared electron, shuttling)
           const bx = (1 - s) ** 2 * p.x + 2 * (1 - s) * s * kx + s * s * q.x;
           const by = (1 - s) ** 2 * p.y + 2 * (1 - s) * s * ky + s * s * q.y;
           const g = ctx.createRadialGradient(bx, by, 0, bx, by, 4);
           g.addColorStop(0, 'rgba(255,255,255,0.9)');
           g.addColorStop(0.4, color);
           g.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = a0 * 0.8 * Math.sin(Math.PI * s) * fade;
+          ctx.globalAlpha = a0 * 0.8 * (bond ? 1 : Math.sin(Math.PI * s)) * (bond ? Math.max(fade, 0.5) : fade);
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.arc(bx, by, 4, 0, TAU);
