@@ -5,14 +5,16 @@
 // - drawAir: a few near specks, large and soft, as if out of focus (over the motes)
 // - drawLight: the town's night as before, then a bloom — the frame's bright parts blurred and added back, so light
 //   spills: glows haze, trails merge (before the names and bubbles, which stay sharp)
-// The Particles setting (fx.level) thins the dust (Light) or takes the dust and bloom away (Off); the ground and the
-// beam stay, being the place, not its particles.
+// The Particles setting (fx.level): Light, for a machine without a GPU, thins the far dust and draws no near specks
+// and no bloom (the dear part: js/gpu.js); Off takes the dust away too. The ground and the beam stay, being the place,
+// not its particles. beamAt says how far into the beam a point is, so a mote passing through it brightens.
 import { iso, TW, TH } from '../../../draw.js';
 import { drawNight } from '../../../fieldguide/dim.js';
+import { noteBloom } from './gpu.js';
 
 const TAU = Math.PI * 2;
 const LOT = new Set(['yard', 'deck', 'plaza']); // (a lot's ground and its centre; grass and the streets stay dark)
-const SPECKS = { full: { far: 160, near: 16 }, light: { far: 70, near: 6 }, off: { far: 0, near: 0 } };
+const SPECKS = { full: { far: 160, near: 16 }, light: { far: 70, near: 0 }, off: { far: 0, near: 0 } };
 const BEAM = { angle: 0.95, width: 0.17, alpha: 0.12, length: 1.15 }; // (falling from the upper left, down to the right; its width and length shares of the map's)
 
 /** A seeded random in [0, 1): the dust's places, the same every frame. */
@@ -203,7 +205,8 @@ export function makeMood(fx) {
   let soft = null;
   function drawLight(ctx, o) {
     drawNight.call(this, ctx, o); // (the town's night, as every Town-flow sheet has it)
-    if (fx.level === 'off' || typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
+    if (fx.level !== 'full' || (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined')) return;
+    const t0 = performance.now();
     const c = ctx.canvas;
     const w = Math.max(1, Math.round(c.width / 4));
     const h = Math.max(1, Math.round(c.height / 4));
@@ -214,17 +217,21 @@ export function makeMood(fx) {
     sg.drawImage(c, 0, 0, w, h);
     const fg = soft.getContext('2d');
     fg.globalCompositeOperation = 'copy';
-    fg.filter = `contrast(2.2) brightness(0.9) blur(${fx.level === 'light' ? 2 : 3}px)`;
+    fg.filter = 'contrast(2) brightness(0.8) saturate(1.6) blur(3px)'; // (saturated: the bloom keeps each light's colour, not white)
     fg.drawImage(small, 0, 0);
     fg.filter = 'none';
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fx.level === 'light' ? 0.45 : 0.7;
+    ctx.globalAlpha = 0.6;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(soft, 0, 0, c.width, c.height);
     ctx.restore();
+    if (fx.choice === 'auto' && !fx.decided) noteBloom(fx, performance.now() - t0); // (Auto: its cost — on a GPU queued and cheap, on the CPU drawn there and then)
   }
 
-  return { drawGround, drawLow, drawAir, drawLight };
+  /** How far into the beam a point (the map's drawing units) is: 1 at its middle, 0 outside or before the ground's laid. */
+  const beamAt = (x, y) => (map ? inBeam(beamOf(), x, y) : 0);
+
+  return { drawGround, drawLow, drawAir, drawLight, beamAt };
 }

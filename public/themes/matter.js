@@ -8,6 +8,7 @@
 // condense into their anchor's drift.
 import { eraTheme } from './eras.js';
 import { matterSheet } from './matter/placeholder.js';
+import { levelOf } from './matter/js/gpu.js';
 
 // one mark for the theme until an era brings its own: a mote lit in the dark, grit around it
 const FAVICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
@@ -34,7 +35,11 @@ export default eraTheme({
   // no roam at all, they keep to their anchors as #176 settled it.
   // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
   dress: (sheet, { setting }) => {
-    if (sheet.fx) sheet.fx.level = setting('particles') || 'full'; // (the mote's light: js/motes.js, by its scale's setting)
+    if (sheet.fx) { // (the mote's light, by its scale's setting: Auto is Full with a GPU, Light without — js/gpu.js)
+      const choice = setting('particles') || 'auto';
+      sheet.fx.choice = choice;
+      sheet.fx.level = choice === 'auto' && sheet.fx.slow ? 'light' : levelOf(choice);
+    }
     const motion = setting('motion');
     if (motion === 'anchored' || !sheet.roam) return { ...sheet, roam: null };
     const tune = () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') });

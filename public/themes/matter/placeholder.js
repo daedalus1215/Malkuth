@@ -8,42 +8,137 @@
 // idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
 import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
-import { tickMote, drawMote, motePlaying } from './js/motes.js';
+import { tickMote, drawMote, motePlaying, drawArrival, drawFloat, colourOf, bobOf, rgba } from './js/motes.js';
 import { makeMood } from './js/mood.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
 
-/** The agent's mote, at its anchor: its state's colour at the core, its harness's halo, its model's band — and, the
- * Particles setting allowing (level), its light round them: glow, trail, dust, sparks, glint (js/motes.js). */
-function drawAgent(ctx, x, y, o, level = 'full') {
+const BUSY_VS = new Set(['thinking', 'tool', 'responding']);
+
+/** The agent's mote (#171's second look, on the #180 prototype): a speck of light, not a target. Its core a soft
+ * point, white at its heart, in its state's colour (faded from the last: js/motes.js); its harness's light the haze
+ * round it; its model a thin arc orbiting it, as a ring seen edge-on, quicker at work; it bobs, slowly, its pool of
+ * light on the ground under it widening as it rises (drawPool). New, it condenses out of dust; gone, it disperses.
+ * In the beam (beam: 0–1, js/mood.js) it brightens. Particles Off: the plain rings, as the placeholder had them. */
+function drawAgent(ctx, x, y, o, level = 'full', beam = 0) {
   const a0 = ctx.globalAlpha;
-  const st = STATE[o.vs] || STATE.idle;
   const h = HARNESS[o.harness] || HARNESS.omp;
   const s = o.scale || 1;
-  const cy = y - 9 * s; // (the mote hangs over its anchor's shadow)
   const lit = level !== 'off';
-  if (lit) drawMote(ctx, x, cy + 9 * s, cy, o, { core: st.color, halo: h.body }, 'under');
+  const col = colourOf(o);
+  const core = rgba(col);
+  if (!lit) return drawPlain(ctx, x, y - 9 * s, o, h, core, s);
+  const t = o.t || 0;
+  const cy = y - (9 + bobOf(o)) * s; // (it hangs over its pool, bobbing)
+  drawMote(ctx, x, y, cy, { ...o, beam }, { core, halo: h.body }, 'under');
+  drawArrival(ctx, x, cy, o, col);
+  const glow = 1 + 0.6 * beam;
+  const breath = o.vs === 'idle' ? 1 + 0.12 * Math.sin(t * 1.6 + (o.seed || 0)) : 1;
+  const dim = o.vs === 'asleep' || o.vs === 'rested' ? 0.55 : 1;
   ctx.save();
-  ctx.globalAlpha = a0 * 0.22; // the halo: whose it is, in its harness's colour
+  ctx.globalCompositeOperation = 'lighter';
+  // the haze: its harness's light, soft, no edge
+  const hr = 11 * s; // (wide and faint, so the core's colour holds its middle)
+  const haze = ctx.createRadialGradient(x, cy, 0, x, cy, hr);
+  haze.addColorStop(0, h.body);
+  haze.addColorStop(0.3, h.body);
+  haze.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = a0 * 0.16 * dim * glow;
+  ctx.fillStyle = haze;
+  ctx.beginPath();
+  ctx.arc(x, cy, hr, 0, TAU);
+  ctx.fill();
+  // the model's arc: a ring seen edge-on, its near side bright, its far side faint, turning
+  const spin = BUSY_VS.has(o.vs) ? 1.7 : dim < 1 ? 0.15 : 0.55;
+  const a = t * spin + (o.seed || 0) * 2.3;
+  const rx = 6.2 * s;
+  const ry = 2.3 * s;
+  const tilt = -0.32;
+  ctx.strokeStyle = o.band || BANDS[0];
+  ctx.lineWidth = Math.max(1, 1.2 * s);
+  ctx.lineCap = 'round';
+  const SEG = 7;
+  const span = 2.2; // (radians of the ring lit: an arc, not a hoop)
+  for (let i = 0; i < SEG; i++) {
+    const u0 = a + (span * i) / SEG;
+    const u1 = a + (span * (i + 1)) / SEG;
+    const near = 0.5 + 0.5 * Math.sin((u0 + u1) / 2); // (its lower half nearer the eye)
+    const along = Math.sin((Math.PI * (i + 0.5)) / SEG); // (its ends fade)
+    ctx.globalAlpha = a0 * (0.15 + 0.7 * near) * along * dim;
+    ctx.beginPath();
+    ctx.ellipse(x, cy, rx, ry, tilt, u0, u1);
+    ctx.stroke();
+  }
+  // the core: a soft point, white at its heart
+  const cr = 4.4 * s * breath;
+  const point = ctx.createRadialGradient(x, cy, 0, x, cy, cr);
+  point.addColorStop(0, `rgba(255,255,255,${(0.7 * dim).toFixed(3)})`); // (a pinpoint of white; the rest its state's colour, which says what it's doing)
+  point.addColorStop(0.16, rgba(col, dim));
+  point.addColorStop(0.55, rgba(col, 0.55 * dim));
+  point.addColorStop(1, rgba(col, 0));
+  ctx.globalAlpha = a0 * 0.85 * Math.min(1, glow);
+  ctx.fillStyle = point;
+  ctx.beginPath();
+  ctx.arc(x, cy, cr, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  drawMote(ctx, x, y, cy, { ...o, beam }, { core, halo: h.body }, 'over');
+}
+
+/** Particles Off: the placeholder's rings, plain — halo, band, core — with no gradient, glow or motion. */
+function drawPlain(ctx, x, cy, o, h, core, s) {
+  const a0 = ctx.globalAlpha;
+  ctx.save();
+  ctx.globalAlpha = a0 * 0.22;
   ctx.fillStyle = h.body;
   ctx.beginPath();
   ctx.arc(x, cy, 7 * s, 0, TAU);
   ctx.fill();
-  ctx.globalAlpha = a0 * 0.65; // the band: which model
+  ctx.globalAlpha = a0 * 0.65;
   ctx.strokeStyle = o.band || BANDS[0];
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.arc(x, cy, 4.6 * s, 0, TAU);
   ctx.stroke();
-  ctx.globalAlpha = a0 * 0.95; // the core: its state's colour (idle, it breathes: slow, small)
-  ctx.fillStyle = st.color;
+  ctx.globalAlpha = a0 * 0.95;
+  ctx.fillStyle = core;
   ctx.beginPath();
-  const breath = lit && o.vs === 'idle' ? 1 + 0.1 * Math.sin((o.t || 0) * 1.6 + (o.seed || 0)) : 1;
-  ctx.arc(x, cy, 2.7 * s * breath, 0, TAU);
+  ctx.arc(x, cy, 2.7 * s, 0, TAU);
   ctx.fill();
   ctx.restore();
-  if (lit) drawMote(ctx, x, cy + 9 * s, cy, o, { core: st.color, halo: h.body }, 'over');
+}
+
+/** Under the mote, its light on the ground (the world's footprint): a soft pool in its harness's colour, wider and
+ * fainter the higher it bobs. Particles Off: a plain dark shadow, as before. */
+function drawPool(ctx, x, y, o, level) {
+  const s = o.scale || 1;
+  const h = HARNESS[o.harness] || HARNESS.omp;
+  const a0 = ctx.globalAlpha;
+  ctx.save();
+  if (level === 'off') {
+    ctx.globalAlpha = a0 * 0.35;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 9 * s, 4 * s, 0, 0, TAU);
+    ctx.fill();
+  } else {
+    const b = bobOf(o); // (−1.8 … 1.8: higher, wider and fainter)
+    const dim = o.vs === 'asleep' || o.vs === 'rested' ? 0.5 : 1;
+    const r = (11 + b * 1.2) * s;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.scale(1, 0.45);
+    const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    pool.addColorStop(0, h.body);
+    pool.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = a0 * (0.2 - b * 0.03) * dim;
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Its anchor in the medium: a faint ring where the mote belongs — its identity, and the far view's condense target
@@ -78,7 +173,7 @@ function drawStation(ctx, e) {
 function particle(e, cat) {
   const [fx, fy] = e.pos || [e.gx + 0.5, e.gy + 0.5];
   const [x, y] = iso(fx, fy);
-  return { x, y: y - 24, g: TOOL_ICON[cat] || TOOL_ICON.other, c: FLOAT, font: `600 11px ${MONO}` };
+  return { x, y: y - 24, g: TOOL_ICON[cat] || TOOL_ICON.other, c: FLOAT, font: `600 11px ${MONO}`, cat: TOOL_ICON[cat] ? cat : 'other', draw: drawFloat }; // (drawn as a glyph of light: js/motes.js)
 }
 
 /** Its name, picked out or under the pointer: two motes of one harness and model are told apart by this alone. */
@@ -221,7 +316,7 @@ export function matterSheet({ id, label, hint, favicon }) {
     },
     settings: [
       { key: 'motion', label: 'Motion', choices: [['zoned', 'In its lot — each mote anywhere in its lot or Area; drag one into another'], ['free', 'Free — no home: motes flock and roam where they are'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'zoned' },
-      { key: 'particles', label: 'Particles', choices: [['full', 'Full — glow, trails, dust, sparks, glint'], ['light', 'Light — shorter trails, half the particles'], ['off', 'Off — the rings alone']], default: 'full' },
+      { key: 'particles', label: 'Particles', choices: [['auto', 'Auto — Full with a GPU, Light without'], ['full', 'Full — bloom, glow, trails, dust, sparks, glint'], ['light', 'Light — no bloom, fewer particles: for a machine without a GPU'], ['off', 'Off — the plain rings, no dust']], default: 'auto' },
       // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
       { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
       { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },
@@ -236,7 +331,8 @@ export function matterSheet({ id, label, hint, favicon }) {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
       building: {
         drawStation,
-        drawAgent: (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level),
+        drawAgent: (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level, fx.level === 'off' ? 0 : mood.beamAt(x, y - 9)),
+        drawFootprint: (ctx, x, y, o) => drawPool(ctx, x, y, o, fx.level),
         tick: (e, dt, o) => tickMote(e, dt, o, fx.level), // (each mote's effects, every frame: js/motes.js)
         playing: (e) => fx.level !== 'off' && motePlaying(e), // (sparks or dust still in the air: keep the frame going)
         noCutout: () => true,
