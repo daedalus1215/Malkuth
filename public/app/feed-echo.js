@@ -11,8 +11,13 @@ export function truncFeedText(s, n = 4000) {
 }
 
 // The key used to reconcile a pending echo with an incoming kind:'user' feed event.
+// Pasted-block tags (Claude Code's <pasted_content id="…">) are dropped so a wrapped paste still matches.
+export function unwrapPasted(s) {
+  return String(s ?? '').replace(/<pasted_content\b[^>]*>\n?/g, '').replace(/\n?<\/pasted_content\b[^>]*>/g, '');
+}
+
 export function echoMatchKey(text, n = 4000) {
-  return truncFeedText(text, n);
+  return truncFeedText(text == null ? text : unwrapPasted(text).trim(), n);
 }
 
 export function echoMatchesEvent(pendingKey, eventText, n = 4000) {
