@@ -34,6 +34,7 @@ export default eraTheme({
   // no roam at all, they keep to their anchors as #176 settled it.
   // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
   dress: (sheet, { setting }) => {
+    if (sheet.fx) sheet.fx.level = setting('particles') || 'full'; // (the mote's light: js/motes.js, by its scale's setting)
     const motion = setting('motion');
     if (motion === 'anchored' || !sheet.roam) return { ...sheet, roam: null };
     const tune = () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') });

@@ -8,17 +8,21 @@
 // idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
 import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
+import { tickMote, drawMote, motePlaying } from './js/motes.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
 
-/** The agent's mote, at its anchor: its state's colour at the core, its harness's halo, its model's band. */
-function drawAgent(ctx, x, y, o) {
+/** The agent's mote, at its anchor: its state's colour at the core, its harness's halo, its model's band — and, the
+ * Particles setting allowing (level), its light round them: glow, trail, dust, sparks, glint (js/motes.js). */
+function drawAgent(ctx, x, y, o, level = 'full') {
   const a0 = ctx.globalAlpha;
   const st = STATE[o.vs] || STATE.idle;
   const h = HARNESS[o.harness] || HARNESS.omp;
   const s = o.scale || 1;
   const cy = y - 9 * s; // (the mote hangs over its anchor's shadow)
+  const lit = level !== 'off';
+  if (lit) drawMote(ctx, x, cy + 9 * s, cy, o, { core: st.color, halo: h.body }, 'under');
   ctx.save();
   ctx.globalAlpha = a0 * 0.22; // the halo: whose it is, in its harness's colour
   ctx.fillStyle = h.body;
@@ -31,12 +35,14 @@ function drawAgent(ctx, x, y, o) {
   ctx.beginPath();
   ctx.arc(x, cy, 4.6 * s, 0, TAU);
   ctx.stroke();
-  ctx.globalAlpha = a0 * 0.95; // the core: its state's colour
+  ctx.globalAlpha = a0 * 0.95; // the core: its state's colour (idle, it breathes: slow, small)
   ctx.fillStyle = st.color;
   ctx.beginPath();
-  ctx.arc(x, cy, 2.7 * s, 0, TAU);
+  const breath = lit && o.vs === 'idle' ? 1 + 0.1 * Math.sin((o.t || 0) * 1.6 + (o.seed || 0)) : 1;
+  ctx.arc(x, cy, 2.7 * s * breath, 0, TAU);
   ctx.fill();
   ctx.restore();
+  if (lit) drawMote(ctx, x, cy + 9 * s, cy, o, { core: st.color, halo: h.body }, 'over');
 }
 
 /** Its anchor in the medium: a faint ring where the mote belongs — its identity, and the far view's condense target
@@ -152,7 +158,9 @@ function drawDecor(ctx, d, t) {
  * Options' Scale row, favicon the theme's mark (one for all three, until an era brings its own).
  */
 export function matterSheet({ id, label, hint, favicon }) {
+  const fx = { level: 'full' }; // (this scale's Particles setting, put in by the theme's dress: matter.js)
   return {
+    fx,
     id,
     label,
     era: { label, hint },
@@ -211,6 +219,7 @@ export function matterSheet({ id, label, hint, favicon }) {
     },
     settings: [
       { key: 'motion', label: 'Motion', choices: [['zoned', 'In its lot — each mote anywhere in its lot or Area; drag one into another'], ['free', 'Free — no home: motes flock and roam where they are'], ['anchored', 'Anchored — motes keep to their anchor']], default: 'zoned' },
+      { key: 'particles', label: 'Particles', choices: [['full', 'Full — glow, trails, dust, sparks, glint'], ['light', 'Light — shorter trails, half the particles'], ['off', 'Off — the rings alone']], default: 'full' },
       // the flock's scales (#180): each multiplies its force in roam, read live as the slider moves (1 = as tuned)
       { key: 'separation', label: 'Separation', hint: 'how hard motes push apart when close', range: [0, 3, 0.1], default: 1 },
       { key: 'cohesion', label: 'Cohesion', hint: "how hard a lot's or group's motes pull together", range: [0, 3, 0.1], default: 1 },
@@ -223,7 +232,14 @@ export function matterSheet({ id, label, hint, favicon }) {
     ambience: [],
     features: {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
-      building: { drawStation, drawAgent, noCutout: () => true, keepsRested: true }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
+      building: {
+        drawStation,
+        drawAgent: (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level),
+        tick: (e, dt, o) => tickMote(e, dt, o, fx.level), // (each mote's effects, every frame: js/motes.js)
+        playing: (e) => fx.level !== 'off' && motePlaying(e), // (sparks or dust still in the air: keep the frame going)
+        noCutout: () => true,
+        keepsRested: true,
+      }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
       // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)
       shows: { particle, drawOverlay, drawRings },
       flag: {}, // (a group's mark: kept, not drawn, until an era draws it)
