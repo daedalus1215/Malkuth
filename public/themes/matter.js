@@ -33,7 +33,7 @@ export default eraTheme({
   // The flock's scales (its sliders) ride along as roam.tune, read live each frame, so a slider moves the motes as it's dragged
   dress: (sheet, { setting }) => (setting('motion') === 'anchored' ? { ...sheet, roam: null } : sheet.roam ? {
     ...sheet,
-    roam: { ...sheet.roam, tune: () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation') }) },
+    roam: { ...sheet.roam, tune: () => ({ separation: setting('separation'), cohesion: setting('cohesion'), alignment: setting('alignment'), circulation: setting('circulation'), groupSpacing: setting('groupSpacing') }) },
   } : sheet),
   eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
     { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },

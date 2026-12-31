@@ -173,6 +173,10 @@ const roam = {
     const RS = cfg.sepStranger ?? R * 1.5;
     const SEP = (cfg.sepForce ?? 6) * kSep;
     const AR = cfg.flock?.alignRadius ?? 4;
+    const kSpace = T.groupSpacing ?? 1;
+    // a mote's zone: its group's Area when it stands in one (the group hovers over the place it's been given), else
+    // its project's lot — the zone is its flock and holds it with a soft wall
+    const zoneOf = (e) => e.areaKey ?? e.plotKey ?? null;
     const GW = cfg.flock?.groupWeight ?? 4;
     const heldId = this.roamHold?.active ? this.roamHold.id : null;
     const rest = new Set(live.filter((e) => poseOf(e.a.vs || e.a.state) === 'rest'));
@@ -191,7 +195,7 @@ const roam = {
         const d2 = dx * dx + dy * dy;
         if (d2 === 0) continue;
         const mates = gid.get(ea) != null && gid.get(ea) === gid.get(eb);
-        const lotmates = ea.plotKey != null && ea.plotKey === eb.plotKey;
+        const lotmates = zoneOf(ea) != null && zoneOf(ea) === zoneOf(eb);
         const r0 = mates || lotmates ? R : RS;
         if (d2 < r0 * r0) {
           const d = Math.sqrt(d2);
@@ -211,20 +215,46 @@ const roam = {
     // the groups' centres: cohesion pulls each group's motes together
     const centres = new Map();
     for (const e of live) {
-      const g = this.groupOfEnt(e);
-      if (!g) continue;
-      const c = centres.get(g.id) || { x: 0, y: 0, n: 0 };
+      const g = gid.get(e);
+      if (g == null || !social(e)) continue;
+      const c = centres.get(g) || { x: 0, y: 0, n: 0, area: false, px: 0, py: 0 };
       c.x += e.roam.x; c.y += e.roam.y; c.n++;
-      centres.set(g.id, c);
+      if (e.areaKey) c.area = true;
+      centres.set(g, c);
+    }
+    // the groups keep apart: each group's centre pushes other groups' within groupSpacing squares (the Group
+    // spacing scale stretches it; 0 turns it off), so groups with no Area settle into places of their own. A group
+    // with an Area pushes but is not pushed: its Area is its place.
+    const GS = (cfg.groupSpacing ?? 10) * kSpace;
+    const GF = cfg.groupRepel ?? 3;
+    const gl = [...centres.values()].filter((c) => c.n > 1);
+    for (const c of gl) { c.x /= c.n; c.y /= c.n; c.mean = true; }
+    for (const c of centres.values()) if (!c.mean) { c.x /= c.n; c.y /= c.n; }
+    if (GS > 0) {
+      for (let i = 0; i < gl.length; i++) {
+        for (let j = i + 1; j < gl.length; j++) {
+          const A = gl[i];
+          const B = gl[j];
+          const dx = A.x - B.x;
+          const dy = A.y - B.y;
+          const d = Math.hypot(dx, dy);
+          if (d >= GS) continue;
+          const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [1, 0]; // (two on one spot: apart along x)
+          const k = GF * (1 - d / GS);
+          if (!A.area) { A.px += ux * k; A.py += uy * k; }
+          if (!B.area) { B.px -= ux * k; B.py -= uy * k; }
+        }
+      }
     }
     // each lot's region: round its anchors' centre, as wide as they spread and a margin — a lot's motes are held
     // inside it by a soft wall (the fling still carries one out; the wall brings it back)
     const lots = new Map();
     for (const e of live) {
-      if (e.plotKey == null) continue;
-      const L = lots.get(e.plotKey) || { x: 0, y: 0, n: 0, r: 0, list: [] };
+      const z = zoneOf(e);
+      if (z == null) continue;
+      const L = lots.get(z) || { x: 0, y: 0, n: 0, r: 0, list: [] };
       L.x += e.gx + 0.5; L.y += e.gy + 0.5; L.n++; L.list.push(e);
-      lots.set(e.plotKey, L);
+      lots.set(z, L);
     }
     for (const L of lots.values()) {
       L.x /= L.n; L.y /= L.n;
@@ -258,7 +288,7 @@ const roam = {
       const resting = pose === 'rest'; // (asleep, at rest: no flock, no group — it drifts slowly home to its anchor)
       const ax0 = e.gx + 0.5;
       const ay0 = e.gy + 0.5;
-      const c = !resting && gid.get(e) != null ? centres.get(gid.get(e)) : null;
+      const c = !resting && gid.get(e) != null ? centres.get(gid.get(e)) || null : null;
       const together = !!(c && c.n > 1);
       const f = near.get(e);
       const flocking = !resting && f.w > 0;
@@ -323,10 +353,14 @@ const roam = {
         r.ay += (Math.random() - 0.5) * st.jitter;
         active = true;
       }
+      if (together) { // (its group's shove from the other groups: the whole group moves, as one)
+        r.ax += c.px * (1 - condense);
+        r.ay += c.py * (1 - condense);
+      }
       if (together && cfg.groupCohesion) {
         const pull = cfg.groupCohesion * kCoh * (1 - condense);
-        r.ax += (c.x / c.n - r.x) * pull;
-        r.ay += (c.y / c.n - r.y) * pull;
+        r.ax += (c.x - r.x) * pull;
+        r.ay += (c.y - r.y) * pull;
       }
       // the flock's motion: match the neighbourhood's velocity, and lean weakly home even in its arms
       if (flocking) {
@@ -352,8 +386,8 @@ const roam = {
         r.ax += (ax0 - r.x) * home;
         r.ay += (ay0 - r.y) * home;
       }
-      // its lot's soft wall: outside its lot's region, a pull back in (not for a group gathered across lots, nor a sleeper)
-      const L = !together && !resting ? lots.get(e.plotKey) : null;
+      // its zone's soft wall: outside its lot's or Area's region, a pull back in (not for a group gathered across lots, nor a sleeper)
+      const L = !resting && (e.areaKey || !together) ? lots.get(zoneOf(e)) : null; // (an Area holds its group; a group with none gathers across lots, unwalled)
       if (L) {
         const dx = r.x - L.x;
         const dy = r.y - L.y;
