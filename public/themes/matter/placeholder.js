@@ -337,6 +337,7 @@ export function matterSheet({ id, label, hint, favicon }) {
         drawFootprint: (ctx, x, y, o) => drawPool(ctx, x, y, o, fx.level),
         tick: (e, dt, o) => tickMote(e, dt, o, fx.level), // (each mote's effects, every frame: js/motes.js)
         playing: (e) => fx.level !== 'off' && motePlaying(e), // (sparks or dust still in the air: keep the frame going)
+        drawPlotShadow: mood.drawLotGlow, // (each lot's glow by its day's work: js/mood.js)
         noCutout: () => true,
         keepsRested: true,
       }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
