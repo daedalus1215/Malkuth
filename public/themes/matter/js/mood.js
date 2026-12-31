@@ -65,7 +65,14 @@ const poolsOf = (() => {
 })();
 
 /** Matter's mood, for one scale: its hooks, reading fx.level (Particles) each frame. */
-export function makeMood(fx) {
+/** opts, a scale's look over Dust's (all optional): medium [3 colours, middle to edge], edge (its feather's colour),
+ * patch(g, pool, i) drawing a lot in place of its pool of light, beam (false: none), far(ctx, x, y, s, lit) drawing a
+ * far speck, near (an 'r,g,b' for the near specks), cool and warm (a lot's glow, quiet and busy). */
+export function makeMood(fx, opts = {}) {
+  const MEDIUM = opts.medium || ['#111729', '#0c1120', '#090d18'];
+  const LOW = opts.cool || COOL;
+  const HIGH = opts.warm || WARM;
+  const NEAR = opts.near || '220,228,255';
   let map = null; // (the map's bounds, from the ground's last laying: where the dust and the beam are spread)
   let now = 0; // (the world's clock, from drawLow: drawAir is given none)
   let cam = [0, 0]; // (the camera's way from the map's middle, in drawing units: from the view transform, each frame)
@@ -98,9 +105,9 @@ export function makeMood(fx) {
     const [mx, my] = iso((bounds.minX + bounds.maxX + 1) / 2, (bounds.minY + bounds.maxY + 1) / 2);
     const reach = Math.hypot(corners[1][0] - corners[3][0], corners[2][1] - corners[0][1]) / 2;
     const base = g.createRadialGradient(mx, my, 0, mx, my, reach);
-    base.addColorStop(0, '#111729');
-    base.addColorStop(0.7, '#0c1120');
-    base.addColorStop(1, '#090d18');
+    base.addColorStop(0, MEDIUM[0]);
+    base.addColorStop(0.7, MEDIUM[1]);
+    base.addColorStop(1, MEDIUM[2]);
     g.fillStyle = base;
     g.beginPath();
     corners.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -109,14 +116,15 @@ export function makeMood(fx) {
     // its edge feathered into the dark: wide strokes of the sky's colour, fainter the wider, so the map has no rim
     g.save();
     g.lineJoin = 'round';
-    g.strokeStyle = '#080b15';
+    g.strokeStyle = opts.edge || '#080b15';
     for (const [lw, a] of [[90, 0.18], [60, 0.22], [34, 0.28], [14, 0.35]]) {
       g.globalAlpha = a;
       g.lineWidth = lw;
       g.stroke();
     }
     g.restore();
-    // each lot a pool of faint light, an ellipse as the ground lies
+    // each lot a pool of faint light, an ellipse as the ground lies (or the scale's own: Cells' tissue)
+    if (opts.patch) { poolsOf(tiles).forEach((p, i) => opts.patch(g, p, i)); return true; }
     g.save();
     g.globalCompositeOperation = 'lighter';
     for (const p of poolsOf(tiles)) {
@@ -144,13 +152,14 @@ export function makeMood(fx) {
     if (!map) return;
     cam = camOf(ctx);
     const B = beamOf();
+    const beam = opts.beam !== false;
     const [fx0, fy0] = [cam[0] * DEPTH.far, cam[1] * DEPTH.far];
     const a0 = ctx.globalAlpha;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // the beam: a long soft shaft of light from the upper left, fading across it and toward both its ends, breathing
     // slowly; and a thin fainter ray beside it, as light through a gap falls
-    for (const [off, wk, ak] of [[0, 1, 1], [B.w * 0.85, 0.3, 0.5]]) {
+    for (const [off, wk, ak] of beam ? [[0, 1, 1], [B.w * 0.85, 0.3, 0.5]] : []) {
       ctx.save();
       ctx.translate(B.cx + B.nx * off, B.cy + B.ny * off);
       ctx.rotate(BEAM.angle);
@@ -178,8 +187,9 @@ export function makeMood(fx) {
       const [x0, y0] = iso(gx, gy);
       const x = x0 + fx0; // (far: lagging the ground as the camera moves)
       const y = y0 + fy0 - 6 - rand(i, 3) * 40 + Math.sin(now * 0.3 + i * 2.1) * 3; // (up in the air, bobbing)
-      const lit = inBeam(B, x, y);
+      const lit = beam ? inBeam(B, x, y) : 0;
       const tw = 0.6 + 0.4 * Math.sin(now * (0.8 + rand(i, 4)) + i);
+      if (opts.far) { ctx.globalAlpha = a0 * (0.25 + 0.35 * tw); opts.far(ctx, x, y, 1 + rand(i, 5) * 1.4); continue; }
       ctx.globalAlpha = a0 * (0.1 + 0.55 * lit) * tw;
       ctx.fillStyle = lit > 0.2 ? '#e8eeff' : '#8f9cc2';
       const s = 0.7 + rand(i, 5) * 0.8 + lit * 0.6;
@@ -207,10 +217,10 @@ export function makeMood(fx) {
       const x = x0 + nx0; // (near: leading the ground, the other way)
       const y = y0 + ny0 - 40 - rand(i, 13) * 70;
       const r = 4 + rand(i, 14) * 6;
-      const lit = inBeam(B, x, y);
+      const lit = opts.beam !== false ? inBeam(B, x, y) : 0.35;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, 'rgba(220,228,255,1)');
-      grad.addColorStop(1, 'rgba(220,228,255,0)');
+      grad.addColorStop(0, `rgba(${NEAR},1)`);
+      grad.addColorStop(1, `rgba(${NEAR},0)`);
       ctx.globalAlpha = a0 * (0.05 + 0.12 * lit);
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -251,7 +261,7 @@ export function makeMood(fx) {
   }
 
   /** How far into the beam a point (the map's drawing units) is: 1 at its middle, 0 outside or before the ground's laid. */
-  const beamAt = (x, y) => (map ? inBeam(beamOf(), x, y) : 0);
+  const beamAt = (x, y) => (map && opts.beam !== false ? inBeam(beamOf(), x, y) : 0);
 
   /** A lot's glow by its day (the world's plot shadow, each frame, under all that stands): its pool of light cool and
    * faint with little done today, warming to amber and brightening with more (full at 6 h); breathing while any of its
@@ -261,7 +271,7 @@ export function makeMood(fx) {
     const ents = (p.ents || []).filter((e) => e.gone == null);
     const busy = ents.length ? ents.filter((e) => BUSY_VS.has(e.a.vs || e.a.state)).length / ents.length : 0;
     if (k < 0.02 && !busy) return;
-    const col = COOL.map((c, i) => Math.round(c + (WARM[i] - c) * k));
+    const col = LOW.map((c, i) => Math.round(c + (HIGH[i] - c) * k));
     const breathe = 1 + 0.3 * busy * Math.sin(now * 1.2 + (p.ox + p.oy) * 0.1);
     const [x, y] = iso(p.ox + 5, p.oy + 5);
     const r = 6.2 * (TW / 2) * (0.85 + 0.3 * k);
