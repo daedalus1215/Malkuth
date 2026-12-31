@@ -5,7 +5,8 @@
 // The sheet's tick keeps each mote's effects (e.fx: its trail, sparks and dust, in map squares, so they stay where
 // they were shed as the mote moves on); drawMote draws them round the mote, from the world's o (o.fx, o.at).
 // Particles (the Scale section's setting): Full, Light (shorter trails, half the particles) or Off (the rings alone).
-import { iso } from '../../../draw.js';
+import { iso, clamp } from '../../../draw.js';
+import { STATE } from './palette.js';
 
 const TAU = Math.PI * 2;
 const BUSY = new Set(['thinking', 'tool', 'responding']);
@@ -23,7 +24,12 @@ const GLOW = {
 };
 
 /** A fresh effects record. */
-const fresh = () => ({ trail: [], sparks: [], dust: [], vs: null, trailAt: 0, dustAt: 0, sparkAt: 0 });
+const fresh = () => ({ trail: [], sparks: [], dust: [], vs: null, trailAt: 0, dustAt: 0, sparkAt: 0, col: null });
+
+const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+/** A colour [r, g, b] at alpha a, for a gradient's stop. */
+export const rgba = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+const COLOUR_S = 0.45; // (a state's colour fades into the next over about this, not at once)
 
 /**
  * One frame of mote e's effects (the sheet's tick: loop.update, every agent, every frame). level: 'full', 'light' or
@@ -61,6 +67,10 @@ export function tickMote(e, dt, { vs, t }, level) {
     else if (t - fx.sparkAt >= L.sparkEvery) { spark(L.sparkN, 2.5); fx.sparkAt = t; }
   }
   fx.vs = vs;
+  // its colour: the state's, faded into from the last
+  const want = rgbOf((STATE[vs] || STATE.idle).color);
+  if (!fx.col) fx.col = want;
+  else { const k = 1 - Math.exp(-dt / COLOUR_S * 2.3); fx.col = fx.col.map((c, i) => c + (want[i] - c) * k); }
   // everything shed moves on, slows and fades
   const kS = Math.exp(-2.5 * dt);
   const kD = Math.exp(-1 * dt);
@@ -125,7 +135,7 @@ export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
     const grad = ctx.createRadialGradient(x, cy, 0, x, cy, r);
     grad.addColorStop(0, halo);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = a0 * 0.42 * g * flicker;
+    ctx.globalAlpha = a0 * 0.42 * g * flicker * (1 + 0.9 * (o.beam || 0)); // (brighter where the beam catches it)
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(x, cy, r, 0, TAU);
@@ -178,6 +188,88 @@ export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
         ctx.stroke();
       }
     }
+  }
+  ctx.restore();
+}
+
+/** Its colour now, [r, g, b]: the faded one its tick keeps, else its state's own. */
+export const colourOf = (o) => o.fx?.col || rgbOf((STATE[o.vs] || STATE.idle).color);
+
+/** How high it bobs now over its rest height (screen units, unscaled): slow, its own phase; asleep and at rest, still. */
+export const bobOf = (o) => (o.vs === 'asleep' || o.vs === 'rested' ? 0 : Math.sin((o.t || 0) * 1.25 + (o.seed || 0) * 2) * 1.8);
+
+/**
+ * Its arrival and its leaving, worked out from o.age and o.goneFor (no state kept): new, it condenses — specks drawn
+ * in from round it to its core over ARRIVE s; gone, it disperses — specks thrown out and up as it fades (the world
+ * takes it after 1 s).
+ */
+const ARRIVE = 0.9;
+const SPECKS_N = 12;
+export function drawArrival(ctx, x, cy, o, col) {
+  const coming = o.age != null && o.age < ARRIVE && o.goneFor == null;
+  const going = o.goneFor != null;
+  if (!coming && !going) return;
+  const s = o.scale || 1;
+  const seed = o.seed || 0;
+  const k = going ? clamp(o.goneFor, 0, 1) : o.age / ARRIVE;
+  const a0 = ctx.globalAlpha;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = rgba(col);
+  for (let i = 0; i < SPECKS_N; i++) {
+    const j = Math.sin(seed * 13 + i * 7.7) * 0.5 + 0.5; // (each speck its own reach)
+    const ang = seed * 7 + (i * Math.PI * 2) / SPECKS_N + (going ? k * 0.9 : (1 - k) * 1.6);
+    const r = going ? (8 + 30 * j) * k : (10 + 26 * j) * (1 - k) ** 1.6;
+    const px = x + Math.cos(ang) * r;
+    const py = cy + Math.sin(ang) * r * 0.55 - (going ? 12 * k * k : 0);
+    // (going, the world's fade dims them already: a0 runs 1 → 0)
+    ctx.globalAlpha = going ? a0 * 0.9 : a0 * (0.25 + 0.75 * k) * (k < 0.92 ? 1 : (1 - k) / 0.08);
+    const z = (going ? 1.6 - k * 0.6 : 0.9 + 0.8 * k) * Math.max(1, s * 0.8);
+    ctx.fillRect(px - z / 2, py - z / 2, z, z);
+  }
+  ctx.restore();
+}
+
+/** Each tool's glyph colour, the light it floats up in. */
+const TOOL_LIGHT = {
+  shell: [95, 220, 255], edit: [255, 210, 122], read: [159, 184, 255], search: [142, 240, 174], web: [111, 224, 255],
+  agent: [201, 162, 255], plan: [255, 179, 138], ask: [255, 154, 77], other: [201, 212, 236],
+};
+
+/** A tool call's float, drawn as a small glyph of light rising off the mote (the world's drawParticles, p.draw): k its
+ * life left, 1 → 0. Each tool its own mark: a prompt, a pen, a page, a lens, a globe, three motes, a plan, a query. */
+export function drawFloat(ctx, p, k) {
+  const c = TOOL_LIGHT[p.cat] || TOOL_LIGHT.other;
+  const grow = 1 + (1 - k) * 0.5;
+  const r = 4.2 * grow;
+  const { x, y } = p;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 2);
+  halo.addColorStop(0, rgba(c, 0.16));
+  halo.addColorStop(1, rgba(c, 0));
+  ctx.globalAlpha = k;
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(c, 0.95);
+  ctx.fillStyle = rgba(c, 0.95);
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  const dot = (dx, dy, d = 0.9) => { ctx.moveTo(x + dx + d, y + dy); ctx.arc(x + dx, y + dy, d, 0, Math.PI * 2); };
+  switch (p.cat) {
+    case 'shell': ctx.moveTo(x - r * 0.7, y - r * 0.55); ctx.lineTo(x - r * 0.1, y); ctx.lineTo(x - r * 0.7, y + r * 0.55); ctx.moveTo(x + r * 0.05, y + r * 0.55); ctx.lineTo(x + r * 0.75, y + r * 0.55); ctx.stroke(); break;
+    case 'edit': ctx.moveTo(x - r * 0.7, y + r * 0.7); ctx.lineTo(x + r * 0.6, y - r * 0.6); ctx.stroke(); ctx.beginPath(); dot(-r * 0.75, r * 0.75, 0.8); ctx.fill(); break;
+    case 'read': for (const dy of [-0.5, 0, 0.5]) { ctx.moveTo(x - r * 0.7, y + r * dy); ctx.lineTo(x + r * (dy > 0 ? 0.2 : 0.7), y + r * dy); } ctx.stroke(); break;
+    case 'search': ctx.arc(x - r * 0.15, y - r * 0.15, r * 0.5, 0, Math.PI * 2); ctx.moveTo(x + r * 0.22, y + r * 0.22); ctx.lineTo(x + r * 0.75, y + r * 0.75); ctx.stroke(); break;
+    case 'web': ctx.arc(x, y, r * 0.7, 0, Math.PI * 2); ctx.moveTo(x + r * 0.7, y); ctx.ellipse(x, y, r * 0.7, r * 0.28, 0, 0, Math.PI * 2); ctx.moveTo(x, y - r * 0.7); ctx.ellipse(x, y, r * 0.28, r * 0.7, 0, -Math.PI / 2, Math.PI * 1.5); ctx.stroke(); break;
+    case 'agent': dot(0, -r * 0.55); dot(-r * 0.55, r * 0.4); dot(r * 0.55, r * 0.4); ctx.fill(); break;
+    case 'plan': ctx.moveTo(x, y - r * 0.7); ctx.lineTo(x + r * 0.7, y + r * 0.5); ctx.lineTo(x - r * 0.7, y + r * 0.5); ctx.closePath(); ctx.stroke(); break;
+    case 'ask': ctx.moveTo(x, y - r * 0.75); ctx.lineTo(x + r * 0.6, y - r * 0.1); ctx.lineTo(x, y + r * 0.55); ctx.lineTo(x - r * 0.6, y - r * 0.1); ctx.closePath(); ctx.stroke(); break;
+    default: ctx.moveTo(x - r * 0.6, y); ctx.lineTo(x + r * 0.6, y); ctx.moveTo(x, y - r * 0.6); ctx.lineTo(x, y + r * 0.6); ctx.stroke();
   }
   ctx.restore();
 }
