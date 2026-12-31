@@ -7,7 +7,8 @@
 //   spills: glows haze, trails merge (before the names and bubbles, which stay sharp)
 // The Particles setting (fx.level): Light, for a machine without a GPU, thins the far dust and draws no near specks
 // and no bloom (the dear part: js/gpu.js); Off takes the dust away too. The ground and the beam stay, being the place,
-// not its particles. beamAt says how far into the beam a point is, so a mote passing through it brightens.
+// not its particles. Each layer shifts with the camera by its depth (DEPTH): the far dust lags the ground, the near
+// specks lead it, the beam a little — parallax, so panning shows the air's depth. beamAt says how far into the beam a point is, so a mote passing through it brightens.
 import { iso, TW, TH } from '../../../draw.js';
 import { drawNight } from '../../../fieldguide/dim.js';
 import { noteBloom } from './gpu.js';
@@ -18,6 +19,9 @@ const SPECKS = { full: { far: 160, near: 16 }, light: { far: 70, near: 0 }, off:
 const BUSY_VS = new Set(['thinking', 'tool', 'responding']);
 const COOL = [110, 140, 230]; // (a lot's glow with little done today)
 const WARM = [255, 186, 104]; // (and with a full day: amber)
+// parallax: how far each layer shifts, of the camera's way from the map's middle (+ lags the ground: further off;
+// − leads it: nearer the eye)
+const DEPTH = { beam: 0.08, far: 0.2, near: -0.4 };
 const BEAM = { angle: 0.95, width: 0.17, alpha: 0.12, length: 1.15 }; // (falling from the upper left, down to the right; its width and length shares of the map's)
 
 /** A seeded random in [0, 1): the dust's places, the same every frame. */
@@ -64,13 +68,21 @@ const poolsOf = (() => {
 export function makeMood(fx) {
   let map = null; // (the map's bounds, from the ground's last laying: where the dust and the beam are spread)
   let now = 0; // (the world's clock, from drawLow: drawAir is given none)
+  let cam = [0, 0]; // (the camera's way from the map's middle, in drawing units: from the view transform, each frame)
+  /** The camera's way from the map's middle, read off the view the layers are drawn in (the world's: no hook needed). */
+  const camOf = (ctx) => {
+    const m = ctx.getTransform();
+    if (!m.a || !m.d) return [0, 0];
+    const [mx, my] = iso((map.minX + map.maxX + 1) / 2, (map.minY + map.maxY + 1) / 2);
+    return [(ctx.canvas.width / 2 - m.e) / m.a - mx, (ctx.canvas.height / 2 - m.f) / m.d - my];
+  };
   const beamOf = () => {
     const [ax, ay] = iso(map.minX, map.minY);
     const [bx, by] = iso(map.maxX + 1, map.maxY + 1);
     const [cx0] = iso(map.minX, map.maxY + 1);
     const [cx1] = iso(map.maxX + 1, map.minY);
     const span = Math.max(Math.abs(cx1 - cx0), Math.abs(by - ay));
-    return { cx: (ax + bx) / 2 - span * 0.08, cy: (ay + by) / 2 - span * 0.04, span, w: span * BEAM.width, nx: Math.cos(BEAM.angle + Math.PI / 2), ny: Math.sin(BEAM.angle + Math.PI / 2) };
+    return { cx: (ax + bx) / 2 - span * 0.08 + cam[0] * DEPTH.beam, cy: (ay + by) / 2 - span * 0.04 + cam[1] * DEPTH.beam, span, w: span * BEAM.width, nx: Math.cos(BEAM.angle + Math.PI / 2), ny: Math.sin(BEAM.angle + Math.PI / 2) };
   };
   // how far into the beam a screen point is: 1 at its middle, 0 outside
   const inBeam = (B, x, y) => {
@@ -130,7 +142,9 @@ export function makeMood(fx) {
   function drawLow(ctx, t) {
     now = t || 0;
     if (!map) return;
+    cam = camOf(ctx);
     const B = beamOf();
+    const [fx0, fy0] = [cam[0] * DEPTH.far, cam[1] * DEPTH.far];
     const a0 = ctx.globalAlpha;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -161,8 +175,9 @@ export function makeMood(fx) {
     for (let i = 0; i < n; i++) {
       const gx = map.minX + rand(i, 1) * W + Math.sin(now * 0.06 + i) * 0.8;
       const gy = map.minY + rand(i, 2) * H + Math.cos(now * 0.045 + i * 1.3) * 0.8;
-      const [x, y0] = iso(gx, gy);
-      const y = y0 - 6 - rand(i, 3) * 40 + Math.sin(now * 0.3 + i * 2.1) * 3; // (up in the air, bobbing)
+      const [x0, y0] = iso(gx, gy);
+      const x = x0 + fx0; // (far: lagging the ground as the camera moves)
+      const y = y0 + fy0 - 6 - rand(i, 3) * 40 + Math.sin(now * 0.3 + i * 2.1) * 3; // (up in the air, bobbing)
       const lit = inBeam(B, x, y);
       const tw = 0.6 + 0.4 * Math.sin(now * (0.8 + rand(i, 4)) + i);
       ctx.globalAlpha = a0 * (0.1 + 0.55 * lit) * tw;
@@ -180,6 +195,7 @@ export function makeMood(fx) {
     const B = beamOf();
     const W = map.maxX + 1 - map.minX;
     const H = map.maxY + 1 - map.minY;
+    const [nx0, ny0] = [cam[0] * DEPTH.near, cam[1] * DEPTH.near];
     const a0 = ctx.globalAlpha;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -187,8 +203,9 @@ export function makeMood(fx) {
     for (let i = 0; i < n; i++) {
       const gx = map.minX + rand(i, 11) * W + Math.sin(now * 0.12 + i * 3) * 1.6;
       const gy = map.minY + rand(i, 12) * H + Math.cos(now * 0.09 + i) * 1.6;
-      const [x, y0] = iso(gx, gy);
-      const y = y0 - 40 - rand(i, 13) * 70;
+      const [x0, y0] = iso(gx, gy);
+      const x = x0 + nx0; // (near: leading the ground, the other way)
+      const y = y0 + ny0 - 40 - rand(i, 13) * 70;
       const r = 4 + rand(i, 14) * 6;
       const lit = inBeam(B, x, y);
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
