@@ -10,6 +10,7 @@ import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
 import { tickMote, drawMote, motePlaying, drawArrival, drawFloat, colourOf, bobOf, rgba } from './js/motes.js';
 import { makeMood } from './js/mood.js';
+import { makeGroups } from './js/groups.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -255,7 +256,8 @@ function drawDecor(ctx, d, t) {
  */
 export function matterSheet({ id, label, hint, favicon }) {
   const fx = { level: 'full' }; // (this scale's Particles setting, put in by the theme's dress: matter.js)
-  const mood = makeMood(fx); // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
+  const mood = makeMood(fx);
+  const groups = makeGroups(fx); // (an Area a nebula, groupmates threaded: js/groups.js) // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
   return {
     fx,
     id,
@@ -340,14 +342,14 @@ export function matterSheet({ id, label, hint, favicon }) {
       }, // (a session done with leaves its mote where it was left, as City and Park leave theirs)
       // what it shows: a tool call's float, the rings, and a picked-out mote's name (no state badges: the state lives in the mote)
       shows: { particle, drawOverlay, drawRings },
-      flag: {}, // (a group's mark: kept, not drawn, until an era draws it)
-      area: {},
+      flag: { drawFlag: groups.drawFlag }, // (no flag: each member noted for its group's threads, drawn over the motes)
+      area: { drawArea: groups.drawArea }, // (a nebula in the group's colour; its name, the group's menu)
       headquarters: { drawBuilding: noop, drawSign: noop }, // (kept, not drawn)
       responders: {},
       build: {},
       pulse: {},
       landmarks: {},
-      time: { drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: mood.drawAir }, // (the beam and its dust, the bloom)
+      time: { drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); } }, // (the beam and its dust, the bloom)
       cues: {},
       ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: mood.drawGround }, // (the ground: one dark medium, each lot a pool of light)
       traffic: {},
