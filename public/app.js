@@ -195,6 +195,11 @@ const world = new World($('#world'), {
   },
   onRallyChange: (key, at) => postTowns({ rally: { [key]: at } }),
   onSlotChange: (key, slot) => postTowns({ slots: { [key]: slot } }), // (a lot moved: every page's map, the same)
+  // a mote put into another lot or Area (Matter: world/roam.js): kept on the server, every page the same, with an Undo
+  onMotes: (changes, undo, said) => {
+    postTowns({ motes: changes });
+    if (undo) toast(said, false, undo);
+  },
   onRally: (key) => toast(`Rally point set: new agents in ${world.plots.get(key)?.name || 'this lot'} build near it`),
 });
 world.dragMode = store.drag;

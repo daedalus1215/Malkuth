@@ -16,9 +16,10 @@ const EPS = 0.02; // below this a mote counts as still
 const TRAIL_MS = 110; // the pointer's last stretch, kept for the fling's velocity
 const WAKE_MS = 250; // how long the frame stays smooth past the last mote in motion
 
-const ZONES_KEY = 'malkuth.matter.zones'; // (each mote's zone, by its session: { [key]: zone key }, this browser's)
-const loadZones = () => { try { return JSON.parse(localStorage.getItem(ZONES_KEY)) || {}; } catch { return {}; } };
-const saveZones = (z) => { try { localStorage.setItem(ZONES_KEY, JSON.stringify(z)); } catch { /* private mode */ } };
+// where each mote was put: kept on the server (lib/towns.js motes: session key -> lot or Area key), so every page and
+// box sees the same; the first build kept it in this browser only, under this key — handed up once, then let go
+const LOCAL_KEY = 'malkuth.matter.zones';
+const loadLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || {}; } catch { return {}; } };
 
 const smooth = (k) => k * k * (3 - 2 * k); // (the condense, eased: no snap as the zoom crosses)
 
@@ -40,7 +41,7 @@ const roam = {
   roamOf(e) {
     let [x, y] = [e.gx + 0.5, e.gy + 0.5];
     // one dragged into another zone (Zoned): it comes back there, not at its cell (a reload, a new page), a step off its centre
-    if (theme.roam?.contain === 'zone' && e.a?.key && (this.roamKept ??= loadZones())[e.a.key]) {
+    if (theme.roam?.contain === 'zone' && e.a?.key && this.roamKept?.[e.a.key]) {
       const z = this.roamZones().byKey.get(this.roamKept[e.a.key]);
       if (z) {
         const ang = ((hash(e.id) % 360) * Math.PI) / 180;
@@ -83,21 +84,46 @@ const roam = {
 
   /** The zone mote e answers to: the one it was dragged into (while it's on the map), else its group's Area, else its lot. */
   roamZoneOf(e, zones) {
-    const kept = e.a?.key ? (this.roamKept ??= loadZones())[e.a.key] : null;
+    const kept = e.a?.key ? this.roamKept?.[e.a.key] : null;
     if (kept && (!zones || zones.byKey.has(kept))) return kept;
     return e.areaKey ?? e.plotKey ?? null;
   },
 
-  /** Motes ids dragged into zone key: kept, by session, in this browser. Into their own lot or Area: the kept one let go. */
-  roamSetZone(ids, key) {
-    const kept = (this.roamKept ??= loadZones());
+  /** Where each chat's mote was put, as the server keeps it (app/town.js, on every towns message). The first time,
+   * any this browser kept on its own (the first build's) and the server hasn't are handed up, and let go here. */
+  setMotes(map) {
+    this.roamKept = { ...(map || {}) };
+    if (this.roamHanded) return;
+    this.roamHanded = true;
+    const local = loadLocal();
+    const up = Object.fromEntries(Object.entries(local).filter(([k, v]) => typeof v === 'string' && !(k in this.roamKept)));
+    if (Object.keys(up).length) {
+      Object.assign(this.roamKept, up);
+      this.hooks.onMotes?.(up);
+    }
+    try { localStorage.removeItem(LOCAL_KEY); } catch { /* private mode */ }
+  },
+
+  /** Motes ids put into lot or Area key (named name, for the toast): kept on the server, with an Undo. Into their own
+   * lot or Area: the kept place let go. */
+  roamSetZone(ids, key, name) {
+    const kept = (this.roamKept ??= {});
+    const changes = {};
+    const was = {};
     for (const id of ids) {
       const e = this.ents.get(id);
       if (!e?.a?.key) continue;
-      if (key === (e.areaKey ?? e.plotKey)) delete kept[e.a.key];
-      else kept[e.a.key] = key;
+      was[e.a.key] = kept[e.a.key] ?? null;
+      changes[e.a.key] = key === (e.areaKey ?? e.plotKey) ? null : key;
     }
-    saveZones(kept);
+    const apply = (m) => { // (on the map as it is then: a towns message since may have put a new one in its place)
+      const now = (this.roamKept ??= {});
+      for (const [k, v] of Object.entries(m)) { if (v == null) delete now[k]; else now[k] = v; }
+    };
+    if (!Object.keys(changes).length) return;
+    apply(changes);
+    const n = Object.keys(changes).length;
+    this.hooks.onMotes?.(changes, () => { apply(was); this.hooks.onMotes?.(was); this.wake(); }, `${n > 1 ? `${n} moved` : 'Moved'} into ${name || 'that lot'}`);
   },
 
   /** A press on a mote that roams (input.js): the grab's candidate, with the rest of the selection if it's in one.
@@ -183,7 +209,7 @@ const roam = {
       if (rule.kind !== 'none') this.hooks.onDropOn?.(H.ids, H.target, rule);
       return this.wake();
     }
-    if (H.zone) this.roamSetZone(H.ids, H.zone.key); // (dropped on another zone's ground: it's theirs now)
+    if (H.zone) this.roamSetZone(H.ids, H.zone.key, H.zone.name); // (dropped on another lot's or Area's ground: it's theirs now)
     const now = performance.now();
     while (H.trail.length > 2 && now - H.trail[0].t > TRAIL_MS) H.trail.shift();
     const tr = H.trail;

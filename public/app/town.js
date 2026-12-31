@@ -21,6 +21,7 @@ function onTowns(doc) {
   renderTickets();
   world.setRally(doc?.rally || {});
   world.setSlots(doc?.slots || {});
+  world.setMotes?.(doc?.motes || {}); // (where each chat's mote was put, on Matter)
   world.layout({ refit: false }); // (where the lots and what's built now stand)
   if (!townsHeard) {
     townsHeard = true;

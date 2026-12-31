@@ -63,6 +63,16 @@ test('succession: the park\'s ride, where it was put, goes along too; one the ne
   assert.deepEqual(m.towns.rides['claude:s4'], [20, 20]);
 });
 
+test('succession: where its mote was put (Matter) goes along too, and outlives a reload', () => {
+  const m = memory();
+  m.observe([agent('s1')], T);
+  m.mergeTowns({ motes: { 'claude:s1': '/work/api' } });
+  assert.equal(m.succeed('claude:s1', 'claude:s2', T + 1000), true);
+  assert.deepEqual(m.towns.motes, { 'claude:s2': '/work/api' }, 'the mote stays in the lot it was dragged into');
+  m.save(T + 2000, true);
+  assert.deepEqual(new Memory().towns.motes, { 'claude:s2': '/work/api' });
+});
+
 test('succession: chained through repeated clears; a chat that has said nothing carries nothing', () => {
   const m = memory();
   m.observe([agent('s1', { lastPrompt: null })], T);
