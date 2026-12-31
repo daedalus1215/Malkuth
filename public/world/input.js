@@ -4,6 +4,11 @@
 import { clamp } from '../draw.js';
 import { theme } from '../world.js';
 
+const ZOOM_MIN = 0.15; // the wheel's farthest zoom
+const ZOOM_MAX = 2.6; // and its closest
+const PAST_PUSH = 360; // how far the wheel's pushed on past a limit (its deltaY, summed: about three notches) before it counts
+const PAST_REST = 1800; // ms after one before the next can count (a glide between scales is 1.6 s)
+
 const input = {
   bindInput() {
     const cv = this.cv;
@@ -113,13 +118,41 @@ const input = {
     });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.past?.rest > performance.now() && this.goal) return; // (just pushed past a limit: the wheel's tail of events leaves the camera to its ease)
       const [wx, wy] = this.screenToWorld(e.clientX, e.clientY);
-      const z = clamp(this.cam.z * Math.exp(-e.deltaY * 0.0015), 0.15, 2.6);
+      const want = this.cam.z * Math.exp(-e.deltaY * 0.0015);
+      const z = clamp(want, ZOOM_MIN, ZOOM_MAX);
+      // already at the closest (or farthest) and pushed on past it: the app may take that further (Matter: a scale finer, or coarser)
+      if (((want > ZOOM_MAX && this.cam.z >= ZOOM_MAX) || (want < ZOOM_MIN && this.cam.z <= ZOOM_MIN)) && this.pushPast(want > ZOOM_MAX ? 'in' : 'out', Math.abs(e.deltaY), e.clientX, e.clientY)) return; // (it took it: the camera's its ease)
       this.cam = { x: wx - (e.clientX - this.W / 2) / z, y: wy - (e.clientY - this.H / 2) / z, z };
       this.goal = null;
       this.userMoved = true;
       if (this.lift) this.liftTo(e.clientX, e.clientY); // (the wheel still zooms; the lifted set stays under the pointer)
     }, { passive: false });
+  },
+
+  /**
+   * The wheel pushed past a zoom limit by d: once it's pushed on far enough (PAST_PUSH, in a run with no long pause and
+   * no change of way), the app's onZoomPast(dir: 'in' | 'out', sx, sy), and not again for PAST_REST. True when it
+   * went to the app.
+   */
+  pushPast(dir, d, sx, sy) {
+    const t = performance.now();
+    const p = this.past;
+    if (p?.rest > t) return false;
+    const run = p && p.dir === dir && t - p.at < 700 ? p.sum + d : d;
+    this.past = { dir, at: t, sum: run, rest: 0 };
+    if (run < PAST_PUSH) return false;
+    this.past = { dir, at: t, sum: 0, rest: t + PAST_REST };
+    this.hooks.onZoomPast?.(dir, sx, sy);
+    return true;
+  },
+
+  /** The camera eased to zoom z, the point under (sx, sy) on screen held where it is. */
+  zoomAbout(sx, sy, z) {
+    const [wx, wy] = this.screenToWorld(sx, sy);
+    this.goal = { x: wx - (sx - this.W / 2) / z, y: wy - (sy - this.H / 2) / z, z };
+    this.userMoved = true;
   },
 
   hitAt(sx, sy) {

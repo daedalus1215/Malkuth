@@ -54,5 +54,8 @@ export default eraTheme({
   own: () => ({
     // the Options row's word: these eras are scales, not periods (#174)
     sheetChoice: { label: 'Scale', aria: 'Scale: how far into the matter the town is drawn' },
+    // the wheel pushed past the closest zoom glides a scale finer, past the farthest a scale coarser: a magnification
+    // (app/options.js zoomScale; the glide itself is the sheets': matter/js/glide.js)
+    zoomEras: true,
   }),
 });
