@@ -24,7 +24,12 @@ const GLOW = {
 };
 
 /** A fresh effects record. */
-const fresh = () => ({ trail: [], sparks: [], dust: [], vs: null, trailAt: 0, dustAt: 0, sparkAt: 0, col: null });
+const fresh = () => ({ trail: [], sparks: [], dust: [], vs: null, trailAt: 0, dustAt: 0, sparkAt: 0, col: null, moments: [] });
+
+/** Its moments, each a turn of its state, how long each plays (s): a prompt falling into it as a streak of light (to work
+ * from idle, done or waiting), a gold flash as it finishes, a red ripple over the ground as it errs. */
+const ERROR_RED = '#ff5f6f';
+const MOMENT = { prompt: 0.7, done: 1.1, error: 1.4 };
 
 const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 /** A colour [r, g, b] at alpha a, for a gradient's stop. */
@@ -66,6 +71,13 @@ export function tickMote(e, dt, { vs, t }, level) {
     if (fx.vs != null && fx.vs !== 'error') { spark(L.burst, 5); fx.sparkAt = t; }
     else if (t - fx.sparkAt >= L.sparkEvery) { spark(L.sparkN, 2.5); fx.sparkAt = t; }
   }
+  // its moments: a turn of state, not its first frame (one from before the page opened)
+  if (fx.vs != null && fx.vs !== vs) {
+    const kind = BUSY.has(vs) && !BUSY.has(fx.vs) && fx.vs !== 'error' ? 'prompt' : vs === 'done' ? 'done' : vs === 'error' ? 'error' : null;
+    if (kind) fx.moments.push({ kind, life: MOMENT[kind], max: MOMENT[kind] });
+  }
+  for (const m of fx.moments) m.life -= dt;
+  if (fx.moments.some((m) => m.life <= 0)) fx.moments = fx.moments.filter((m) => m.life > 0);
   fx.vs = vs;
   // its colour: the state's, faded into from the last
   const want = rgbOf((STATE[vs] || STATE.idle).color);
@@ -81,7 +93,7 @@ export function tickMote(e, dt, { vs, t }, level) {
 }
 
 /** Whether mote e has effects still playing out (sparks or dust in the air): the frame keeps going while it does. */
-export const motePlaying = (e) => !!(e.fx && (e.fx.sparks.length || e.fx.dust.length));
+export const motePlaying = (e) => !!(e.fx && (e.fx.sparks.length || e.fx.dust.length || e.fx.moments.length));
 
 /**
  * The mote's light, round its rings (drawAgent calls this first for what's behind them, then after for what's over):
@@ -128,6 +140,22 @@ export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
         }
       }
     }
+    // an error's ripple: rings of red light spreading over the ground from under it
+    for (const m of fx?.moments || []) {
+      if (m.kind !== 'error') continue;
+      const k = 1 - m.life / m.max;
+      ctx.strokeStyle = ERROR_RED; // (its own red: the mote's colour is still fading into it)
+      for (let i = 0; i < 2; i++) {
+        const q = k - i * 0.3;
+        if (q <= 0 || q >= 1) continue;
+        const r = (6 + 60 * q) * s;
+        ctx.globalAlpha = a0 * 0.7 * (1 - q) ** 1.6;
+        ctx.lineWidth = (1.4 * (1 - q) + 0.4) * s;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * 0.5, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
     // the glow: its harness's light round it, flickering as dust in a beam does, brighter at work
     const g = GLOW[o.vs] ?? 0.45;
     const flicker = o.vs === 'asleep' || o.vs === 'rested' ? 1 : 0.82 + 0.18 * Math.sin(t * 7.3 + seed * 3) * Math.sin(t * 2.1 + seed);
@@ -171,6 +199,56 @@ export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
         ctx.beginPath();
         ctx.arc(x, cy, 6 * s, 0, TAU);
         ctx.fill();
+      }
+    }
+    for (const m of fx?.moments || []) {
+      const k = 1 - m.life / m.max;
+      if (m.kind === 'prompt') {
+        // a prompt: a streak of light falling into it from above, then a small burst where it lands
+        const fall = Math.min(1, k / 0.55);
+        const len = 70 * s;
+        const head = cy - len * (1 - fall) ** 2;
+        const g = ctx.createLinearGradient(x, head - 40 * s, x, head);
+        g.addColorStop(0, 'rgba(220,235,255,0)');
+        g.addColorStop(1, 'rgba(235,245,255,0.95)');
+        if (fall < 1) {
+          ctx.globalAlpha = a0 * 0.9;
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 1.6 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x, head - 40 * s);
+          ctx.lineTo(x, head);
+          ctx.stroke();
+        } else {
+          const q = (k - 0.55) / 0.45;
+          const r = (3 + 12 * q) * s;
+          const b = ctx.createRadialGradient(x, cy, 0, x, cy, r);
+          b.addColorStop(0, 'rgba(235,245,255,0.9)');
+          b.addColorStop(1, 'rgba(235,245,255,0)');
+          ctx.globalAlpha = a0 * (1 - q);
+          ctx.fillStyle = b;
+          ctx.beginPath();
+          ctx.arc(x, cy, r, 0, TAU);
+          ctx.fill();
+        }
+      } else if (m.kind === 'done') {
+        // finished: a gold flash, and a ring of it widening and fading
+        const r = (5 + 26 * Math.sqrt(k)) * s;
+        const f = ctx.createRadialGradient(x, cy, 0, x, cy, 14 * s);
+        f.addColorStop(0, 'rgba(255,236,170,0.95)');
+        f.addColorStop(1, 'rgba(255,200,80,0)');
+        ctx.globalAlpha = a0 * Math.max(0, 1 - k * 2.2);
+        ctx.fillStyle = f;
+        ctx.beginPath();
+        ctx.arc(x, cy, 14 * s, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = a0 * 0.8 * (1 - k) ** 1.4;
+        ctx.strokeStyle = 'rgba(255,214,110,1)';
+        ctx.lineWidth = (1.8 * (1 - k) + 0.5) * s;
+        ctx.beginPath();
+        ctx.ellipse(x, cy, r, r * 0.62, 0, 0, TAU);
+        ctx.stroke();
       }
     }
     // sparks: short streaks along their flight

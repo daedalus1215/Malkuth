@@ -15,6 +15,9 @@ import { noteBloom } from './gpu.js';
 const TAU = Math.PI * 2;
 const LOT = new Set(['yard', 'deck', 'plaza']); // (a lot's ground and its centre; grass and the streets stay dark)
 const SPECKS = { full: { far: 160, near: 16 }, light: { far: 70, near: 0 }, off: { far: 0, near: 0 } };
+const BUSY_VS = new Set(['thinking', 'tool', 'responding']);
+const COOL = [110, 140, 230]; // (a lot's glow with little done today)
+const WARM = [255, 186, 104]; // (and with a full day: amber)
 const BEAM = { angle: 0.95, width: 0.17, alpha: 0.12, length: 1.15 }; // (falling from the upper left, down to the right; its width and length shares of the map's)
 
 /** A seeded random in [0, 1): the dust's places, the same every frame. */
@@ -233,5 +236,34 @@ export function makeMood(fx) {
   /** How far into the beam a point (the map's drawing units) is: 1 at its middle, 0 outside or before the ground's laid. */
   const beamAt = (x, y) => (map ? inBeam(beamOf(), x, y) : 0);
 
-  return { drawGround, drawLow, drawAir, drawLight, beamAt };
+  /** A lot's glow by its day (the world's plot shadow, each frame, under all that stands): its pool of light cool and
+   * faint with little done today, warming to amber and brightening with more (full at 6 h); breathing while any of its
+   * motes is at work. Zoomed out, where the motes condense, this is what says where the day's work went. */
+  function drawLotGlow(ctx, p, { todayMs = 0 } = {}) {
+    const k = Math.min(1, Math.sqrt(todayMs / (6 * 3.6e6))); // (full at 6 h)
+    const ents = (p.ents || []).filter((e) => e.gone == null);
+    const busy = ents.length ? ents.filter((e) => BUSY_VS.has(e.a.vs || e.a.state)).length / ents.length : 0;
+    if (k < 0.02 && !busy) return;
+    const col = COOL.map((c, i) => Math.round(c + (WARM[i] - c) * k));
+    const breathe = 1 + 0.3 * busy * Math.sin(now * 1.2 + (p.ox + p.oy) * 0.1);
+    const [x, y] = iso(p.ox + 5, p.oy + 5);
+    const r = 6.2 * (TW / 2) * (0.85 + 0.3 * k);
+    const a0 = ctx.globalAlpha;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.scale(1, TH / TW);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(${col},${(0.04 + 0.16 * k) * breathe})`);
+    g.addColorStop(0.55, `rgba(${col},${(0.02 + 0.07 * k) * breathe})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.globalAlpha = a0;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  return { drawGround, drawLow, drawAir, drawLight, beamAt, drawLotGlow };
 }
