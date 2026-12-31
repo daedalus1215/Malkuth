@@ -22,7 +22,8 @@ const rand = (i, k) => {
 const hsla = (hue, l, a) => `hsla(${hue},75%,${l}%,${a})`;
 
 /** Matter's group hooks, reading fx.level (Particles) as they draw. */
-export function makeGroups(fx) {
+/** opts.tissue(ctx, a, { t, hue, dense }): a scale's own drawing of an Area under its haze (Cells: a colony). */
+export function makeGroups(fx, opts = {}) {
   let noted = []; // (this frame's members: { x, y, vs, color, hue })
 
   function drawArea(ctx, a, o) {
@@ -56,6 +57,7 @@ export function makeGroups(fx) {
     const a0 = ctx.globalAlpha;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    if (opts.tissue) { ctx.restore(); opts.tissue(ctx, a, { t, hue, dense }); ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
     // the cloud: blobs of haze drifting slowly round its middle, each its own pace, hue a little off the group's
     for (let i = 0; i < BLOBS; i++) {
       const ang = rand(i, seed) * TAU + t * (0.03 + 0.03 * rand(i, seed + 1)) * (i % 2 ? 1 : -1);

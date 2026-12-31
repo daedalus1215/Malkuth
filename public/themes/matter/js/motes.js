@@ -100,7 +100,7 @@ export const motePlaying = (e) => !!(e.fx && (e.fx.sparks.length || e.fx.dust.le
  * x, y its feet on the screen, cy where the mote hangs; o the world's (vs, t, seed, scale, fx, at), colours its
  * state's core and harness's halo. part: 'under' (dust, trail, glow) or 'over' (the glint, sparks).
  */
-export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
+export function drawMote(ctx, x, y, cy, o, { core, halo, glint = true }, part) {
   const s = o.scale || 1;
   const t = o.t || 0;
   const seed = o.seed || 0;
@@ -170,7 +170,7 @@ export function drawMote(ctx, x, y, cy, o, { core, halo }, part) {
     ctx.fill();
   } else {
     // waiting on you: it catches the light — a glint that flares and fades, every 1.6 s
-    if (o.vs === 'blocked') {
+    if (glint && o.vs === 'blocked') {
       const p = ((t + seed) % 1.6) / 1.6;
       const f = p < 0.3 ? Math.sin((Math.PI * p) / 0.3) : 0;
       if (f > 0.01) {

@@ -21,7 +21,7 @@ const FAVICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' view
   + '</svg>';
 
 const DUST = matterSheet({ id: 'matter.dust', label: 'Dust', hint: 'the coarsest scale', favicon: FAVICON });
-const CELLS = matterSheet({ id: 'matter.cells', label: 'Cells', hint: 'the living scale', favicon: FAVICON });
+const CELLS = matterSheet({ id: 'matter.cells', label: 'Cells', hint: 'the town that is alive', favicon: FAVICON, look: 'cells' }); // (#172: living tissue)
 const ATOMS = matterSheet({ id: 'matter.atoms', label: 'Atoms', hint: 'the deepest scale', favicon: FAVICON });
 
 export default eraTheme({
@@ -47,7 +47,7 @@ export default eraTheme({
   },
   eras: [ // (coarse to fine, zooming into matter: adding an era is a new sheet and a line here)
     { id: 'dust', sheet: DUST, hint: 'the coarsest scale' },
-    { id: 'cells', sheet: CELLS, hint: 'the living scale' },
+    { id: 'cells', sheet: CELLS, hint: 'the town that is alive' },
     { id: 'atoms', sheet: ATOMS, hint: 'the deepest scale' },
   ],
   defaultEra: 'dust',

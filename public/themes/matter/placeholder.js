@@ -11,6 +11,7 @@ import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js
 import { tickMote, drawMote, motePlaying, drawArrival, drawFloat, colourOf, bobOf, rgba } from './js/motes.js';
 import { makeMood } from './js/mood.js';
 import { makeGroups } from './js/groups.js';
+import { cellsLook } from './js/cells.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -254,17 +255,24 @@ function drawDecor(ctx, d, t) {
  * A placeholder sheet: the whole contract, the least drawing. id and label name the scale, hint its line in the
  * Options' Scale row, favicon the theme's mark (one for all three, until an era brings its own).
  */
-export function matterSheet({ id, label, hint, favicon }) {
+export function matterSheet({ id, label, hint, favicon, look = null }) {
   const fx = { level: 'full' }; // (this scale's Particles setting, put in by the theme's dress: matter.js)
-  const mood = makeMood(fx);
-  const groups = makeGroups(fx); // (an Area a nebula, groupmates threaded: js/groups.js) // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
+  const L = look === 'cells' ? cellsLook() : null; // (a scale's own look over Dust's: Cells, js/cells.js)
+  const mood = makeMood(fx, L?.mood);
+  const groups = makeGroups(fx, L?.groups); // (an Area a nebula, groupmates threaded: js/groups.js) // (the ground as air, the beam, the dust in it, the bloom: js/mood.js)
   return {
     fx,
     id,
     label,
     era: { label, hint },
     favicon,
-    words: {
+    words: L ? {
+      brand: 'Malkuth',
+      emptyTitle: 'The tissue is still',
+      canvasLabel: 'Isometric living tissue, agents as cells',
+      agent: 'cell',
+      standing: 'its cell stays where it was left',
+    } : {
       brand: 'Malkuth',
       emptyTitle: 'The field is still',
       canvasLabel: 'Isometric field of matter, agents adrift',
@@ -333,7 +341,7 @@ export function matterSheet({ id, label, hint, favicon }) {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
       building: {
         drawStation,
-        drawAgent: (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level, fx.level === 'off' ? 0 : mood.beamAt(x, y - 9)),
+        drawAgent: L ? (ctx, x, y, o) => L.drawAgent(ctx, x, y, o, fx.level) : (ctx, x, y, o) => drawAgent(ctx, x, y, o, fx.level, fx.level === 'off' ? 0 : mood.beamAt(x, y - 9)),
         drawFootprint: (ctx, x, y, o) => drawPool(ctx, x, y, o, fx.level),
         tick: (e, dt, o) => tickMote(e, dt, o, fx.level), // (each mote's effects, every frame: js/motes.js)
         playing: (e) => fx.level !== 'off' && motePlaying(e), // (sparks or dust still in the air: keep the frame going)
@@ -350,9 +358,9 @@ export function matterSheet({ id, label, hint, favicon }) {
       build: {},
       pulse: {},
       landmarks: {},
-      time: { drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); } }, // (the beam and its dust, the bloom)
+      time: { drawSky: L?.drawSky || drawSky, drawLight: mood.drawLight, drawLow: mood.drawLow, drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); } }, // (the beam and its dust, the bloom)
       cues: {},
-      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: mood.drawGround }, // (the ground: one dark medium, each lot a pool of light)
+      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: mood.drawGround, backdropKey: (w) => `${id}|${w.groundGen}` } /* (sky and ground keep still between layings: the world keeps them as one picture while the camera's still) */, // (the ground: one dark medium, each lot a pool of light)
       traffic: {},
       river: {},
       zoning: {},
