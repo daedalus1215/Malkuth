@@ -209,7 +209,7 @@ The title says ***n* picked out**.
 
 ### 5.7 Where it opens, and the keyboard
 
-- **A row in either list**, by right-click, or **Shift+F10 / the Menu key** on the selected chat's row.
+- **A row in either list** — and a row of the **Day tab's**, which is the only list an outpost's past sessions are in — by right-click, or **Shift+F10 / the Menu key** on the selected chat's row. A Day row whose session is done with opens the past session's menu, so its building can be taken down from there, whether or not the theme draws it (Matter keeps only each lot's latest three).
 - **A group's header**, by right-click, and on the header's own menu items (§5.5).
 - **A building on the map** (a subagent's copy counts) opens its chat's menu, the same as its row. A **hall, a landmark and empty ground** keep the lot's menu; the lot menu is unchanged ([#55](https://github.com/daedalus1215/Malkuth/issues/55)).
 - **Keyboard:** Shift+F10 or the Menu key opens the menu beside the selected chat's row; ↑↓ move, → opens a submenu and ← closes it, Enter runs, Esc closes, and a typed letter jumps to the next item starting with it. Any item the menu does that has a key shows that key.
@@ -477,11 +477,30 @@ The drag-a-row, double-click rename, ⧉ and × rows stay. The header click row 
 
 ### 11.2 The lot menu keeps every item
 
-The lot's menu is about the lot: **New agent here**, **Open terminal here**, **Move the hall** (the whole lot), **Rally point / Clear it**, **Clear lot**, **Join onto…**, its folders and joined lots, zone, power, landmarks where the theme has them, and the views. The chat menu's *Move its building* moves one chat's building (or ride), and the drag is the direct way; neither replaces *Move the hall*. *Join onto…* stays the only way a chat's lot changes, and grouping a drop on another building never moves the dragged chat to that lot.
+The lot's menu is about the lot: **New agent here**, **Open terminal here**, **Move the hall** (the whole lot), **Rally point / Clear it**, **Take down *n* rested buildings**, **Clear lot**, **Join onto…**, its folders and joined lots, zone, power, landmarks where the theme has them, and the views. The chat menu's *Move its building* moves one chat's building (or ride), and the drag is the direct way; neither replaces *Move the hall*. *Join onto…* stays the only way a chat's lot changes, and grouping a drop on another building never moves the dragged chat to that lot.
+
+*Take down n rested buildings* is the lot's own bulk take-down (§11.4): every building of a session done with that stands there, asked for at once. It counts them whole — not as the theme draws them, so a lot Matter shows three cells of still says how many really stand — and it never stops a live agent, so it is there on a lot a live agent is on, where *Clear lot* can't be.
 
 ### 11.3 The Build menu is unchanged
 
 The Build menu is only what you build that isn't a chat — the park's scenery and rides, a town's pieces. `B` opens and closes it, numbers pick, Esc closes.
+
+### 11.4 Lots picked out, and what a set of them can be cleared of
+
+**Picking lots out.** A drag box over the map picks out the lots its box covers (`world/drawing.js` `lotsInBox`), along with the chats in it; **Shift+click** a lot's ground adds it to the pick-out or takes it out again. A picked-out lot wears the same picked mark as a hall picked out by its own click. Picking a chat out, or picking a lot's hall, lets the pick-out go; so does *Clear selection*.
+
+**Their menu.** A right-click on any lot of the pick-out opens the set's menu. It takes precedence over a chat's menu there — a building of a session done with is what its actions act on, so a drag across a town (which picks its chats out too) still asks for its lots — unless the building under the pointer is a **live** chat that's picked out, whose *n picked out* menu is about the chats (§5.6). It says what the set holds — *n empty · m with k rested buildings · j with live agents* — and then:
+
+| Item | What it does |
+|---|---|
+| **Clear *n* empty lots** | the lots with no live agent and nothing standing, off the map (`/api/lots/clear`, one lot at a time). Greyed when there are none. |
+| **Take down *n* rested buildings** | every building of a session done with on the picked lots, taken down (`/api/sessions/demolish`). Their lots stay, and a live agent is never touched — so a lot a live agent is on, which can never be cleared, can still have its old buildings taken down. Greyed when nothing stands. |
+| **Force clear…** | the two together, on the lots that have no live agent: their rested buildings taken down, then the lots cleared. A lot with a live agent is skipped, and said so in the ask and the toast. |
+| **Clear selection** | lets the pick-out go, and changes nothing. |
+
+Each destructive one asks first, naming the lots (six, then *+n more*) and what goes; each toasts what it did, what it skipped and what failed. A session taken down stays in History and in the Day tab, and can still be resumed — nothing here deletes a conversation, and nothing here stops a live agent.
+
+**Counted whole, not as drawn.** What stands on a lot is read from the server's rested records as well as the map's (`public/app/bulk.js`): a theme that keeps only a few resting buildings a lot (Matter: each lot's latest three) draws just those, and the rail of boxes may be picking one box out, so the drawings alone would under-count — and a take-down asked of them would leave the rest standing.
 
 ## 12. Settings
 
