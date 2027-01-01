@@ -56,7 +56,7 @@ function lotCard(plot) {
     key: plot.key, name: plot.name, folder: tildify(plot.key), live: live.length,
     standing: plot.ents.filter((e) => e.gone == null && e.a?.rested).length, // (done with, their buildings standing)
     working, needs, asleep, idle: live.length - working - needs - asleep,
-    todayMs: info.todayMs, changed: info.changed,
+    todayMs: info.todayMs, changed: info.changed, cost: store.today?.costs?.[plot.key] || 0,
     lastSeen: store.lots.find((l) => l.cwd === plot.key)?.lastSeen || null, rally: !!world.rally[plot.key],
   };
 }
