@@ -14,7 +14,7 @@
 // - its life cycle: new, its electrons are captured — orbits growing out of the nucleus; gone, they fly off
 import { iso, TW, TH } from '../../../draw.js';
 import { HARNESS, BANDS } from './palette.js';
-import { drawMote, drawArrival, colourOf, bobOf, rgba } from './motes.js';
+import { drawMote, drawArrival, drawNucleus, colourOf, bobOf, rgba } from './motes.js';
 
 const TAU = Math.PI * 2;
 const BUSY = new Set(['thinking', 'tool', 'responding']);
@@ -219,18 +219,21 @@ export function atomsLook() {
     // the nucleus: a knot of nucleons in its state's colour, the brighter for being excited
     const nr = 4.2 * s;
     const ng = ctx.createRadialGradient(x, cy, 0, x, cy, nr * 1.6);
-    ng.addColorStop(0, rgba(col, 0.85));
-    ng.addColorStop(0.5, rgba(col, 0.4));
+    ng.addColorStop(0, rgba(col, 0.35)); // (a faint glow of its colour round it; the knot itself painted over, below)
+    ng.addColorStop(0.5, rgba(col, 0.15));
     ng.addColorStop(1, rgba(col, 0));
     ctx.globalAlpha = a0 * (ground ? 0.6 : 1);
     ctx.fillStyle = ng;
     ctx.beginPath();
     ctx.arc(x, cy, nr * 1.6, 0, TAU);
     ctx.fill();
+    const gd = ground ? 0.6 : 1;
+    drawNucleus(ctx, x, cy, nr * 1.05, col, gd); // (painted over the shells' light, not added to it: so it reads as its state's colour, #206)
+    ctx.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 6; i++) { // (its nucleons, jostling a little)
       const ang = seed + i * 1.05 + Math.sin(t * (busy ? 3 : 1) + i) * 0.15;
       const d = i ? nr * 0.45 : 0;
-      ctx.globalAlpha = a0 * 0.75 * (ground ? 0.6 : 1);
+      ctx.globalAlpha = a0 * 0.9 * gd;
       ctx.fillStyle = i % 2 ? rgba(col.map((c) => c + (255 - c) * 0.45), 1) : rgba(col.map((c) => c * 0.8), 1); // (nucleons: its state's colour, lighter and deeper — not white, which the bloom would take it all to)
       ctx.beginPath();
       ctx.arc(x + Math.cos(ang) * d, cy + Math.sin(ang) * d * 0.8, 1.5 * s, 0, TAU);

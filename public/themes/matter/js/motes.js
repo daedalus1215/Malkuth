@@ -351,3 +351,34 @@ export function drawFloat(ctx, p, k) {
   }
   ctx.restore();
 }
+
+/**
+ * A nucleus in its state's colour that reads as that colour (#206): painted over what's under it, not added to it.
+ * Cells and Atoms draw the rest of a mote as added light (membrane, halo, shells), and their state colour added on
+ * top came out white — cyan on coral, then the bloom. So a soft dark backing first, taking out the light piled up
+ * behind it, then the colour itself, a little under full so the bloom keeps its hue. r its radius; dim for sleepers.
+ */
+export function drawNucleus(ctx, x, y, r, col, dim = 1) {
+  const a0 = ctx.globalAlpha;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  const back = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.5);
+  back.addColorStop(0, `rgba(8,4,16,${(0.7 * dim).toFixed(3)})`);
+  back.addColorStop(1, 'rgba(8,4,16,0)');
+  ctx.globalAlpha = a0;
+  ctx.fillStyle = back;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.5, 0, TAU);
+  ctx.fill();
+  const lift = col.map((c) => c + (255 - c) * 0.3);
+  const deep = col.map((c) => c * 0.62);
+  const body = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+  body.addColorStop(0, rgba(lift, dim));
+  body.addColorStop(0.55, rgba(col.map((c) => c * 0.9), dim));
+  body.addColorStop(1, rgba(deep, 0.95 * dim));
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}

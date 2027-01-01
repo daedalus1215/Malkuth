@@ -11,7 +11,7 @@
 //   it breaks up (Dust's dispersing specks)
 import { iso, TW, TH } from '../../../draw.js';
 import { HARNESS, STATE, BANDS } from './palette.js';
-import { drawMote, drawArrival, colourOf, bobOf, rgba } from './motes.js';
+import { drawMote, drawArrival, drawNucleus, colourOf, bobOf, rgba } from './motes.js';
 
 const TAU = Math.PI * 2;
 const BUSY = new Set(['thinking', 'tool', 'responding']);
@@ -249,16 +249,8 @@ export function cellsLook() {
     const nx = x + Math.sin(t * 0.4 + seed) * rr * 0.1;
     const ny = cy + Math.cos(t * 0.33 + seed) * rr * 0.07;
     const nr = 4.4 * s * breath;
-    const nuc = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
-    nuc.addColorStop(0, `rgba(255,255,255,${(0.2 * dim).toFixed(3)})`); // (a pale nucleolus; the rest its state's colour)
-    nuc.addColorStop(0.18, rgba(col, dim));
-    nuc.addColorStop(0.7, rgba(col, 0.5 * dim));
-    nuc.addColorStop(1, rgba(col, 0));
     ctx.globalAlpha = a0;
-    ctx.fillStyle = nuc;
-    ctx.beginPath();
-    ctx.arc(nx, ny, nr, 0, TAU);
-    ctx.fill();
+    drawNucleus(ctx, nx, ny, nr * 0.85, col, dim); // (painted over the membrane's light, not added to it: so it reads as its state's colour, #206)
     ctx.globalAlpha = a0 * 0.4 * dim;
     ctx.strokeStyle = core;
     ctx.lineWidth = 0.8 * s;
