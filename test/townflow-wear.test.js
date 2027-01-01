@@ -73,15 +73,18 @@ test('the flow applies each sheet\'s keeps on wear (#181): one that sets none of
   assert.deepEqual([railKept(), supplyKept()], [true, false]);
 });
 
-test('City -> Western -> Matter: Western\'s dropped railway and supply don\'t carry into Matter (#181)', async () => {
+test('Matter keeps no railway or supply; City -> Matter -> City puts City\'s back (#181)', async () => {
   const { THEMES } = await import('../public/themes/index.js');
-  THEMES.city.setEra('western');
-  setTheme('city');
-  assert.equal(worn()?.id, 'city.western');
-  assert.deepEqual([railKept(), supplyKept()], [false, false], 'Western keeps neither');
-  setTheme('matter');
-  assert.ok(worn()?.id?.startsWith('matter.'), `a Matter scale worn (${worn()?.id})`);
-  assert.deepEqual([railKept(), supplyKept()], [true, true], 'Matter: its own keeps (none set: both, the default), not Western\'s');
   THEMES.city.setEra('modern');
   setTheme('city');
+  assert.deepEqual([railKept(), supplyKept()], [true, true], 'City keeps both');
+  for (const era of ['dust', 'cells', 'atoms']) {
+    THEMES.matter.setEra(era);
+    setTheme('matter');
+    assert.equal(worn()?.id, `matter.${era}`);
+    assert.deepEqual([railKept(), supplyKept()], [false, false], `${era}: neither`);
+  }
+  setTheme('city');
+  assert.deepEqual([railKept(), supplyKept()], [true, true], 'City\'s own, back');
+  THEMES.matter.setEra('dust');
 });
