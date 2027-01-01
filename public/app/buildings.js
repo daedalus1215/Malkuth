@@ -10,7 +10,7 @@ import { select } from './selection.js';
 import { chime, answer } from './notify.js';
 import { openLaunch } from './launch.js';
 import { renderParkPick, pickItem, renderTickets } from './parkitems.js';
-import { showLot, clearLot, terminalHere, filesHere } from './lots.js';
+import { showLot, clearLot, demolishResting, lotStatus, terminalHere, filesHere } from './lots.js';
 
 /** The build menu over the map (what you build that isn't a chat's: the park's, a town's), while it's open. */
 function renderBuildPick() {
@@ -30,6 +30,7 @@ function placePop(x, y) {
  */
 function selectLot(plot) {
   if (store.selected || store.group) select(null);
+  setPickedLots([]);
   store.lot = plot.key;
   world.pickOutLot(plot.key);
   if (getTheme().cues) chime('hall', null, plot.key);
@@ -41,20 +42,34 @@ function pickOutLot() {
   world.pickOutLot(null);
   showConsole();
 }
+/** Lots picked out by drag/shift-click (for bulk actions). */
+function setPickedLots(keys) {
+  const next = [...new Set((keys || []).filter((k) => world.plots.has(k)))];
+  store.pickedLots = next;
+  world.pickedLots = new Set(next);
+  world.wake?.();
+  showConsole();
+}
+function togglePickedLot(key) {
+  const now = store.pickedLots || [];
+  const has = now.includes(key);
+  setPickedLots(has ? now.filter((k) => k !== key) : [...now, key]);
+}
 /** A lot picked out by its hall, as its console shows it (console.js's showLot). */
 function lotCard(plot) {
   if (!plot) return null;
   // (its agents: not those done with, whose buildings only stand there)
-  const live = plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => lookup(e.id)).filter(Boolean);
+  const s = lotStatus(plot.key);
+  const live = s.live;
   const vs = (a) => (a.asleep ? 'asleep' : a.vs || a.state);
   const n = (f) => live.filter((a) => f(vs(a))).length;
-  const working = n((s) => BUSY.has(s));
-  const needs = n((s) => s === 'blocked' || s === 'done' || s === 'error');
-  const asleep = n((s) => s === 'asleep');
+  const working = n((x) => BUSY.has(x));
+  const needs = n((x) => x === 'blocked' || x === 'done' || x === 'error');
+  const asleep = n((x) => x === 'asleep');
   const info = world.lotInfo(plot.key);
   return {
     key: plot.key, name: plot.name, folder: tildify(plot.key), live: live.length,
-    standing: plot.ents.filter((e) => e.gone == null && e.a?.rested).length, // (done with, their buildings standing)
+    standing: s.standing.length, // (done with, their buildings standing — drawn or not)
     working, needs, asleep, idle: live.length - working - needs - asleep,
     todayMs: info.todayMs, changed: info.changed, cost: store.today?.costs?.[plot.key] || 0,
     lastSeen: store.lots.find((l) => l.cwd === plot.key)?.lastSeen || null, rally: !!world.rally[plot.key],
@@ -81,6 +96,7 @@ function lotCommand(key, cmd, { at = null } = {}) {
     world.startRally(key);
     toast('Click where new agents here should build · Esc or right-click to cancel');
   } else if (id === 'clear') { pickOutLot(); clearLot(key); }
+  else if (id === 'demolish') demolishResting([key]); // (its rested rides: taken down, the area stays)
   else if (id === 'more') { const [x, y] = at || [innerWidth / 2, innerHeight / 2]; showLot(plot, x, y); }
   else if (id === 'close') pickOutLot();
 }
@@ -94,4 +110,4 @@ function bindBuildPick() {
   });
 }
 
-export { renderBuildPick, placePop, selectLot, pickOutLot, lotCard, lotCommand, bindBuildPick };
+export { renderBuildPick, placePop, selectLot, pickOutLot, setPickedLots, togglePickedLot, lotCard, lotCommand, bindBuildPick };
