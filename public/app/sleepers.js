@@ -47,6 +47,7 @@ function onRested(list) {
   for (const r of store.rested) store.records.set(r.id, r);
   pushWorld();
   if (store.selected && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
+  render(); // (a lot's card, and its halls' counts, follow: a building taken down is one less standing)
 }
 
 /** Takes the building of a session done with down (the city's tower, the park's ride): it stays in History. */
