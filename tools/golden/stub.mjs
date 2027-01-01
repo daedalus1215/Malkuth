@@ -34,13 +34,14 @@ export function start(port = 0) {
   let withSupply = false;
   let withRailway = false;
   let withHistory = false; // (gamma and delta holding many older sessions: the history shots, #208)
+  let withPieces = false; // (Matter's pieces placed: the matter pieces shots, #210)
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     let m;
     if (p === '/api/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      res.write(`retry: 60000\n\n${events(zones, { area: withArea, supply: withSupply, railway: withRailway, history: withHistory }).map(([k, v]) => `event: ${k}\ndata: ${JSON.stringify(v)}\n\n`).join('')}event: golden-ready\ndata: {}\n\n`); // (the last: the page's stream is loaded once it's heard, freeze.mjs)
+      res.write(`retry: 60000\n\n${events(zones, { area: withArea, supply: withSupply, railway: withRailway, history: withHistory, pieces: withPieces }).map(([k, v]) => `event: ${k}\ndata: ${JSON.stringify(v)}\n\n`).join('')}event: golden-ready\ndata: {}\n\n`); // (the last: the page's stream is loaded once it's heard, freeze.mjs)
       streams.add(res);
       req.on('close', () => streams.delete(res));
       return;
@@ -69,6 +70,7 @@ export function start(port = 0) {
     supply: (on) => { withSupply = !!on; },
     railway: (on) => { withRailway = !!on; },
     history: (on) => { withHistory = !!on; },
+    pieces: (on) => { withPieces = !!on; },
     close: () => new Promise((r) => { for (const s of streams) s.destroy(); server.close(r); }),
   })));
 }

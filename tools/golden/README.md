@@ -36,10 +36,14 @@ its own commit, before relying on it.
 
 ## Matter
 
-Matter's shots (`matter-*`: each scale fitted, close and with an Area, and Dust far out) are drawn in software like
-the rest, so its *Particles: Auto* setting picks Light: no bloom, fewer particles. The Full look with a GPU isn't
-covered here. The motes move (roam's flocking), but on the frozen clock and seeded random numbers, so they land in
-the same place every run. Matter has no cue log yet: its scales have no sounds.
+Matter's shots (`matter-*`): each scale fitted, close, with an Area and with its four pieces placed (Dust's kinds,
+which each scale draws as its own counterpart on the same squares), Dust far out, and `matter-glide`: the change from
+Dust to Cells caught halfway (0.8 s of its 1.6 s), motes morphing and the two mediums crossing. The motes move (roam's
+flocking), but on the frozen clock and seeded random numbers, so they land in the same place every run.
+
+They're drawn in software like the rest, so *Particles: Auto* picks **Light** on purpose: no bloom, fewer particles.
+The Full look needs a GPU, and a GPU's pixels differ from one machine and driver to the next, so it isn't covered
+here: check it by eye.
 
 ## When a pure move drifts
 
