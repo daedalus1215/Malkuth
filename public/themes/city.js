@@ -34,13 +34,11 @@ import { decorAt, drawDecor as decor, drawLamp as lamp, drawCenter } from './cit
 import { drawBuilding as drawHQ, drawPlotShadow as hqShadow, drawSign, LADDER } from './city/js/tower.js';
 import { stationAt, stationDepth, drawStation, drawTowerShadows, drawAgent, drawFootprint, noCutout, particle, drawOverlay, drawRings, layoutOverlays,
   drawFlag, changeLook, lookHas, blockClear, lookOf, agentSiteAt, moveAgent, agentFootprint, agentPlaceOf, restoreAgentPlace, agentFreeOf, clearFreePlace } from './city/js/skyline.js';
-import { hearPower, powered, powerSays, REACHES } from './city/js/power.js';
+import { hearPower, powered, powerSays } from './city/js/power.js';
 import { ZONES, zoneOf, chooseZone } from './city/js/zones.js';
 import { useItems } from '../townflow/index.js';
 import { eraTheme } from './eras.js';
 import { useRoster } from '../townflow/traffic.js';
-import { keepRailway } from '../townflow/rail.js';
-import { keepSupply } from '../townflow/power.js';
 import { drawWorksOffice, drawWorksOfficeShadow, isWorks } from './city/js/works.js';
 import { adoptItems, syncItems, tickets, catalog, cantBuild, siteAt, placeItem, turnItem, removeItem, itemInfo,
   turns, showItems, underItem, builtItems, drawGhost, hear, layItems, laysItem, removeItems, walkwayOf, groundItem, cellInfo, zoneCell, KINDS,
@@ -92,7 +90,7 @@ const SHEET = {
   defaultBand: '#f6c343',
   ground: GROUND,
   roofColor: (hue) => [hue, 55, 50],
-  keeps: { railway: true, supply: true }, // (Town flow's two optional features: City keeps both)
+  keeps: { railway: true, supply: true }, // (Town flow's optional features: City keeps the railway and the supply, no seasons; the flow sets them on wear)
   ladder: LADDER, // (its towers' storeys, a curve: tower.js; the news ticker tells of them)
   roster: ROSTER, // (its traffic: traffic.js)
   kinds: KINDS, // (what you build: the middle of every counterpart table, so it has none of its own)
@@ -100,11 +98,9 @@ const SHEET = {
   mapKey: MAP_KEY, // (each signal on the map and what it means, Shift+K: key.js; a sheet on City's hooks spreads it)
   voices: VOICES, // (by the flow's cue names: sound.js)
   ambience: AMBIENCE, // (none)
-  /** Each time it's put on: its roster, and what it keeps. */
+  /** Each time it's put on: its roster, look and art (what it keeps, Town flow sets: townflow/index.js wear). */
   wear() {
     useRoster(ROSTER);
-    keepRailway(this.keeps.railway); // (this: the sheet being worn, City's or one built on it)
-    keepSupply(this.keeps.supply, REACHES);
     useLook(LOOK); // (City's night and sky: a sheet on City's hooks puts on its own after)
     setMaterials(); // (Field guide's materials as named: a palette remaps them)
     useBridges(); // (City's truss bridges and cargo boats: a sheet on City's river puts on its own after)

@@ -60,3 +60,28 @@ test('City -> Park -> City: no stale caches, City\'s settings back on, the town 
   trafficItems(1);
   assert.ok(TRAFFIC.cars.length > 0, 'and runs again as on a fresh page');
 });
+
+test('the flow applies each sheet\'s keeps on wear (#181): one that sets none of its own leaves none of the last behind', async () => {
+  const { wear } = await import('../public/townflow/index.js');
+  wear({ id: 'a', keeps: { railway: false, supply: false } });
+  assert.equal(railKept(), false, 'keeps.railway false: no railway');
+  assert.equal(supplyKept(), false, 'keeps.supply false: no supply');
+  wear({ id: 'b', wear() {} }); // (a sheet whose own wear says nothing of its keeps, as Matter's doesn't)
+  assert.equal(railKept(), true, 'no keeps: a railway, as City\'s rule has it (true unless false)');
+  assert.equal(supplyKept(), true, 'and a supply network');
+  wear({ id: 'c', keeps: { railway: true, supply: false } });
+  assert.deepEqual([railKept(), supplyKept()], [true, false]);
+});
+
+test('City -> Western -> Matter: Western\'s dropped railway and supply don\'t carry into Matter (#181)', async () => {
+  const { THEMES } = await import('../public/themes/index.js');
+  THEMES.city.setEra('western');
+  setTheme('city');
+  assert.equal(worn()?.id, 'city.western');
+  assert.deepEqual([railKept(), supplyKept()], [false, false], 'Western keeps neither');
+  setTheme('matter');
+  assert.ok(worn()?.id?.startsWith('matter.'), `a Matter scale worn (${worn()?.id})`);
+  assert.deepEqual([railKept(), supplyKept()], [true, true], 'Matter: its own keeps (none set: both, the default), not Western\'s');
+  THEMES.city.setEra('modern');
+  setTheme('city');
+});
