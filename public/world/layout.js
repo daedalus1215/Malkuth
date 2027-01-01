@@ -167,6 +167,10 @@ const layout = {
         for (let x = p.ox + 5; x < p.ox + 5 + 3 * (p.rows || 1); x++) {
           for (let y = p.oy; y < p.oy + 2 * (p.cols || 1) + 1; y++) set(x, y, 'deck');
         }
+        // (rows of desks past its lot, a lot with many sessions: the map reaches to them, as to a theme's own stations —
+        // else they stand off the ground, and a sheet whose motes roam (Matter) finds them pinned to the map's rim)
+        maxX = Math.max(maxX, p.ox + 5 + 3 * (p.rows || 1) + 1);
+        maxY = Math.max(maxY, p.oy + 2 * (p.cols || 1) + 2);
       }
       lamps.push({ gx: p.ox + 0.4, gy: p.oy + PLOT - 0.4 }, { gx: p.ox + PLOT - 0.4, gy: p.oy + 0.4 }, { gx: p.ox + PLOT - 0.4, gy: p.oy + PLOT - 0.4 });
     }
