@@ -67,6 +67,7 @@ const store = {
   alerts: readAlerts(load('malkuth.alerts', [])), // (§10: last 8 pinged, kind + time, persisted) Space goes back through them
   drag: load('malkuth.drag', 'select'), // a left drag on the map: a box to pick agents out, or moving the map
   promptDays: loadPromptDays(),
+  dayBy: load('malkuth.dayBy', 'project') === 'group' ? 'group' : 'project', // the Day tab's cut: project | group
   savedOrder: loadSavedOrder(), // the Saved tab's order: used | name | newest // the prompt history popover's day headers: on | off
   groupsOnMap: load('malkuth.groupsOnMap', 'always') === 'selected' ? 'selected' : 'always', // groups' flags on the map: always, or only the selected chat's group's
   season: load('malkuth.season', 'calendar'), // by the calendar (winter from December through February: snow on the ground, trees and rocks; the park has spring and autumn too), or one season always

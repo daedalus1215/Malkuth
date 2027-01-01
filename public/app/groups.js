@@ -14,6 +14,7 @@ import { pins, openPin, unpin, setSeq, toast } from './panels.js';
 import { flatten } from './dock.js';
 import { render, pickOut, picked, updateInsets } from './chrome.js';
 import { pruneFolds } from './sections.js';
+import { loadDay } from './sleepers.js';
 
 const WORST = { blocked: 'needs you', error: 'error', tool: 'busy', idle: 'idle' };
 
@@ -140,6 +141,9 @@ function onGroups(list) {
   const goneHistory = pruneFolds(store.folds, 'history', 'group', keep);
   if (goneAgents || goneHistory) save('malkuth.folds', store.folds);
   render();
+  // (the Day read stamps each session's group when it fetches; Week has no sessions to re-cut live, so a group
+  // change while the Day tab is up reads the day again — its 120s poll would catch up eventually either way)
+  if (store.rtab === 'day') loadDay();
 }
 
 async function send(body) {

@@ -288,10 +288,17 @@ function bindSleepers() {
     if (row) select(row.dataset.id === store.selected ? null : row.dataset.id);
   });
 
-  // the Day tab: one day's sessions per project (or a week of agent time), and an agent that drafts notes from a day
+  // the Day tab: one day's sessions per project or per group (or a week of agent time, cut the same way), and an
+  // agent that drafts notes from a day
   store.dayMode = load('malkuth.dayMode', 'day') === 'week' ? 'week' : 'day';
   for (const b of document.querySelectorAll('.d-mode [data-dmode]')) b.addEventListener('click', () => setDayMode(b.dataset.dmode));
   showDayMode(store.dayMode);
+  $('#d-by').value = store.dayBy;
+  $('#d-by').addEventListener('change', (e) => {
+    store.dayBy = e.target.value === 'group' ? 'group' : 'project';
+    save('malkuth.dayBy', store.dayBy);
+    render(); // (the day already read cuts both ways; no need to read it again)
+  });
   $('#d-prev').addEventListener('click', () => shownDate() && setDay(shiftDay(shownDate(), -step())));
   $('#d-next').addEventListener('click', () => shownDate() && setDay(shiftDay(shownDate(), step())));
   $('#d-date').addEventListener('change', (e) => e.target.value && setDay(e.target.value));
@@ -315,4 +322,4 @@ function bindSleepers() {
   });
 }
 
-export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, rollbackOne, dismiss, demolish, setRosterTab, bindSleepers };
+export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, rollbackOne, dismiss, demolish, setRosterTab, bindSleepers, loadDay };

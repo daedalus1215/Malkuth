@@ -204,6 +204,30 @@ test('summarizeWeek: per-project totals and per-day columns', () => {
   assert.deepEqual(w.totals.days, { '2026-11-02': 60 * MIN, '2026-11-03': 130 * MIN });
 });
 
+test('summarizeWeek: the same time cut by group — wall merged within a day, the ungrouped bucketed, totals.groups named only', () => {
+  const h = (n) => n * 60 * MIN;
+  const d1 = day.summarizeDay('2026-11-02', [
+    { key: 'a', cwd: '/p/x', project: 'x', group: 'Launch', groupHue: 270, first: 0, last: 1, activeMs: 60 * MIN, spans: [[h(9), h(10)]], turns: [] },
+    { key: 'b', cwd: '/p/y', project: 'y', group: 'Launch', groupHue: 270, first: 0, last: 1, activeMs: 30 * MIN, spans: [[h(9.5), h(10)]], turns: [] }, // in parallel with a: wall counts it once
+    { key: 'c', cwd: '/p/y', project: 'y', first: 0, last: 1, activeMs: 45 * MIN, spans: [[h(13), h(13.75)]], turns: [] },
+  ]);
+  const d2 = day.summarizeDay('2026-11-03', [
+    { key: 'a', cwd: '/p/x', project: 'x', group: 'Launch', groupHue: 270, first: 0, last: 1, activeMs: 10 * MIN, spans: [[h(9), h(9) + 10 * MIN]], turns: [] },
+  ]);
+  const w = day.summarizeWeek(['2026-11-02', '2026-11-03'], [d1, d2]);
+  assert.deepEqual(w.groups.map((g) => [g.group, g.hue, g.agentMs / MIN, g.wallMs / MIN, g.sessions]),
+    [['Launch', 270, 100, 70, 3], ['', null, 45, 45, 1]]);
+  assert.deepEqual(w.groups[0].days, { '2026-11-02': 90 * MIN, '2026-11-03': 10 * MIN });
+  assert.equal(w.totals.groups, 1, 'the ungrouped bucket is not a group');
+  assert.equal(w.groups.reduce((n, g) => n + g.agentMs, 0), w.totals.agentMs, 'the buckets add up to the total');
+
+  const none = day.summarizeWeek(['2026-11-02'], [day.summarizeDay('2026-11-02', [
+    { key: 'a', cwd: '/p/x', project: 'x', first: 0, last: 1, activeMs: MIN, spans: [[0, MIN]], turns: [] },
+  ])]);
+  assert.equal(none.totals.groups, 0, 'a week with no named groups counts none');
+  assert.deepEqual(none.groups.map((g) => g.group), ['']);
+});
+
 test('rangeDates and datesBetween: consecutive days, across a year end', () => {
   assert.deepEqual(day.rangeDates('2026-11-03', 3), ['2026-11-01', '2026-11-02', '2026-11-03']);
   assert.deepEqual(day.rangeDates('2027-01-01', 3), ['2026-12-30', '2026-12-31', '2027-01-01']);
@@ -264,6 +288,13 @@ test('metricsSession: prompts, tools, actions and links survive; reply texts do 
   assert.equal(s.reply, undefined);
   assert.equal(s.outcome, 'asked', '§11: the outcome crosses boxes with the metrics');
   assert.equal(s.question, 'Which port?');
+});
+
+test('slimSession: the group and its hue (0 included) cross boxes with the week', () => {
+  const s = day.slimSession({ key: 'a', cwd: '/p/x', project: 'x', group: 'Launch', groupHue: 0, first: 0, last: 1, activeMs: 5, spans: [[0, 5]], turns: [{ t: 0, prompt: 'go', reply: 'done' }] });
+  assert.equal(s.group, 'Launch');
+  assert.equal(s.groupHue, 0);
+  assert.equal(day.slimSession({ key: 'a', turns: [] }).group, undefined, 'no group: nothing stamped');
 });
 
 test('workSince: the prompts and tool calls of the saved days from a date on, and today\'s', () => {
