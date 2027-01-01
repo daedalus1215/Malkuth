@@ -250,10 +250,9 @@ export function dayRecord(s) {
   };
 }
 
-/** Wall time of a bucket of day sessions: their working spans merged (overlap counted once); summed active time where a session has no spans. */
+/** Wall time of a bucket of day sessions: their working spans merged (overlap counted once) — a session with no spans adds nothing, as the server's per-project wall does. */
 function wallOf(list) {
   const spans = list.flatMap((s) => s.spans || []);
-  if (!spans.length) return list.reduce((n, s) => n + (s.activeMs || 0), 0);
   const merged = [];
   for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
     const last = merged[merged.length - 1];
@@ -273,7 +272,7 @@ export function dayGroups(day, groups = []) {
   for (const s of day.sessions || []) {
     const g = s.key ? groups.find((x) => x.members?.includes(s.key)) : null;
     const name = g?.name || s.group || '';
-    const hue = g?.hue ?? s.groupHue ?? null;
+    const hue = g ? (g.hue ?? null) : (s.groupHue ?? null); // (a live group with no hue does not borrow the stamp's: it may be its previous group's)
     const b = by.get(name) || { group: name, hue, agentMs: 0, wallMs: 0, sessions: [] };
     b.agentMs += s.activeMs || 0;
     b.sessions.push(s);
@@ -293,7 +292,7 @@ export function renderDay(el, sumEl, day, selected, now, { by = 'project', group
   const t = day.totals;
   const grouped = by === 'group';
   const sections = grouped ? dayGroups(day, groups) : day.projects;
-  const count = grouped ? sections.length : t.projects;
+  const count = grouped ? sections.filter((x) => x.group).length : t.projects; // (named groups only: the ungrouped bucket is not a group)
   sumEl.innerHTML = t.sessions
     ? `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${count} ${grouped ? 'group' : 'project'}${count === 1 ? '' : 's'}`
     : '';
@@ -329,7 +328,7 @@ export function renderWeek(el, sumEl, week, { by = 'project' } = {}) {
   const t = week.totals;
   const grouped = by === 'group';
   const rows = grouped ? (week.groups || []) : week.projects;
-  const count = grouped ? (t.groups ?? rows.length) : t.projects;
+  const count = grouped ? rows.filter((p) => p.group).length : t.projects; // (named groups only, as in the Day list)
   sumEl.innerHTML = `${esc(shortDay(week.start))} – ${esc(shortDay(week.end))}<br>`
     + `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${count} ${grouped ? 'group' : 'project'}${count === 1 ? '' : 's'}`;
   if (!t.sessions) { el.innerHTML = '<li class="empty">No agent sessions that week.</li>'; return; }

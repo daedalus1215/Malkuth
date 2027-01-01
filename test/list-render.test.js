@@ -1,7 +1,7 @@
 // Drawing a list cut into sections (public/panel.js): the one header shape, the rows under it, and a History row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headHtml, renderSections, historyRow, filterRows, rowHtml, renderDay } from '../public/panel.js';
+import { headHtml, renderSections, historyRow, filterRows, rowHtml, renderDay, renderWeek, dayGroups } from '../public/panel.js';
 import { agentSections, historySections, layout } from '../public/app/sections.js';
 
 const agent = (id, o = {}) => ({ id, key: `claude:${id}`, harness: 'claude', vs: 'idle', name: id, project: 'web', ...o });
@@ -86,6 +86,70 @@ test('a Day row carries its session outcome tag (§11), or running for a live on
   assert.match(body.innerHTML, /<span class="oc"[^>]*title="Which port\?">asked you<\/span>/);
   assert.match(body.innerHTML, /<span class="live-tag">running<\/span>/);
   assert.doesNotMatch(body.innerHTML, />finished</);
+});
+
+test('a Day cut by group: buckets by group (busiest first), wall merged, the ungrouped together, named groups counted', () => {
+  const t0 = new Date(2026, 11, 16, 9).getTime();
+  const MIN = 60e3;
+  const sess = (key, o = {}) => ({
+    key, harness: 'claude', cwd: '/p/web', project: 'web', name: key,
+    first: t0, last: t0 + 60 * MIN, activeMs: 10 * MIN, turns: [{ t: t0, prompt: 'go', reply: 'done' }], ...o,
+  });
+  const day = {
+    totals: { sessions: 3, projects: 1, agentMs: 50 * MIN, wallMs: 45 * MIN },
+    projects: [{ cwd: '/p/web', project: 'web', agentMs: 50 * MIN, wallMs: 45 * MIN, sessions: ['k1', 'k2', 'k3'] }],
+    sessions: [
+      sess('k1', { group: 'Launch', groupHue: 270, spans: [[t0, t0 + 10 * MIN]] }),
+      sess('k2', { group: 'Launch', groupHue: 270, spans: [[t0 + 5 * MIN, t0 + 15 * MIN]], activeMs: 10 * MIN, first: t0 + 5 * MIN }),
+      sess('k3', { activeMs: 30 * MIN }), // ungrouped and spanless: wall 0, as the server's per-project wall counts it
+    ],
+  };
+  assert.deepEqual(dayGroups(day, []).map((b) => [b.group, b.hue, b.agentMs / MIN, b.wallMs / MIN, b.sessions.map((s) => s.key)]),
+    [['', null, 30, 0, ['k3']], ['Launch', 270, 20, 15, ['k1', 'k2']]]);
+
+  const body = el(); const sum = el();
+  renderDay(body, sum, day, null, t0 + 3600e3, { by: 'group', groups: [] });
+  assert.match(sum.innerHTML, /1 group$/, 'only the named group counts, not the ungrouped bucket');
+  assert.match(body.innerHTML, /<li class="section" title="Group: Launch"><span><span class="cm-hue" style="--gh:270"><\/span>Launch<\/span>/);
+  assert.match(body.innerHTML, /<li class="section" title="Not in a group">/);
+  assert.ok(body.innerHTML.indexOf('Not in a group') < body.innerHTML.indexOf('Launch'), 'busiest bucket first');
+
+  const solo = { ...day, totals: { ...day.totals, sessions: 1 }, sessions: [day.sessions[2]] };
+  const soloBody = el(); const soloSum = el();
+  renderDay(soloBody, soloSum, solo, null, t0 + 3600e3, { by: 'group', groups: [] });
+  assert.match(soloSum.innerHTML, /0 groups$/, 'an ungrouped-only day has no groups to count');
+});
+
+test('a Day cut by group: the live group wins over the day stamp — name and hue alike', () => {
+  const t0 = new Date(2026, 11, 16, 9).getTime();
+  const s = { key: 'k1', harness: 'claude', cwd: '/p/web', project: 'web', name: 'One', group: 'Old name', groupHue: 270, first: t0, last: t0 + 600e3, activeMs: 600e3, spans: [[t0, t0 + 600e3]], turns: [{ t: t0, prompt: 'go' }] };
+  const day = { sessions: [s] };
+  assert.deepEqual(dayGroups(day, [{ id: 'g', name: 'Renamed', members: ['k1'] }]).map((b) => [b.group, b.hue]),
+    [['Renamed', null]], 'a live group with no hue does not borrow its previous group\'s');
+  assert.deepEqual(dayGroups(day, [{ id: 'g', name: 'Renamed', hue: 35, members: ['k1'] }]).map((b) => [b.group, b.hue]),
+    [['Renamed', 35]]);
+  assert.deepEqual(dayGroups(day, []).map((b) => [b.group, b.hue]), [['Old name', 270]], 'no live group: the stamp stands');
+});
+
+test('a Week cut by group: All groups, a row per group (the ungrouped included), named groups counted', () => {
+  const MIN = 60e3;
+  const week = {
+    start: '2026-12-14', end: '2026-12-20', today: '2026-12-16',
+    dates: ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'],
+    totals: { agentMs: 90 * MIN, wallMs: 80 * MIN, sessions: 3, projects: 2, groups: 1, days: { '2026-12-16': 90 * MIN } },
+    projects: [],
+    groups: [
+      { group: 'Launch', hue: 270, agentMs: 60 * MIN, wallMs: 50 * MIN, sessions: 2, days: { '2026-12-16': 60 * MIN } },
+      { group: '', hue: null, agentMs: 30 * MIN, wallMs: 30 * MIN, sessions: 1, days: { '2026-12-16': 30 * MIN } },
+    ],
+  };
+  const body = el(); const sum = el();
+  renderWeek(body, sum, week, { by: 'group' });
+  assert.match(sum.innerHTML, /1 group$/, 'the ungrouped row is not counted as a group');
+  assert.match(body.innerHTML, /All groups/);
+  assert.match(body.innerHTML, /<span class="w-name"><span class="cm-hue" style="--gh:270"><\/span>Launch<\/span>/);
+  assert.match(body.innerHTML, /<span class="w-name">Not in a group<\/span>/);
+  assert.doesNotMatch(body.innerHTML, /All projects/);
 });
 
 test('the filter narrows on what a row shows', () => {

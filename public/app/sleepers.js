@@ -293,7 +293,6 @@ function bindSleepers() {
   store.dayMode = load('malkuth.dayMode', 'day') === 'week' ? 'week' : 'day';
   for (const b of document.querySelectorAll('.d-mode [data-dmode]')) b.addEventListener('click', () => setDayMode(b.dataset.dmode));
   showDayMode(store.dayMode);
-  if (store.dayBy !== 'group' && store.dayBy !== 'project') store.dayBy = load('malkuth.dayBy', 'project') === 'group' ? 'group' : 'project';
   $('#d-by').value = store.dayBy;
   $('#d-by').addEventListener('change', (e) => {
     store.dayBy = e.target.value === 'group' ? 'group' : 'project';
@@ -323,4 +322,4 @@ function bindSleepers() {
   });
 }
 
-export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, rollbackOne, dismiss, demolish, setRosterTab, bindSleepers };
+export { onSleepers, onRested, renderBanner, resumeHere, resumeOne, forkOne, rollbackOne, dismiss, demolish, setRosterTab, bindSleepers, loadDay };
