@@ -229,11 +229,12 @@ try {
     if (c.diff) fs.writeFileSync(path.join(OUT, `${s.name}.diff.png`), encode(c.diff));
     failed.push(c.size ? `${s.name}: ${c.pixels} pixels differ, in [${c.box.join(', ')}] (see ${path.join(OUT, s.name)}.diff.png)` : `${s.name}: a different size`);
   }
-  // the cue logs: City's (as it always was: cues), and each of Japan's eras' (spec §5.7: each era's recorded as its baseline)
+  // the cue logs: City's (as it always was: cues), each of Japan's eras' (spec §5.7: each era's recorded as its baseline), and Matter's scales'
   for (const [name, query, logName, isolated] of [['cues', '?theme=city', 'city-cues.log'], ['city-roman-cues', '?theme=city&era=roman', 'city-roman-cues.log', true],
     ['city-western-cues', '?theme=city&era=western', 'city-western-cues.log', true],
     ['japan-edo-cues', '?theme=japan&era=edo', 'japan-edo-cues.log'], ['japan-sengoku-cues', '?theme=japan&era=sengoku', 'japan-sengoku-cues.log'],
-    ['asia-meiji-cues', '?theme=asia&era=meiji', 'asia-meiji-cues.log']]) {
+    ['asia-meiji-cues', '?theme=asia&era=meiji', 'asia-meiji-cues.log'],
+    ...['dust', 'cells', 'atoms'].map((s) => [`matter-${s}-cues`, `?theme=matter&era=${s}`, `matter-${s}-cues.log`, true])]) { // (Matter's scales: each its own texture, #205)
     if (only && !only.has(name)) continue;
     stub.zone(null);
     stub.area(false);
