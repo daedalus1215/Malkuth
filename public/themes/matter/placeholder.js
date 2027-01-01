@@ -17,6 +17,7 @@ import { register, blend, morph, wear, gliding } from './js/glide.js';
 import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
 import { siteAt } from './js/site.js';
 import { makeCore } from './js/core.js';
+import { VOICES } from './js/sound.js';
 import { ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
@@ -403,7 +404,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       { key: 'circulation', label: 'Circulation', hint: "how fast a lot's motes go round each other", range: [0, 3, 0.1], default: 1 },
     ],
     roofColor: (hue) => [hue, 60, 62],
-    voices: {}, // (silent, until an era's build brings its voices)
+    voices: VOICES[scale] || {}, // (its four status cues, in its scale's texture: js/sound.js, #205)
     ambience: [],
     features: {
       // the agent's mote, at its anchor: a sprite of light, no ink round it
