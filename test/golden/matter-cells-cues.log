@@ -1,0 +1,252 @@
+## a new agent starts thinking
+2 new gain#2
+2 gain#2->destination#1
+2 gain#2.gain=0.9
+cue start {"key":null}
+2 new gain#3
+2 gain#3.gain=0.213
+2 gain#3->gain#2
+2 new biquadfilter#4
+2 biquadfilter#4.type=lowpass
+2 biquadfilter#4.frequency=2200
+2 biquadfilter#4.Q=0.7
+2 biquadfilter#4.gain=0
+2 biquadfilter#4->gain#3
+2 new gain#5
+2 gain#5.gain.setValueAtTime(0,2)
+2 gain#5.gain.linearRampToValueAtTime(0.35,2.02)
+2 gain#5.gain.exponentialRampToValueAtTime(0.0001,2.2)
+2 gain#5->biquadfilter#4
+2 new oscillator#6
+2 oscillator#6.type=sine
+2 oscillator#6.frequency.setValueAtTime(261.6256,2)
+2 oscillator#6->gain#5
+2 oscillator#6.start(2)
+2 oscillator#6.stop(2.25)
+2 oscillator#6.frequency.exponentialRampToValueAtTime(392.4383,2.2)
+2 new gain#7
+2 gain#7.gain.setValueAtTime(0,2.14)
+2 gain#7.gain.linearRampToValueAtTime(0.35,2.16)
+2 gain#7.gain.exponentialRampToValueAtTime(0.0001,2.4)
+2 gain#7->biquadfilter#4
+2 new oscillator#8
+2 oscillator#8.type=sine
+2 oscillator#8.frequency.setValueAtTime(391.9954,2.14)
+2 oscillator#8->gain#7
+2 oscillator#8.start(2.14)
+2 oscillator#8.stop(2.45)
+2 oscillator#8.frequency.exponentialRampToValueAtTime(587.9932,2.4)
+## it runs a tool
+## it needs you
+22.0001 gain#2.gain=0.9
+cue blocked {"key":null}
+22.0001 new gain#9
+22.0001 gain#9.gain=0.125
+22.0001 gain#9->gain#2
+22.0001 new biquadfilter#10
+22.0001 biquadfilter#10.type=lowpass
+22.0001 biquadfilter#10.frequency=1800
+22.0001 biquadfilter#10.Q=0.7
+22.0001 biquadfilter#10.gain=0
+22.0001 biquadfilter#10->gain#9
+22.0001 new gain#11
+22.0001 gain#11.gain.setValueAtTime(0,22.0001)
+22.0001 gain#11.gain.linearRampToValueAtTime(0.5,22.0201)
+22.0001 gain#11.gain.exponentialRampToValueAtTime(0.0001,22.2201)
+22.0001 gain#11->biquadfilter#10
+22.0001 new oscillator#12
+22.0001 oscillator#12.type=sine
+22.0001 oscillator#12.frequency.setValueAtTime(330,22.0001)
+22.0001 oscillator#12->gain#11
+22.0001 oscillator#12.start(22.0001)
+22.0001 oscillator#12.stop(22.2701)
+22.0001 oscillator#12.frequency.exponentialRampToValueAtTime(217.8,22.2201)
+22.0001 new gain#13
+22.0001 gain#13.gain.setValueAtTime(0,22.0001)
+22.0001 gain#13.gain.linearRampToValueAtTime(0.09,22.0101)
+22.0001 gain#13.gain.exponentialRampToValueAtTime(0.0001,22.0601)
+22.0001 gain#13->biquadfilter#10
+22.0001 new biquadfilter#14
+22.0001 biquadfilter#14.type=lowpass
+22.0001 biquadfilter#14.frequency=500
+22.0001 biquadfilter#14.Q=0.7
+22.0001 biquadfilter#14.gain=0
+22.0001 biquadfilter#14->gain#13
+22.0001 new buffer#1(1,96000)
+22.0001 new buffersource#15
+22.0001 buffersource#15.buffer=buffer#1
+22.0001 buffersource#15.start(22.0001,0.14)
+22.0001 buffersource#15.stop(22.1301)
+22.0001 buffersource#15->biquadfilter#14
+22.0001 new gain#16
+22.0001 gain#16.gain.setValueAtTime(0,22.1701)
+22.0001 gain#16.gain.linearRampToValueAtTime(0.42,22.1901)
+22.0001 gain#16.gain.exponentialRampToValueAtTime(0.0001,22.3901)
+22.0001 gain#16->biquadfilter#10
+22.0001 new oscillator#17
+22.0001 oscillator#17.type=sine
+22.0001 oscillator#17.frequency.setValueAtTime(330,22.1701)
+22.0001 oscillator#17->gain#16
+22.0001 oscillator#17.start(22.1701)
+22.0001 oscillator#17.stop(22.4401)
+22.0001 oscillator#17.frequency.exponentialRampToValueAtTime(217.8,22.3901)
+22.0001 new gain#18
+22.0001 gain#18.gain.setValueAtTime(0,22.1701)
+22.0001 gain#18.gain.linearRampToValueAtTime(0.0756,22.1801)
+22.0001 gain#18.gain.exponentialRampToValueAtTime(0.0001,22.2301)
+22.0001 gain#18->biquadfilter#10
+22.0001 new biquadfilter#19
+22.0001 biquadfilter#19.type=lowpass
+22.0001 biquadfilter#19.frequency=500
+22.0001 biquadfilter#19.Q=0.7
+22.0001 biquadfilter#19.gain=0
+22.0001 biquadfilter#19->gain#18
+22.0001 new buffersource#20
+22.0001 buffersource#20.buffer=buffer#1
+22.0001 buffersource#20.start(22.1701,0.2029)
+22.0001 buffersource#20.stop(22.3001)
+22.0001 buffersource#20->biquadfilter#19
+## it runs a tool again
+## it errors
+42.0002 gain#2.gain=0.9
+cue error {"key":null}
+42.0002 new gain#21
+42.0002 gain#21.gain=0.064
+42.0002 gain#21->gain#2
+42.0002 new biquadfilter#22
+42.0002 biquadfilter#22.type=lowpass
+42.0002 biquadfilter#22.frequency=900
+42.0002 biquadfilter#22.Q=1.2
+42.0002 biquadfilter#22.gain=0
+42.0002 biquadfilter#22->gain#21
+42.0002 new oscillator#23
+42.0002 oscillator#23.type=sine
+42.0002 oscillator#23.frequency.setValueAtTime(11,42.0002)
+42.0002 oscillator#23.start(42.0002)
+42.0002 oscillator#23.stop(42.5002)
+42.0002 new gain#24
+42.0002 gain#24.gain.setValueAtTime(0,42.0002)
+42.0002 gain#24.gain.linearRampToValueAtTime(0.45,42.0202)
+42.0002 gain#24.gain.exponentialRampToValueAtTime(0.0001,42.4202)
+42.0002 gain#24->biquadfilter#22
+42.0002 new oscillator#25
+42.0002 oscillator#25.type=sine
+42.0002 oscillator#25.frequency.setValueAtTime(82.4069,42.0002)
+42.0002 oscillator#25->gain#24
+42.0002 oscillator#25.start(42.0002)
+42.0002 oscillator#25.stop(42.4702)
+42.0002 oscillator#25.frequency.exponentialRampToValueAtTime(65.9255,42.4202)
+42.0002 new gain#26
+42.0002 gain#26.gain.setValueAtTime(0,42.0002)
+42.0002 gain#26.gain.linearRampToValueAtTime(0.35,42.0202)
+42.0002 gain#26.gain.exponentialRampToValueAtTime(0.0001,42.4202)
+42.0002 gain#26->biquadfilter#22
+42.0002 new oscillator#27
+42.0002 oscillator#27.type=sine
+42.0002 oscillator#27.frequency.setValueAtTime(87.3071,42.0002)
+42.0002 oscillator#27->gain#26
+42.0002 oscillator#27.start(42.0002)
+42.0002 oscillator#27.stop(42.4702)
+42.0002 oscillator#27.frequency.exponentialRampToValueAtTime(68.0995,42.4202)
+42.0002 new gain#28
+42.0002 gain#28.gain=6
+42.0002 oscillator#23->gain#28
+42.0002 gain#28->oscillator#25.frequency
+42.0002 gain#28->oscillator#27.frequency
+## it runs a tool again
+## it finishes
+62.0003 gain#2.gain=0.9
+cue done {"key":null}
+62.0003 new gain#29
+62.0003 gain#29.gain=0.377
+62.0003 gain#29->gain#2
+62.0003 new biquadfilter#30
+62.0003 biquadfilter#30.type=lowpass
+62.0003 biquadfilter#30.frequency=2600
+62.0003 biquadfilter#30.Q=0.7
+62.0003 biquadfilter#30.gain=0
+62.0003 biquadfilter#30->gain#29
+62.0003 new gain#31
+62.0003 gain#31.gain=1
+62.0003 gain#31->biquadfilter#30
+62.0003 new delay#32
+62.0003 delay#32.delayTime=0.23
+62.0003 new gain#33
+62.0003 gain#33.gain=0.25
+62.0003 gain#33->delay#32
+62.0003 new biquadfilter#34
+62.0003 biquadfilter#34.type=lowpass
+62.0003 biquadfilter#34.frequency=1800
+62.0003 biquadfilter#34.Q=0.7
+62.0003 biquadfilter#34->gain#33
+62.0003 gain#31->delay#32
+62.0003 delay#32->biquadfilter#34
+62.0003 delay#32->biquadfilter#30
+62.0003 new gain#35
+62.0003 gain#35.gain.setValueAtTime(0,62.0003)
+62.0003 gain#35.gain.linearRampToValueAtTime(0.5,62.0203)
+62.0003 gain#35.gain.exponentialRampToValueAtTime(0.0001,62.2203)
+62.0003 gain#35->gain#31
+62.0003 new oscillator#36
+62.0003 oscillator#36.type=sine
+62.0003 oscillator#36.frequency.setValueAtTime(293.9966,62.0003)
+62.0003 oscillator#36->gain#35
+62.0003 oscillator#36.start(62.0003)
+62.0003 oscillator#36.stop(62.2703)
+62.0003 oscillator#36.frequency.exponentialRampToValueAtTime(194.0377,62.2203)
+62.0003 new gain#37
+62.0003 gain#37.gain.setValueAtTime(0,62.0003)
+62.0003 gain#37.gain.linearRampToValueAtTime(0.09,62.0103)
+62.0003 gain#37.gain.exponentialRampToValueAtTime(0.0001,62.0603)
+62.0003 gain#37->gain#31
+62.0003 new biquadfilter#38
+62.0003 biquadfilter#38.type=lowpass
+62.0003 biquadfilter#38.frequency=500
+62.0003 biquadfilter#38.Q=0.7
+62.0003 biquadfilter#38.gain=0
+62.0003 biquadfilter#38->gain#37
+62.0003 new buffersource#39
+62.0003 buffersource#39.buffer=buffer#1
+62.0003 buffersource#39.start(62.0003,0.9401)
+62.0003 buffersource#39.stop(62.1303)
+62.0003 buffersource#39->biquadfilter#38
+62.0003 new gain#40
+62.0003 gain#40.gain.setValueAtTime(0,62.3803)
+62.0003 gain#40.gain.linearRampToValueAtTime(0.45,62.4003)
+62.0003 gain#40.gain.exponentialRampToValueAtTime(0.0001,62.6003)
+62.0003 gain#40->gain#31
+62.0003 new oscillator#41
+62.0003 oscillator#41.type=sine
+62.0003 oscillator#41.frequency.setValueAtTime(220.2486,62.3803)
+62.0003 oscillator#41->gain#40
+62.0003 oscillator#41.start(62.3803)
+62.0003 oscillator#41.stop(62.6503)
+62.0003 oscillator#41.frequency.exponentialRampToValueAtTime(145.3641,62.6003)
+62.0003 new gain#42
+62.0003 gain#42.gain.setValueAtTime(0,62.3803)
+62.0003 gain#42.gain.linearRampToValueAtTime(0.081,62.3903)
+62.0003 gain#42.gain.exponentialRampToValueAtTime(0.0001,62.4403)
+62.0003 gain#42->gain#31
+62.0003 new biquadfilter#43
+62.0003 biquadfilter#43.type=lowpass
+62.0003 biquadfilter#43.frequency=500
+62.0003 biquadfilter#43.Q=0.7
+62.0003 biquadfilter#43.gain=0
+62.0003 biquadfilter#43->gain#42
+62.0003 new buffersource#44
+62.0003 buffersource#44.buffer=buffer#1
+62.0003 buffersource#44.start(62.3803,1.0807)
+62.0003 buffersource#44.stop(62.5103)
+62.0003 buffersource#44->biquadfilter#43
+62.0003 new gain#45
+62.0003 gain#45.gain.setValueAtTime(0,62.2003)
+62.0003 gain#45.gain.linearRampToValueAtTime(0.12,62.2203)
+62.0003 gain#45.gain.exponentialRampToValueAtTime(0.0001,62.3603)
+62.0003 gain#45->gain#31
+62.0003 new oscillator#46
+62.0003 oscillator#46.type=sine
+62.0003 oscillator#46.frequency.setValueAtTime(783.9909,62.2003)
+62.0003 oscillator#46->gain#45
+62.0003 oscillator#46.start(62.2003)
+62.0003 oscillator#46.stop(62.4103)
+62.0003 oscillator#46.frequency.exponentialRampToValueAtTime(1254.3854,62.3603)
