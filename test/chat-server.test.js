@@ -64,7 +64,7 @@ test('server: a /clear keeps the chat\'s last prompt, records the succession, an
   const port = await freePort();
   assert.notEqual(port, 4747);
   const server = spawn(process.execPath, [path.join(root, 'server.js'), '--port', String(port), '--host', '127.0.0.1'], {
-    cwd: root, env: { ...process.env, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data') }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, HOME, XDG_STATE_HOME: STATE, XDG_DATA_HOME: path.join(tmp, 'data'), MALKUTH_OUTPOSTS: '' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
   server.stdout.on('data', (c) => { out += c; });
