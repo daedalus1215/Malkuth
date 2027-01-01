@@ -434,6 +434,8 @@ body.resizing-roster, body.resizing-roster * { cursor: ew-resize !important; use
   border-radius: var(--r-sm); padding: 4px 10px; cursor: pointer;
 }
 .lp-row button.primary { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.lp-row button.danger { color: color-mix(in srgb, var(--error) 80%, white); }
+.lp-row button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error) 12%, transparent); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
 .lp-row button:disabled { opacity: 0.5; cursor: default; }
 #empty {
   position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 2; text-align: center;
