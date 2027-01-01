@@ -1,7 +1,7 @@
 // The tooltip.
 // (Moved out of app.js as it was: see its head for the whole app.)
 import { STATE, HARNESS, getTheme } from '../world.js';
-import { duration, shortModel, esc } from '../panel.js';
+import { duration, shortModel, esc, fmtCost } from '../panel.js';
 import { store, world, tip } from '../app.js';
 import { lookup } from './boxes.js';
 import { ticketMark } from './words.js';
@@ -38,7 +38,9 @@ function hover(id, x, y, plot, item) {
     const today = ms >= 60e3 ? `<div class="tt-act">${duration(ms)} of agent time here today</div>` : '';
     const older = world.lotInfo?.(plot.key)?.older || 0; // (sessions past the few a theme shows a lot: in History, #208)
     const held = older ? `<div class="tt-sub">${older} older session${older === 1 ? '' : 's'} · in History</div>` : '';
-    tip.innerHTML = `<div class="tt-name">${esc(plot.name)}</div><div class="tt-sub">${esc(plot.key)}</div><div class="tt-act">${act}</div>${today}${held}${viewLine(plot)}`;
+    const cost = store.today?.costs?.[plot.key];
+    const costLine = cost > 0 ? `<div class="tt-act">${esc(fmtCost(cost))} on opencode here, all time</div>` : '';
+    tip.innerHTML = `<div class="tt-name">${esc(plot.name)}</div><div class="tt-sub">${esc(plot.key)}</div><div class="tt-act">${act}</div>${today}${held}${costLine}${viewLine(plot)}`;
   }
   tip.hidden = false;
   const w = tip.offsetWidth;
