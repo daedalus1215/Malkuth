@@ -117,6 +117,8 @@ test('rejoin: agents get the joined lot; lots, time and git counts merge onto it
     [{ cwd: '/r', project: 'r', lastSeen: 3, folders: ['/r/sub', '/r/sub2'] }]);
   const today = rejoin('today', { date: 'd', projects: { '/api': 5, '/web': 7 }, work: { '/api': [['a', 5]], '/web': [['w', 7]] }, allTime: { '/web': 1 }, parkEarned: 3 }, to);
   assert.deepEqual(today, { date: 'd', projects: { '/api': 12 }, work: { '/api': [['a', 5], ['w', 7]] }, allTime: { '/api': 1 }, parkEarned: 3 });
+  const withCost = rejoin('today', { date: 'd', projects: {}, allTime: {}, costs: { '/api': 1.5, '/web': 2.25 } }, to);
+  assert.deepEqual(withCost.costs, { '/api': 3.75 }, 'opencode costs merge onto the joined lot too');
   assert.deepEqual(rejoin('git', { '/api': { root: '/api', changed: 2, commits: 1 }, '/web': { root: '/web', changed: 3, commits: 4 } }, to),
     { '/api': { root: '/api', changed: 5, commits: 5 } });
   assert.equal(rejoin('lots', null, to), null);

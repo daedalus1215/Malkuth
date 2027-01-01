@@ -6,6 +6,7 @@ import { STATE, HARNESS, modelColor, getTheme } from './world.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmtTok = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const fmtCost = (n) => (n > 0 && n < 0.01 ? '<$0.01' : `$${(Number(n) || 0).toFixed(2)}`);
 const ago = (ms) => {
   const m = Math.floor(ms / 60e3);
   return m < 1 ? 'just now' : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
@@ -169,6 +170,7 @@ export class Console {
     const rows = [
       a.cwd ? ['hall', `${esc(a.cwd.replace(/^\/home\/[^/]+|^\/Users\/[^/]+/, '~'))}${a.branch ? ` · ${esc(a.branch)}` : ''}`] : null,
       a.contextTokens ? ['supply', `${fmtTok(a.contextTokens)} tokens of context`] : null,
+      a.cost != null ? ['cost', `${a.costEstimated && a.cost > 0 ? '≈ ' : ''}${fmtCost(a.cost)}${a.costEstimated ? ' (estimated)' : ''}`] : null,
       a.startedAt ? ['clock', `Working ${ago(now - a.startedAt)}`] : null,
       // what it's still keeping an eye on (a console that shows it: the park's), its turn over or not
       getTheme().console?.crew && (a.subagents?.length || a.background?.length) ? ['crew', [
@@ -240,6 +242,7 @@ export class Console {
     const rows = [
       ['hall', esc(l.folder)],
       l.todayMs >= 60e3 ? ['clock', `${ago(l.todayMs)} of work here today`] : null,
+      l.cost > 0 ? ['cost', `${fmtCost(l.cost)} on opencode here, all time`] : null,
       l.changed ? ['changes', `${l.changed} file${l.changed === 1 ? '' : 's'} changed, not committed`] : null,
     ].filter(Boolean);
     $('.c-info').innerHTML = `

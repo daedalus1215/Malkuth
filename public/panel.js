@@ -101,6 +101,17 @@ export function ago(ms) {
 }
 
 const fmtTok = (n) => (n == null ? '—' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+export const fmtCost = (n) => (n == null ? '—' : n > 0 && n < 0.01 ? '<$0.01' : `$${(Number(n) || 0).toFixed(2)}`);
+/** A session's cost in the panel: ≈ when estimated from tokens at list prices, plain when opencode recorded it. */
+function costHtml(a) {
+  const est = a.costEstimated && a.cost > 0;
+  const title = a.costEstimated
+    ? a.cost > 0
+      ? 'Estimated from this session\'s tokens at model list prices — on a flat-rate plan (such as OpenCode Go) this is what the usage counts against your allowance'
+      : 'Estimated from this session\'s tokens: its models are free'
+    : 'Recorded by opencode for this session';
+  return `<span title="${esc(title)}">${est ? '≈ ' : ''}${esc(fmtCost(a.cost))}</span>`;
+}
 const tildify = (p) => String(p ?? '').replace(/^([^/:]+:)?\/home\/[^/]+/, '$1~'); // an outpost's folders are `box:/home/…`
 const clock = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 const harnessLabel = (h) => HARNESS[h]?.label || h;
@@ -231,6 +242,8 @@ export function dayRecord(s) {
     harness: s.harness, sessionId: s.sessionId, transcript: s.transcript, cwd: s.cwd, project: s.project,
     name: s.name, title: s.title, ownTitle: s.ownTitle, renamed: s.renamed, model: s.model, branch: s.branch,
     lastPrompt: [...(s.turns || [])].reverse().find((t) => t.prompt)?.prompt || null,
+    ...(s.tokensUsed != null ? { tokensUsed: s.tokensUsed } : {}),
+    ...(s.cost != null ? { cost: s.cost, costEstimated: !!s.costEstimated } : {}),
     outcome: s.outcome || 'finished', question: s.question || null, // (§11)
     activity: s.outcome === 'asked' && s.question ? `Asked: ${s.question}` : last?.reply ? `Finished: ${firstLine(last.reply)}` : '',
     lastActivityAt: s.last, stateSince: s.last, subagents: [], control: null, window: null,
@@ -1841,6 +1854,7 @@ export class Panel {
       ['Model', esc(a.provider && a.harness !== 'claude' ? `${a.provider}/${a.model}` : a.model || '—')],
       a.profile ? ['Profile', esc(a.profile)] : null,
       a.tokensUsed ? ['Used', `${fmtTok(a.tokensUsed)} tokens`] : null,
+      a.cost != null ? ['Cost', costHtml(a)] : null,
       a.workedMs ? ['Worked', `<span title="Time it was actually busy — thinking, tools, writing back. The idle waits aren't counted.">${esc(ago(a.workedMs))}</span>`] : null,
       ['Last active', esc(when(a.lastActivityAt))],
       a.sleptAt ? ['Stopped', esc(when(a.sleptAt))] : null,
@@ -1852,6 +1866,7 @@ export class Panel {
       ['Model', esc(a.provider && a.harness !== 'claude' ? `${a.provider}/${a.model}` : a.model || '—')],
       a.contextTokens ? ['Context', `${fmtTok(a.contextTokens)} tokens`] : a.tokens ? ['Tokens', `${fmtTok(a.tokens.input)} in · ${fmtTok(a.tokens.output)} out`] : null,
       a.tokensUsed ? ['Used', `<span title="All told this session: new input, cache writes and output (cache reads, the same context read again each turn, left out)">${fmtTok(a.tokensUsed)} tokens</span>`] : null,
+      a.cost != null ? ['Cost', costHtml(a)] : null,
       ['Running', a.startedAt ? `${ago(now - a.startedAt)}` : '—'],
       a.workedMs ? ['Worked', `<span title="Time it was actually busy this session — thinking, tools, writing back. The idle waits aren't counted.">${esc(ago(a.workedMs))}</span>`] : null,
       ['Process', `pid ${a.pid}${a.tty ? ` · ${esc(a.tty)}` : ''}`],

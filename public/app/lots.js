@@ -1,7 +1,7 @@
 // A lot's card and what it can do: its folders, joining and splitting, a terminal or files there.
 // (Moved out of app.js as it was: see its head for the whole app.)
 import { getTheme } from '../world.js';
-import { esc, postJson, ago } from '../panel.js';
+import { esc, postJson, ago, fmtCost } from '../panel.js';
 import { store, world, tip, lotPop } from '../app.js';
 import { tildify } from './util.js';
 import { toast } from './panels.js';
@@ -22,9 +22,13 @@ function showLot(plot, x, y) {
   const about = live ? `${live} agent${live === 1 ? '' : 's'} working here.${left}`
     : standing ? `Nobody working here.${left} The lot stays while they do.`
     : lot?.lastSeen ? `Last agent here ${ago(Date.now() - lot.lastSeen)} ago. The lot stays for 14 days after that.` : 'Nobody working here.';
+  const cost = store.today?.costs?.[plot.key];
+  const costRow = cost > 0
+    ? `<div class="lp-row lp-race"><span class="muted">Cost</span><span title="Opencode sessions in this folder, priced from their tokens at model list prices (or as opencode recorded them)">${esc(fmtCost(cost))} on opencode here, all time</span></div>` : '';
   lotPop.innerHTML = `<div class="tt-name">${esc(plot.name)}</div>
     <div class="tt-sub">${esc(tildify(plot.key))}</div>
     <div class="tt-act">${about}</div>
+    ${costRow}
     <div class="lp-row"><button data-lp="new" class="primary">New agent here</button><button data-lp="term">Open terminal here</button><button data-lp="movelot" title="Move this lot, ${esc(hall)}, town and all, to another spot on the map">Move ${esc(hall)}</button>${getTheme().placeSite ? `<button data-lp="rally">${world.rally[plot.key] ? 'Move rally point' : 'Rally point'}</button>${world.rally[plot.key] ? '<button data-lp="unrally">Clear rally point</button>' : ''}` : ''}${live || standing ? '' : '<button data-lp="clear">Clear lot</button>'}${world.plots.size > 1 ? '<button data-lp="joinpick" title="Put this lot together with another: its agents, its time and its changes count there">Join onto…</button>' : ''}</div>${lotFolders(plot, lot)}${joinedRow(lot)}${splitRow(lot)}${zoneRow(plot.key)}${powerRow(plot.key)}${landmarkRow(plot.key)}${viewRow(plot)}`;
   lotPop.dataset.cwd = plot.key;
   placePop(x, y);

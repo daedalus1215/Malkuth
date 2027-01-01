@@ -32,6 +32,7 @@ test('outposts: an agent from a box is namespaced by it', () => {
   assert.deepEqual(a.conflicts[0], { id: 'tri/pi:7', name: 'x', kind: 'file', root: 'tri:/home/s/app', files: ['a.js'] });
   const t = rewrite.today('tri', { date: '2026-11-12', projects: { '/a': 5 }, work: { '/a': [['claude:k', 5, 'opus']] }, allTime: { '/a': 9 } });
   assert.deepEqual(t, { date: '2026-11-12', projects: { 'tri:/a': 5 }, work: { 'tri:/a': [['tri/claude:k', 5, 'opus']] }, allTime: { 'tri:/a': 9 } });
+  assert.deepEqual(rewrite.today('tri', { date: 'd', projects: {}, allTime: {}, costs: { '/a': 2 } }).costs, { 'tri:/a': 2 });
   assert.deepEqual(rewrite.git('tri', { '/a': { root: '/a', changed: 2 } }), { 'tri:/a': { root: 'tri:/a', changed: 2 } });
 });
 
@@ -45,6 +46,18 @@ test('outposts: ids and folders split back into box and its own', () => {
   assert.deepEqual(splitDir('tri:/home/s/app', names), { host: 'tri', dir: '/home/s/app' });
   assert.deepEqual(splitDir('tri:~/app', names), { host: 'tri', dir: '~/app' });
   assert.equal(splitDir('/home/s/app', names), null);
+});
+
+test("outposts: merged today carries each box's opencode costs, namespaced", () => {
+  const ops = new Outposts(parseOutposts('tri, attic'), () => {});
+  for (const [name, costs] of [['tri', { '/a': 1.5 }], ['attic', { '/b': 2 }]]) {
+    const o = ops.get(name);
+    o.data.today = rewrite.today(name, { date: '2026-11-12', projects: {}, work: {}, allTime: {}, costs });
+    o.state = 'up';
+  }
+  const t = ops.merged('today');
+  assert.deepEqual(t.costs, { 'tri:/a': 1.5, 'attic:/b': 2 });
+  assert.deepEqual(t.projects, {});
 });
 
 test('outposts: a box that drops out keeps its agents, greyed and not controllable', () => {

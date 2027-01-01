@@ -237,12 +237,14 @@ function combined(kind) {
   if (!outposts.list.length) return mine ?? JSON.parse(sent[kind]);
   const theirs = outposts.merged(kind);
   if (kind === 'today') {
+    const costs = { ...mine?.costs, ...theirs.costs };
     return {
       ...mine,
       date: mine?.date || day.dateKey(),
       projects: { ...mine?.projects, ...theirs.projects },
       work: { ...mine?.work, ...theirs.work },
       allTime: { ...mine?.allTime, ...theirs.allTime },
+      ...(Object.keys(costs).length ? { costs } : {}),
     };
   }
   if (kind === 'git') return { ...mine, ...theirs };
@@ -1817,7 +1819,9 @@ function publishToday() {
     // tool calls made since you first built, in either
     const opened = memory.towns?.park?.opened;
     const parkEarned = opened ? day.workSince(opened, d) : { prompts: 0, tools: 0 };
-    const t = { date: d.date, projects: Object.fromEntries(d.projects.map((p) => [p.cwd, p.agentMs])), work, allTime, parkEarned };
+    const costs = opencode.costsByDirectory(homeLot);
+    const t = { date: d.date, projects: Object.fromEntries(d.projects.map((p) => [p.cwd, p.agentMs])), work, allTime, parkEarned,
+      ...(Object.keys(costs).length ? { costs } : {}) };
     const json = JSON.stringify(t);
     if (json === todayJson) return;
     todayJson = json;
