@@ -26,13 +26,27 @@ left behind), and commit `test/golden/` on its own, saying why.
 | `freeze.mjs` | runs before the page's own code: a stopped clock, seeded random numbers, timers and frames run only when stepped, and an audio stand-in that writes down every node, value and start |
 | `golden.mjs` | the runner: one headless tab per shot (software canvas, device pixel ratio 1, UTC, CSS animations held), then the cue log |
 | `png.mjs` | reads and writes PNGs, and compares two pixel by pixel, with no dependencies |
+| `fonts.mjs`, `fonts/` | the pinned fonts: Noto Sans, Symbols, Symbols 2, Math and Color Emoji, and JetBrains Mono, cut to the characters in `fonts/chars.txt` (`fonts/build.sh` makes them; SIL OFL 1.1, `fonts/OFL.txt`) |
+| `chars.mjs` | writes down every character a page draws, for the check that the pinned fonts cover them |
 
 **The cue log** (`test/golden/city-cues.log`) is a scripted agent going through thinking → tool → blocked → tool →
 error → tool → done, ten seconds a step. Lines starting `cue` are what the theme was asked to play (with where it's
 heard from); the rest is every audio node, value and start that came of it.
 
-**Machines.** The baselines are exact for one machine's Chromium and fonts. On another machine, re-baseline first, in
-its own commit, before relying on it.
+**Fonts and emoji are pinned** (#210). The pages never use the system's fonts: every font the page asks for (the
+CSS's `--sans` and `--mono`, form controls' and code's defaults, inline SVG text, every canvas font, and SVG pictures
+given as data) is swapped for the pinned ones, handed to the page as data. An OS update that changes the system's
+fonts or emoji (#201: 50 of 69 images drifted after one) no longer moves a pixel. So the shots show Noto Sans and
+Noto's emoji, not a Mac's San Francisco and Apple's. Not covered: text a web worker draws (Park's bakes; Park has no
+shots yet).
+
+**A new character.** The pinned fonts hold only the characters the runs draw. A run that draws one they don't cover
+fails, naming it and the first shot that drew it. Add it to `fonts/chars.txt` (`--chars FILE` writes every
+character a run drew, in the same form), run `fonts/build.sh` (it fetches the fonts from Google Fonts' repo; needs
+fonttools and brotli, see its head), then retake.
+
+**Machines.** The baselines are exact for one Chromium, still: a different Chromium (or another OS's) can draw the
+same fonts a pixel differently. On another machine, re-baseline first, in its own commit, before relying on it.
 
 ## Matter
 
