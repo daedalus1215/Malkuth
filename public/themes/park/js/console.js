@@ -109,6 +109,7 @@ CONSOLE.lotCommands = (l) => [
   { slot: 7, id: 'files', icon: HALL_ICON.files, label: 'Files here', key: 'L', about: 'Opens this folder in your file manager.' },
   { slot: 8, id: 'rally', icon: HALL_ICON.rally, label: l.rally ? 'Move rally point' : 'Rally point', about: 'Then click where new agents here should put their rides up. (Its menu clears it.)' },
   !l.live && !l.standing && { slot: 9, id: 'clear', icon: HALL_ICON.clear, label: 'Clear lot', about: 'Takes this area off the map. It comes back when an agent works in this folder again.' },
+  l.standing && { slot: 9, id: 'demolish', icon: HALL_ICON.clear, label: `Take down ${l.standing} ride${l.standing === 1 ? '' : 's'}`, about: `Takes down the ${l.standing} ride${l.standing === 1 ? '' : 's'} of chats done with, standing here. They stay in History${l.live ? ', and the chats running here are not touched' : ''}.` },
   { slot: 10, id: 'more', icon: HALL_ICON.more, label: 'More', about: 'Its menu: joining it onto another area, clearing its rally point, and the rest.' },
   { slot: 11, id: 'close', icon: HALL_ICON.close, label: 'Close', key: 'Esc', about: 'Lets it go.' },
 ].filter(Boolean);
