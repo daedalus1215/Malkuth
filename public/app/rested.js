@@ -19,3 +19,15 @@ export function fewestRested(rested, per, keep = null) {
   for (const list of byLot.values()) for (const r of list.sort((a, b) => when(b) - when(a)).slice(0, per)) kept.add(r);
   return rested.filter((r) => kept.has(r) || (keep != null && r.id === keep));
 }
+
+/**
+ * How many sessions done with each lot holds past those fewestRested shows of it ({ lot key: count }; only lots with
+ * some): a theme that keeps only a few a lot shows how much more history it holds (#208). per null: none held back.
+ */
+export function olderRested(rested, per, keep = null) {
+  if (per == null) return {};
+  const shown = new Set(fewestRested(rested, per, keep));
+  const out = {};
+  for (const r of rested) if (!shown.has(r)) { const k = r.lot ?? r.cwd ?? ''; out[k] = (out[k] || 0) + 1; }
+  return out;
+}

@@ -32,11 +32,13 @@ function hover(id, x, y, plot, item) {
       <div class="tt-sub">${esc(HARNESS[a.harness]?.label || a.harness)} · ${esc(shortModel(a.model))} · ${esc(a.project)}</div>
       <div class="tt-act"><span class="dot" style="background:${st.color}"></span>${esc(a.activity)}</div>${signsOf(id)}`;
   } else if (plot) {
-    const live = plot.ents.filter((e) => e.gone == null);
+    const live = plot.ents.filter((e) => e.gone == null && !e.a?.rested); // (its agents: not those done with, standing there)
     const act = live.length ? `${live.length} agent${live.length === 1 ? '' : 's'} · click to open the one that needs you most, right-click for options` : 'Nobody working here · click for options';
     const ms = store.today?.projects?.[plot.key] || 0;
     const today = ms >= 60e3 ? `<div class="tt-act">${duration(ms)} of agent time here today</div>` : '';
-    tip.innerHTML = `<div class="tt-name">${esc(plot.name)}</div><div class="tt-sub">${esc(plot.key)}</div><div class="tt-act">${act}</div>${today}${viewLine(plot)}`;
+    const older = world.lotInfo?.(plot.key)?.older || 0; // (sessions past the few a theme shows a lot: in History, #208)
+    const held = older ? `<div class="tt-sub">${older} older session${older === 1 ? '' : 's'} · in History</div>` : '';
+    tip.innerHTML = `<div class="tt-name">${esc(plot.name)}</div><div class="tt-sub">${esc(plot.key)}</div><div class="tt-act">${act}</div>${today}${held}${viewLine(plot)}`;
   }
   tip.hidden = false;
   const w = tip.offsetWidth;

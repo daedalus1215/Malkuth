@@ -79,6 +79,16 @@ export function atomsLook() {
     cool: [80, 130, 240], // (a quiet lot's glow: deep blue)
     warm: [190, 245, 255], // (a full day's: bright ice-white)
     patch: (g, p) => lattice(g, p.cx, p.cy, p.r + 1, CRYSTAL, 1),
+    history: (ctx, x, y, q, a) => { // (a lot's older sessions, #208: atoms settled into the crystal — a bright point and its halo)
+      ctx.globalAlpha = a * 0.16;
+      ctx.fillStyle = '#8cc8ff';
+      ctx.beginPath();
+      ctx.arc(x, y, 3 + 2 * q, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = a * 0.55;
+      ctx.fillStyle = '#d8f0ff';
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+    },
   };
   const groups = {
     bond: true,
