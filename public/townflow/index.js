@@ -5,6 +5,8 @@ import { adoptLooks, syncLooks, looksIn, adoptSites, syncSites, adoptZones, sync
 import { onWear, dropAll } from './wear.js';
 import { counterparts } from './counterparts.js';
 import { keepSeasons } from './seasons.js';
+import { keepRailway } from './rail.js';
+import { keepSupply } from './power.js';
 
 const SHEETS = []; // (the sheets known, by id: each one's looks are taken in and sent, worn or not)
 let ITEMS = null; // (the flow's store of built items: { adopt(own, doc), sync(sink) }, kept with the town as 'city')
@@ -42,12 +44,17 @@ function syncTown(sink, doc) {
 }
 
 /**
- * Puts sheet on: every cache dropped (each module's onWear: wear.js), whether it keeps seasons (keeps.seasons:
- * seasons.js), then the sheet's own wear(ctx) with a context of its own for this wearing. The sheet worn.
+ * Puts sheet on: every cache dropped (each module's onWear: wear.js), its three optional features as it keeps them
+ * (keeps.railway and keeps.supply, true unless false: rail.js, power.js; keeps.seasons, false unless true:
+ * seasons.js), then the sheet's own wear(ctx) with a context of its own for this wearing. The sheet worn. The flow
+ * sets the keeps, not the sheet, so one that says nothing of them never wears the last sheet's (#181).
  */
 function wear(sheet) {
   dropAll();
-  keepSeasons(sheet?.keeps?.seasons === true);
+  const keeps = sheet?.keeps || {};
+  keepRailway(keeps.railway);
+  keepSupply(keeps.supply);
+  keepSeasons(keeps.seasons === true);
   WORN = sheet;
   sheet?.wear?.({ sheet: sheet.id });
   return sheet;

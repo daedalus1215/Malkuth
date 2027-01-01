@@ -7,10 +7,14 @@ import { zoneOf } from './stores.js';
 import { gapOf, strung } from './grid.js';
 import { onWear } from './wear.js';
 
-let REACHES = { pylon: 4, substation: 8 }; // (how near a block's edge each powers it from: the sheet's)
+const REACHED = Object.freeze({ pylon: 4, substation: 8 }); // (how near a block's edge each powers it from, unless a sheet says: City's)
+let REACHES = REACHED;
 let KEPT = true;
-/** The sheet's supply network: keeps.supply (true unless false), and how near each kind powers a block from. */
-function keepSupply(on, reach = REACHES) { KEPT = on !== false; REACHES = reach; KEY = null; }
+/**
+ * The sheet's supply network: keeps.supply (true unless false), and how near each kind powers a block from. The flow
+ * sets it on every wear (index.js), from the sheet's keeps; a sheet with other reaches sets them again in its own wear.
+ */
+function keepSupply(on, reach = REACHED) { KEPT = on !== false; REACHES = reach; KEY = null; }
 const supplyKept = () => KEPT;
 
 const PLOT = 10; // (a block's squares a side, from its corner: the world's)
