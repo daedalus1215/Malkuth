@@ -293,6 +293,25 @@ const drawing = {
     }
     return out;
   },
+
+  /** The lots (project blocks) whose footprint intersects a screen box. */
+  lotsInBox(x0, y0, x1, y1) {
+    const [l, r] = [Math.min(x0, x1), Math.max(x0, x1)];
+    const [t, b] = [Math.min(y0, y1), Math.max(y0, y1)];
+    const z = this.cam.z;
+    const toS = (wx, wy) => [(wx - this.cam.x) * z + this.W / 2, (wy - this.cam.y) * z + this.H / 2];
+    const hit = (p) => {
+      const pts = [iso(p.ox, p.oy), iso(p.ox + PLOT, p.oy), iso(p.ox + PLOT, p.oy + PLOT), iso(p.ox, p.oy + PLOT)];
+      let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+      for (const [wx, wy] of pts) { const [sx, sy] = toS(wx, wy); if (sx < minx) minx = sx; if (sx > maxx) maxx = sx; if (sy < miny) miny = sy; if (sy > maxy) maxy = sy; }
+      // pad a bit so the block's buildings count
+      miny -= 90 * z; maxy += 20 * z;
+      return !(maxx < l || minx > r || maxy < t || miny > b);
+    };
+    const out = [];
+    for (const p of this.plots.values()) if (hit(p)) out.push(p.key);
+    return out;
+  },
 };
 
 export { drawing };
