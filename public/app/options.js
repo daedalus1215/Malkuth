@@ -247,4 +247,4 @@ function applyLayoutMode(refit = 'smooth') {
   updateInsets(refit);
 }
 
-export { openOptions, stepBox, bindOptions, flipLook, applyLayoutMode, zoomScale };
+export { openOptions, stepBox, bindOptions, flipLook, applyLayoutMode, zoomScale, wearEra };

@@ -103,8 +103,11 @@ const SHOTS = [
     { name: `matter-${era}-close`, theme: `matter&era=${era}`, isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
     { name: `matter-${era}-area`, theme: `matter&era=${era}`, isolated: true, t: at(12), area: true },
     { name: `matter-${era}-history`, theme: `matter&era=${era}`, isolated: true, t: at(12), history: true }, // (gamma's and delta's older sessions as their medium thickening, #208)
+    { name: `matter-${era}-pieces`, theme: `matter&era=${era}`, isolated: true, t: at(12), pieces: true }, // (its four pieces placed: Dust's kinds, each scale's counterpart, #210)
   ]),
   { name: 'matter-dust-far', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.2 } },
+  // the glide from Dust to Cells, halfway (0.8 s of its 1.6 s): motes morphing, both mediums crossing (#210)
+  { name: 'matter-glide', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 1.2 }, glideTo: 'cells', glideSteps: 48 },
 ];
 
 const opt = args();
@@ -151,7 +154,10 @@ async function shoot(browser, port, s) {
       malkuth.world.wake?.();
     })()`);
   }
-  await tab.ev('__golden.step(60)');
+  if (s.glideTo) { // (a change of scale, then the frame partway through its glide)
+    await tab.ev(`(async () => { const { wearEra } = await import('/app/options.js'); if (!wearEra(${JSON.stringify(s.glideTo)})) throw new Error('no era ' + ${JSON.stringify(s.glideTo)}); })()`);
+    await tab.ev(`__golden.step(${Number(s.glideSteps)})`);
+  } else await tab.ev('__golden.step(60)');
   if (s.extraSteps) await tab.ev(`__golden.step(${Number(s.extraSteps)})`);
   const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   await tab.close();
@@ -221,6 +227,7 @@ try {
     stub.supply(s.supply);
     stub.railway(s.railway);
     stub.history(s.history);
+    stub.pieces(s.pieces);
     const png = await shoot(browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
@@ -242,6 +249,7 @@ try {
     stub.supply(false);
     stub.railway(false);
     stub.history(false);
+    stub.pieces(false);
     const log = await cueLog(browser, stub.port, query, isolated);
     const file = path.join(BASE, logName);
     fs.writeFileSync(path.join(OUT, logName), log);

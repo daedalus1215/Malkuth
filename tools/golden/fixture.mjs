@@ -124,7 +124,7 @@ function today() {
 
 /** Every event the server's stream opens with, in its order: [[name, data]]. */
 /** What the stream opens with; zones (project → zone, by name) over the fixture's own, for a shot that asks. */
-export function events(zones = null, { area = false, supply = false, railway = false, history = false } = {}) {
+export function events(zones = null, { area = false, supply = false, railway = false, history = false, pieces = false } = {}) {
   const railItems = railway
     ? Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`item:m-rail-${i}`, item('asia.meiji:narrowgauge', [1 + i, 22])]))
     : null;
@@ -132,7 +132,11 @@ export function events(zones = null, { area = false, supply = false, railway = f
     'item:r-head': item('nuclear', [26, 20]), 'item:r-p1': item('pylon', [24, 20]), 'item:r-p2': item('pylon', [22, 20]),
     'item:r-p3': item('pylon', [20, 20]), 'item:r-p4': item('pylon', [18, 20]), 'item:r-p5': item('pylon', [16, 20]),
   } : null;
-  const extra = railItems || supplyItems ? { ...(supplyItems || {}), ...(railItems || {}) } : null;
+  const pieceItems = pieces ? { // (Matter's four pieces, placed as Dust's: each scale draws its own counterpart on the same squares)
+    'item:m-prism': item('matter.dust:prism', [12, 4]), 'item:m-lens': item('matter.dust:lens', [12, 8]),
+    'item:m-eddy': item('matter.dust:eddy', [-3, 4]), 'item:m-shaft': item('matter.dust:shaft', [-4, 8]),
+  } : null;
+  const extra = railItems || supplyItems || pieceItems ? { ...(supplyItems || {}), ...(railItems || {}), ...(pieceItems || {}) } : null;
   return [
     ['outposts', { here: '', boxes: [] }],
     ['agents', agents()],
