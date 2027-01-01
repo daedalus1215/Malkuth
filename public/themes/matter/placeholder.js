@@ -3,8 +3,8 @@
 // least the seam asks for and keeps the rest, as a sheet keeps what it has no counterpart for (docs/specs/eras.md
 // §3.4): the scale's medium is the ground's tiles (the palette's colours, laid by the world's own fallback), each
 // agent a mote at its anchor — its state's colour at the core, its harness's halo, its model's band — and a tool
-// call's float rises off it while it works. Headquarters, ways' traffic, river, zoning, country and rim stand in the
-// town and take no drawing here. The rails each real sheet is built inside are settled in #176: particles are the
+// call's float rises off it while it works. Each lot's headquarters is its core (js/core.js, #204); ways' traffic, the
+// river, zoning and country are left out on purpose, and the rim is the medium's feather into the dark (#202). The rails each real sheet is built inside are settled in #176: particles are the
 // idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
 import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
@@ -16,6 +16,7 @@ import { atomsLook } from './js/atoms.js';
 import { register, blend, morph, wear, gliding } from './js/glide.js';
 import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
 import { siteAt } from './js/site.js';
+import { makeCore } from './js/core.js';
 import { ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
@@ -314,6 +315,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     drawGround: mood.drawGround,
   };
   const scale = id.slice(id.indexOf('.') + 1); // (dust, cells or atoms)
+  raw.drawBuilding = makeCore(fx, scale, { cool: L?.mood?.cool || [110, 140, 230], warm: L?.mood?.warm || [255, 186, 104] }); // (each lot's core: js/core.js; its colours the lot glow's, mood.js COOL and WARM for Dust)
   const sheet = {
     fx,
     id,
@@ -421,7 +423,8 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       shows: { particle, drawOverlay, drawRings },
       flag: { drawFlag: blend(id, 'drawFlag', raw.drawFlag) }, // (no flag: each member noted for its group's threads, drawn over the motes)
       area: { drawArea: blend(id, 'drawArea', raw.drawArea) }, // (a nebula in the group's colour; its name, the group's menu)
-      headquarters: { drawBuilding: noop, drawSign: noop }, // (kept, not drawn)
+      // each lot's core (#204): a knot of light, a nucleus, a heavy nucleus. No sign painted on: a hover brings the lot's card, with its name
+      headquarters: { drawBuilding: blend(id, 'drawBuilding', raw.drawBuilding), drawSign: noop },
       responders: { lively: () => gliding(id) != null || stirring() }, // (a glide between scales, or a piece warming or cooling: drawn smoothly meanwhile)
       // what you build (Build, B): its four pieces, on City's build rules, kept with the town as its city
       build: {
@@ -448,6 +451,9 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       // keeps them as one picture while the camera's still — but not while gliding, when they're drawn every frame
       ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); stirFrom(w, BUSY_VS); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
       traffic: { parkItems: matterItems }, // (what you've built, each at its depth)
+      // left out on purpose (#202): a channel, zoned land and countryside have no counterpart at these scales, and
+      // traffic would be more motion competing with the motes', which carry the meaning. The rim is the medium's
+      // feather into the dark (mood.js drawGround), so it draws no edge of its own.
       river: {},
       zoning: {},
       country: {},
