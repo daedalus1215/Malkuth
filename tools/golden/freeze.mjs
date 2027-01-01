@@ -85,6 +85,7 @@ export function freeze(t0, seed = 1) {
       if (!this.__busy) { this.__busy = true; loading++; }
       srcDesc.set.call(this, v);
     },
+    configurable: true, // (chars.mjs wraps it again, to read the text in an SVG picture)
   });
   // (the server's stream: loading till the stub's golden-ready, sent after the map's first word, has been heard,
   // so settle() never finishes before the agents are in: how soon they come in can't ride on how busy the machine is)
