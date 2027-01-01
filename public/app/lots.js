@@ -5,17 +5,20 @@ import { esc, postJson, ago, fmtCost } from '../panel.js';
 import { store, world, tip, lotPop } from '../app.js';
 import { tildify } from './util.js';
 import { toast } from './panels.js';
+import { lookup } from './boxes.js';
 import { render } from './chrome.js';
 import { openLaunch } from './launch.js';
 import { renderTickets } from './parkitems.js';
 import { placePop, renderBuildPick } from './buildings.js';
+import { lotHolds, lotsBulk } from './bulk.js';
 import { hallWord } from './words.js';
 import { viewRow } from './views.js';
 
 function showLot(plot, x, y) {
   const lot = store.lots.find((l) => l.cwd === plot.key);
-  const live = plot.ents.filter((e) => e.gone == null && !e.a?.rested).length;
-  const standing = plot.ents.filter((e) => e.gone == null && e.a?.rested).length; // (done with: their buildings stand, and keep the lot)
+  const s = lotStatus(plot.key);
+  const live = s.live.length;
+  const standing = s.standing.length; // (done with: their buildings stand, and keep the lot — drawn or not)
   const hall = hallWord(world.lotInfo?.(plot.key)); // (the theme's word for it: a castle, a keep)
   tip.hidden = true;
   const left = standing ? ` ${standing} left standing.` : '';
@@ -29,7 +32,7 @@ function showLot(plot, x, y) {
     <div class="tt-sub">${esc(tildify(plot.key))}</div>
     <div class="tt-act">${about}</div>
     ${costRow}
-    <div class="lp-row"><button data-lp="new" class="primary">New agent here</button><button data-lp="term">Open terminal here</button><button data-lp="movelot" title="Move this lot, ${esc(hall)}, town and all, to another spot on the map">Move ${esc(hall)}</button>${getTheme().placeSite ? `<button data-lp="rally">${world.rally[plot.key] ? 'Move rally point' : 'Rally point'}</button>${world.rally[plot.key] ? '<button data-lp="unrally">Clear rally point</button>' : ''}` : ''}${live || standing ? '' : '<button data-lp="clear">Clear lot</button>'}${world.plots.size > 1 ? '<button data-lp="joinpick" title="Put this lot together with another: its agents, its time and its changes count there">Join onto…</button>' : ''}</div>${lotFolders(plot, lot)}${joinedRow(lot)}${splitRow(lot)}${zoneRow(plot.key)}${powerRow(plot.key)}${landmarkRow(plot.key)}${viewRow(plot)}`;
+    <div class="lp-row"><button data-lp="new" class="primary">New agent here</button><button data-lp="term">Open terminal here</button><button data-lp="movelot" title="Move this lot, ${esc(hall)}, town and all, to another spot on the map">Move ${esc(hall)}</button>${getTheme().placeSite ? `<button data-lp="rally">${world.rally[plot.key] ? 'Move rally point' : 'Rally point'}</button>${world.rally[plot.key] ? '<button data-lp="unrally">Clear rally point</button>' : ''}` : ''}${standing ? `<button data-lp="demolish" class="danger" title="Take down the ${standing} rested building${standing === 1 ? '' : 's'} standing here. They stay in History${live ? '; live agents here are not touched' : ''}">Take down ${standing} rested building${standing === 1 ? '' : 's'}</button>` : ''}${live || standing ? '' : '<button data-lp="clear">Clear lot</button>'}${world.plots.size > 1 ? '<button data-lp="joinpick" title="Put this lot together with another: its agents, its time and its changes count there">Join onto…</button>' : ''}</div>${lotFolders(plot, lot)}${joinedRow(lot)}${splitRow(lot)}${zoneRow(plot.key)}${powerRow(plot.key)}${landmarkRow(plot.key)}${viewRow(plot)}`;
   lotPop.dataset.cwd = plot.key;
   placePop(x, y);
 }
@@ -84,6 +87,116 @@ async function clearLot(cwd) {
   toast(r.ok ? `Cleared the ${tildify(cwd)} lot` : r.error || 'Could not clear it', !r.ok);
 }
 
+/** A lot's own, as the map and the server have it (bulk.js): who's working there, and what still stands there. */
+function lotStatus(key) {
+  const plot = world.plots.get(key);
+  const drawn = (plot?.ents || []).filter((e) => e.gone == null);
+  const h = lotHolds(key, { drawn, agents: store.agents, sleepers: store.sleepers, rested: store.rested, lookup });
+  return { ...h, name: plot?.name || key };
+}
+
+/** One rested building taken down: its session's record is the id the server wants (`sleep:<key>`). */
+async function takeDown(b) {
+  const id = b.rec?.id || b.id;
+  if (!id) return { ok: false, error: 'no record of it left' };
+  return postJson('/api/sessions/demolish', { id }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+}
+const bName = (b) => b.rec?.title || b.rec?.name || b.key || 'a building';
+
+/**
+ * Takes down the rested buildings standing on these lots. Not a lot clear: the lots stay, and a live agent there is
+ * never touched (so a lot a live agent is on — a lot that can't be cleared — can still have its old buildings taken
+ * down, one at a time or all of them at once).
+ */
+async function demolishResting(keys) {
+  const uniq = [...new Set(keys)].filter((k) => world.plots.has(k));
+  if (!uniq.length) return;
+  const stats = uniq.map(lotStatus);
+  const all = stats.flatMap((s) => s.standing);
+  if (!all.length) { toast('No rested buildings standing on the selected lots', true); return; }
+  const liveLots = lotsBulk(stats).liveBlocked;
+  const names = all.slice(0, 6).map(bName).join(', ') + (all.length > 6 ? `, +${all.length - 6} more` : '');
+  // (a lot a live agent is on can't be cleared, but its old buildings still go — and the agent is never touched)
+  const live = liveLots === 1 ? 'One of the lots has a live agent: it is left alone, and its lot stays.'
+    : liveLots ? `${liveLots} of the lots have live agents: they are left alone, and those lots stay.`
+    : 'The lots stay on the map.';
+  if (!confirm(`Take down ${all.length} rested building${all.length === 1 ? '' : 's'}?\n\n${names}\n\nTheir buildings go; their sessions stay in History, and can still be resumed. ${live}`)) return;
+  let demolished = 0; const failed = [];
+  for (const b of all) {
+    const r = await takeDown(b);
+    if (r.ok) demolished++; else failed.push(`${bName(b)}: ${r.error || 'failed'}`);
+  }
+  toast(`Took down ${demolished} rested building${demolished === 1 ? '' : 's'}${failed.length ? ` · ${failed.length} failed` : ''}`, failed.length > 0);
+  if (failed.length) console.warn('[malkuth] buildings not taken down:', failed);
+}
+
+async function clearLots(keys, { force = false } = {}) {
+  const uniq = [...new Set(keys)].filter((k) => world.plots.has(k));
+  if (!uniq.length) return;
+  const stats = uniq.map(lotStatus);
+  const b = lotsBulk(stats);
+  const empty = stats.filter((s) => !s.live.length && !s.standing.length);
+
+  if (!force) {
+    const targets = empty;
+    if (!targets.length) {
+      const why = b.liveBlocked && b.standingOnly
+        ? `${b.standingOnly} have standing buildings, ${b.liveBlocked} have live agents`
+        : b.standingOnly ? `${b.standingOnly} have standing buildings — take them down, or Force clear` : `${b.liveBlocked} have live agents`;
+      toast(`No empty lots to clear: ${why}`, true);
+      return;
+    }
+    const names = targets.slice(0, 6).map((s) => s.name).join(', ') + (targets.length > 6 ? `, +${targets.length - 6} more` : '');
+    if (!confirm(`Clear ${targets.length} empty lot${targets.length === 1 ? '' : 's'}?\n\n${names}${b.standingOnly || b.liveBlocked ? `\n\nSkipped: ${b.standingOnly} with standing buildings, ${b.liveBlocked} with live agents.` : ''}`)) return;
+    let cleared = 0; const failed = [];
+    for (const s of targets) {
+      const r = await postJson('/api/lots/clear', { cwd: s.key }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+      if (r.ok) cleared++; else failed.push(`${s.name}: ${r.error || 'failed'}`);
+    }
+    toast(`Cleared ${cleared} lot${cleared === 1 ? '' : 's'}${b.standingOnly ? ` · skipped ${b.standingOnly} with standing buildings` : ''}${b.liveBlocked ? ` · skipped ${b.liveBlocked} with live agents` : ''}${failed.length ? ` · ${failed.length} failed` : ''}`, failed.length > 0);
+    if (cleared) (await import('./buildings.js')).setPickedLots([]);
+    return;
+  }
+
+  // Force: take the rested buildings down, then clear; never touch live agents.
+  const targets = stats.filter((s) => !s.live.length); // empty or only standing
+  if (!targets.length) { toast(`No lots can be force-cleared: all ${b.liveBlocked} selected lot${b.liveBlocked === 1 ? ' has' : 's have'} live agents`, true); return; }
+  const standCount = targets.reduce((n, s) => n + s.standing.length, 0);
+  const names = targets.slice(0, 6).map((s) => s.name).join(', ') + (targets.length > 6 ? `, +${targets.length - 6} more` : '');
+  if (!confirm(`Force clear ${targets.length} lot${targets.length === 1 ? '' : 's'}?\n\n${names}\n\nThis takes down ${standCount} rested building${standCount === 1 ? '' : 's'}, for good, and clears the lots. Their sessions stay in History.${b.liveBlocked ? `\n\n${b.liveBlocked} lot${b.liveBlocked === 1 ? '' : 's'} with live agents ${b.liveBlocked === 1 ? 'is' : 'are'} skipped: a live agent is never stopped, and keeps its lot.` : ''}`)) return;
+  let cleared = 0, demolished = 0; const failed = [];
+  for (const s of targets) {
+    let ok = true;
+    for (const x of s.standing) {
+      const r = await takeDown(x);
+      if (r.ok) demolished++; else { ok = false; failed.push(`${s.name}: ${bName(x)} not taken down (${r.error || 'failed'})`); }
+    }
+    if (!ok) continue;
+    const r = await postJson('/api/lots/clear', { cwd: s.key }).catch(() => ({ ok: false, error: 'Server unreachable' }));
+    if (r.ok) cleared++; else failed.push(`${s.name}: ${r.error || 'failed'}`);
+  }
+  toast(`Force-cleared ${cleared} lot${cleared === 1 ? '' : 's'} — took down ${demolished} rested building${demolished === 1 ? '' : 's'}${b.liveBlocked ? ` · skipped ${b.liveBlocked} with live agents` : ''}${failed.length ? ` · ${failed.length} failed` : ''}`, failed.length > 0);
+  if (cleared) (await import('./buildings.js')).setPickedLots([]);
+}
+
+/** Right-click menu for a set of selected lots. */
+function showLotsMenu(keys, x, y) {
+  const uniq = [...new Set((keys || []).filter((k) => world.plots.has(k)))];
+  if (!uniq.length) return false;
+  const b = lotsBulk(uniq.map(lotStatus));
+  tip.hidden = true;
+  lotPop.innerHTML = `<div class="tt-name">${b.lots} lot${b.lots === 1 ? '' : 's'} selected</div>
+    <div class="tt-sub">${b.empty} empty · ${b.standingLots} with ${b.standingCount} rested building${b.standingCount === 1 ? '' : 's'} · ${b.liveBlocked} with live agents</div>
+    <div class="lp-row"><button data-lp="clear-many" class="primary" ${b.canClear ? '' : 'disabled'} title="Clear only lots with no agents and no standing buildings">Clear ${b.empty} empty lot${b.empty === 1 ? '' : 's'}</button></div>
+    <div class="lp-row"><button data-lp="demolish-many" class="danger" ${b.canDemolish ? '' : 'disabled'} title="Take down the rested buildings standing on the selected lots. Their lots stay, and live agents are never touched — a lot a live agent is on, which can't be cleared, can still have its old buildings taken down.">Take down ${b.standingCount} rested building${b.standingCount === 1 ? '' : 's'}</button></div>
+    <div class="lp-row"><button data-lp="force-clear-many" class="danger" ${b.canForce ? '' : 'disabled'} title="Take down rested buildings, then clear the lots that have no live agents. Lots with live agents are skipped.">Force clear…</button></div>
+    <div class="lp-row"><button data-lp="clear-selection">Clear selection</button></div>`;
+  lotPop.dataset.lots = JSON.stringify(uniq);
+  delete lotPop.dataset.cwd;
+  placePop(x, y);
+  return true;
+}
+
 /** A theme with zones (the city's): what this lot's block is zoned for, one of the theme's zones (downtown, industrial, …). */
 function zoneRow(key) {
   const t = getTheme();
@@ -129,7 +242,14 @@ function bindLots() {
     const b = e.target.closest('[data-lp]');
     if (!b) return;
     const cwd = lotPop.dataset.cwd;
+    const lotsSel = lotPop.dataset.lots ? JSON.parse(lotPop.dataset.lots) : null;
     lotPop.hidden = true;
+    if (b.dataset.lp === 'clear-many') { await clearLots(lotsSel || [], { force: false }); return; }
+    if (b.dataset.lp === 'demolish-many') { await demolishResting(lotsSel || []); return; }
+    if (b.dataset.lp === 'force-clear-many') { await clearLots(lotsSel || [], { force: true }); return; }
+    if (b.dataset.lp === 'clear-selection') { const { setPickedLots } = await import('./buildings.js'); setPickedLots([]); return; }
+    if (!cwd) return;
+    if (b.dataset.lp === 'demolish') { await demolishResting([cwd]); return; }
     if (b.dataset.lp === 'imove') {
       const why = world.startPlacingItem({ id: lotPop.dataset.item });
       const turns = getTheme().itemInfo?.(lotPop.dataset.item)?.turns;
@@ -212,4 +332,4 @@ function bindLots() {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') lotPop.hidden = true; });
 }
 
-export { showLot, clearLot, terminalHere, filesHere, bindLots };
+export { showLot, clearLot, clearLots, demolishResting, lotStatus, showLotsMenu, terminalHere, filesHere, bindLots };
