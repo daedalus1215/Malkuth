@@ -179,9 +179,18 @@ function doChat(s, id) {
   }
 }
 
+/**
+ * The chat under an id, with anything the Day tab (or a pinned chat) knows about it that the lists don't: a session
+ * from an outpost, or one past History's 30 days, has no sleeping or rested record, but its row is there all the same.
+ */
+const subject = (id) => subjectOf(id, src()) || (() => {
+  const a = lookup(id);
+  return a ? { kind: 'log', a, id, key: a.key ?? null } : null;
+})();
+
 /** The menu on a chat: its own, or (it's among several picked out) theirs. Returns whether it opened. */
 function openFor(id, x, y, keys = false) {
-  const s = subjectOf(id, src());
+  const s = subject(id);
   if (!s) return false;
   const many = picked();
   if (many.length > 1 && (many.includes(id) || many.includes(s.id))) return openForPick(many, x, y, keys);
@@ -196,7 +205,7 @@ function openFor(id, x, y, keys = false) {
 }
 
 function openForPick(ids, x, y, keys = false) {
-  const subs = ids.map((id) => subjectOf(id, src())).filter(Boolean);
+  const subs = ids.map((id) => subject(id)).filter(Boolean);
   if (subs.length < 2) return false;
   const live = subs.filter((s) => s.kind === 'live').map((s) => s.a);
   const past = subs.filter((s) => s.kind !== 'live').map((s) => s.a);
@@ -242,7 +251,8 @@ function openForGroup(gid, x, y, keys = false) {
 /** Shift+F10 or the Menu key: the menu on the selected chat (or the pick-out), beside its row, else mid-screen. */
 function openOnSelected() {
   if (!store.selected) { toast('Pick a chat first: Shift+F10 opens its menu', true); return; }
-  const row = [...document.querySelectorAll(`#roster .agent-row[data-id="${CSS.escape(store.selected)}"]`)].find((r) => r.offsetParent);
+  // (its row, in whichever list has it: the Agents list, History, or the Day tab)
+  const row = [...document.querySelectorAll(`.agent-row[data-id="${CSS.escape(store.selected)}"]`)].find((r) => r.offsetParent);
   const r = row?.getBoundingClientRect();
   openFor(store.selected, r ? r.right - 12 : innerWidth / 2, r ? r.top + 8 : innerHeight / 3, true);
 }
@@ -259,7 +269,9 @@ function bindChatMenu() {
     const head = e.target.closest('[data-group]');
     if (row ? openFor(row.dataset.id, e.clientX, e.clientY) : head && openForGroup(head.dataset.group, e.clientX, e.clientY)) e.preventDefault();
   };
-  $('#roster').addEventListener('contextmenu', onList);
+  // (the Agents list, History's rows, and the Day tab's: a past session's menu, so one whose building still stands can be
+  // taken down from the list it shows in, not only from its building on the map)
+  for (const sel of ['#roster', '#history-list', '#day-list']) $(sel)?.addEventListener('contextmenu', onList);
   document.addEventListener('pointerdown', (e) => { if (!m.hidden && !m.contains(e.target)) close(); }, true);
   addEventListener('blur', close);
   addEventListener('resize', close);
