@@ -12,7 +12,7 @@ import { heights } from './dock.js';
 import { select } from './selection.js';
 import { unlockAudio, chime, answer } from './notify.js';
 import { renderBanner } from './sleepers.js';
-import { pickOutLot, lotCard } from './buildings.js';
+import { pickOutLot, lotCard, setPickedLots } from './buildings.js';
 import { openLaunch, openLaunchOn } from './launch.js';
 import { renderGroupBar, frozen, anyGroups, groupNameHtml, groupButtonsHtml, frameGroup } from './groups.js';
 import { renderLayoutMode } from './layouts.js';
@@ -208,6 +208,7 @@ function pickOut(ids, fore = null) {
     select(null);
     return null;
   }
+  if (store.pickedLots?.length) setPickedLots([]); // (picking chats out lets the lots' pick-out go, even when select() is skipped below)
   const lead = live.find((a) => a.id === fore) || live[0];
   if (lead.id !== store.selected) select(lead.id);
   setGroup(live.length > 1 ? live.map((a) => a.id) : null);

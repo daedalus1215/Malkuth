@@ -34,6 +34,7 @@ function showLot(plot, x, y) {
     ${costRow}
     <div class="lp-row"><button data-lp="new" class="primary">New agent here</button><button data-lp="term">Open terminal here</button><button data-lp="movelot" title="Move this lot, ${esc(hall)}, town and all, to another spot on the map">Move ${esc(hall)}</button>${getTheme().placeSite ? `<button data-lp="rally">${world.rally[plot.key] ? 'Move rally point' : 'Rally point'}</button>${world.rally[plot.key] ? '<button data-lp="unrally">Clear rally point</button>' : ''}` : ''}${standing ? `<button data-lp="demolish" class="danger" title="Take down the ${standing} rested building${standing === 1 ? '' : 's'} standing here. They stay in History${live ? '; live agents here are not touched' : ''}">Take down ${standing} rested building${standing === 1 ? '' : 's'}</button>` : ''}${live || standing ? '' : '<button data-lp="clear">Clear lot</button>'}${world.plots.size > 1 ? '<button data-lp="joinpick" title="Put this lot together with another: its agents, its time and its changes count there">Join onto…</button>' : ''}</div>${lotFolders(plot, lot)}${joinedRow(lot)}${splitRow(lot)}${zoneRow(plot.key)}${powerRow(plot.key)}${landmarkRow(plot.key)}${viewRow(plot)}`;
   lotPop.dataset.cwd = plot.key;
+  delete lotPop.dataset.lots;
   placePop(x, y);
 }
 /** A lot key's folder, short: `~/Projects/app`, or `app @box` for one on an outpost. */
@@ -78,6 +79,7 @@ function showJoinPick(key) {
     <div class="tt-act">Its agents move to that lot, and their time and changes count there. Split it off again from that lot's menu.</div>
     <div class="lp-row">${others.map((p) => `<button data-lp="join" data-to="${esc(p.key)}" title="${esc(lotLabel(p.key))}">${esc(p.name)}</button>`).join('')}<button data-lp="close">Cancel</button></div>`;
   lotPop.dataset.cwd = key;
+  delete lotPop.dataset.lots;
   lotPop.hidden = false;
   lotPop.style.top = `${Math.max(12, Math.min(parseFloat(lotPop.style.top) || 12, innerHeight - lotPop.offsetHeight - 12))}px`; // (taller now)
 }
@@ -154,6 +156,7 @@ async function clearLots(keys, { force = false } = {}) {
       if (r.ok) cleared++; else failed.push(`${s.name}: ${r.error || 'failed'}`);
     }
     toast(`Cleared ${cleared} lot${cleared === 1 ? '' : 's'}${b.standingOnly ? ` · skipped ${b.standingOnly} with standing buildings` : ''}${b.liveBlocked ? ` · skipped ${b.liveBlocked} with live agents` : ''}${failed.length ? ` · ${failed.length} failed` : ''}`, failed.length > 0);
+    if (failed.length) console.warn('[malkuth] lots not cleared:', failed);
     if (cleared) (await import('./buildings.js')).setPickedLots([]);
     return;
   }
@@ -176,6 +179,7 @@ async function clearLots(keys, { force = false } = {}) {
     if (r.ok) cleared++; else failed.push(`${s.name}: ${r.error || 'failed'}`);
   }
   toast(`Force-cleared ${cleared} lot${cleared === 1 ? '' : 's'} — took down ${demolished} rested building${demolished === 1 ? '' : 's'}${b.liveBlocked ? ` · skipped ${b.liveBlocked} with live agents` : ''}${failed.length ? ` · ${failed.length} failed` : ''}`, failed.length > 0);
+  if (failed.length) console.warn('[malkuth] lots not force-cleared:', failed);
   if (cleared) (await import('./buildings.js')).setPickedLots([]);
 }
 
@@ -193,6 +197,8 @@ function showLotsMenu(keys, x, y) {
     <div class="lp-row"><button data-lp="clear-selection">Clear selection</button></div>`;
   lotPop.dataset.lots = JSON.stringify(uniq);
   delete lotPop.dataset.cwd;
+  delete lotPop.dataset.item;
+  delete lotPop.dataset.cell;
   placePop(x, y);
   return true;
 }
@@ -248,9 +254,7 @@ function bindLots() {
     if (b.dataset.lp === 'demolish-many') { await demolishResting(lotsSel || []); return; }
     if (b.dataset.lp === 'force-clear-many') { await clearLots(lotsSel || [], { force: true }); return; }
     if (b.dataset.lp === 'clear-selection') { const { setPickedLots } = await import('./buildings.js'); setPickedLots([]); return; }
-    if (!cwd) return;
-    if (b.dataset.lp === 'demolish') { await demolishResting([cwd]); return; }
-    if (b.dataset.lp === 'imove') {
+    if (b.dataset.lp === 'imove') { // (park items and zone cells have no lot key: these must not be gated on cwd)
       const why = world.startPlacingItem({ id: lotPop.dataset.item });
       const turns = getTheme().itemInfo?.(lotPop.dataset.item)?.turns;
       toast(why || `Click where it should go${turns ? ' · R to turn it' : ''} · Esc to leave it where it is`, !!why);
@@ -282,6 +286,13 @@ function bindLots() {
       }
       return;
     }
+    if (b.dataset.lp === 'irazeall') { // (a whole walkway: every square joined to that one)
+      const t = getTheme();
+      if (t.removeItems?.(t.walkwayOf?.(lotPop.dataset.item) || [])) { renderTickets(); renderBuildPick(); }
+      return;
+    }
+    if (!cwd) return;
+    if (b.dataset.lp === 'demolish') { await demolishResting([cwd]); return; }
     if (b.dataset.lp === 'zone') {
       const t = getTheme();
       const z = t.zones?.find((Z) => Z.id === b.dataset.zone);
@@ -298,11 +309,6 @@ function bindLots() {
       const to = b.dataset.lp === 'join' ? b.dataset.to : null;
       const r = await postJson('/api/lots/join', { from, to }).catch(() => ({ ok: false, error: 'Server unreachable' }));
       toast(r.ok ? (to ? `${lotName(from)} joined onto ${lotName(to)}` : `${lotName(from)} is a lot of its own again`) : r.error || 'Could not do that', !r.ok);
-      return;
-    }
-    if (b.dataset.lp === 'irazeall') { // (a whole walkway: every square joined to that one)
-      const t = getTheme();
-      if (t.removeItems?.(t.walkwayOf?.(lotPop.dataset.item) || [])) { renderTickets(); renderBuildPick(); }
       return;
     }
     if (b.dataset.lp === 'splitoff' || b.dataset.lp === 'unsplit') {

@@ -269,9 +269,9 @@ function bindChatMenu() {
     const head = e.target.closest('[data-group]');
     if (row ? openFor(row.dataset.id, e.clientX, e.clientY) : head && openForGroup(head.dataset.group, e.clientX, e.clientY)) e.preventDefault();
   };
-  // (the Agents list, History's rows, and the Day tab's: a past session's menu, so one whose building still stands can be
-  // taken down from the list it shows in, not only from its building on the map)
-  for (const sel of ['#roster', '#history-list', '#day-list']) $(sel)?.addEventListener('contextmenu', onList);
+  // (the Agents list, History's rows, and the Day tab's are all inside #roster: one listener covers them all, so a past
+  // session's menu opens from whichever list shows it, and only once)
+  $('#roster').addEventListener('contextmenu', onList);
   document.addEventListener('pointerdown', (e) => { if (!m.hidden && !m.contains(e.target)) close(); }, true);
   addEventListener('blur', close);
   addEventListener('resize', close);

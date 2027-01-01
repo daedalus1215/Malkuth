@@ -1336,7 +1336,7 @@ body.dense-details .panel .p-alerts { display: none !important; }
   border-color: #ffd34d; color: #ffd34d; background: linear-gradient(#34448a, #1c2756);
   box-shadow: inset 0 0 0 1px rgba(255, 211, 77, 0.35), 0 2px 0 rgba(0, 0, 0, 0.4);
 }
-:root[data-theme="park"] :is(.p-actions button.danger, .ps-row button.danger):not(#_) {
+:root[data-theme="park"] :is(.p-actions button.danger, .ps-row button.danger, .lp-row button.danger):not(#_) {
   background: linear-gradient(#8e2a18, #4e130a); color: #ffd9c9; border-color: rgba(255, 150, 120, 0.6);
 }
 /* edit boxes: sunk into the navy, gold round them, lit when you're typing */
@@ -1513,7 +1513,7 @@ body.dense-details .panel .p-alerts { display: none !important; }
 :root[data-look="light"] :is(#tickets, #btn-build.on, #build-pick .bp-price, #build-pick .bp-head) { color: #946f00; }
 :root[data-look="light"] #btn-build.on { border-color: #d0a11c; }
 /* the plain themes' red buttons: red lettering on the light ground, where the dark one had pink */
-:root[data-look="light"]:not([data-family="park"]) .panel :is(.p-actions button.danger, .keys-row button.danger) { color: var(--error); }
+:root[data-look="light"]:not([data-family="park"]) :is(.panel :is(.p-actions button.danger, .keys-row button.danger), #lot-pop .lp-row button.danger) { color: var(--error); }
 :root[data-look="light"]:not([data-family="park"]) .panel .ps-row button.danger {
   color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent);
 }
@@ -1541,14 +1541,14 @@ body.dense-details .panel .p-alerts { display: none !important; }
 }
 :root[data-look="light"][data-family="park"] :is(#tooltip, #lot-pop, #toast) { background: linear-gradient(#fffaf0, #f4ead2); }
 :root[data-look="light"][data-family="park"] :is(.p-actions button:not(.primary, .danger), .ps-row button:not(.danger), .p-rename button:not(.primary),
-  .lp-row button:not(.primary), #c-send:not(.primary), #c-queue, .l-actions button:not(.primary), .d-bar button:not(.icon, .primary),
+  .lp-row button:not(.primary, .danger), #c-send:not(.primary), #c-queue, .l-actions button:not(.primary), .d-bar button:not(.icon, .primary),
   #banner button:not(.icon, .primary), .m-opt, .l-harness button, .keys-row button, .r-tabs button:not(.on), .p-tabs [data-tab]:not(.on),
   .d-bar .d-mode button:not(.on), select.theme) {
   background: linear-gradient(#fffdf6, #f3e7c9); color: #1d2347; text-shadow: none; border-color: rgba(196, 144, 40, 0.6);
   box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(120, 84, 20, 0.25);
 }
 :root[data-look="light"][data-family="park"] :is(.p-actions button:not(.primary, .danger), .ps-row button:not(.danger), .p-rename button:not(.primary),
-  .lp-row button:not(.primary), #c-send:not(.primary), #c-queue, .l-actions button:not(.primary), .d-bar button:not(.icon, .primary),
+  .lp-row button:not(.primary, .danger), #c-send:not(.primary), #c-queue, .l-actions button:not(.primary), .d-bar button:not(.icon, .primary),
   #banner button:not(.icon, .primary), .m-opt, .l-harness button, .keys-row button, .r-tabs button:not(.on), .p-tabs [data-tab]:not(.on),
   .d-bar .d-mode button:not(.on)):hover:not(:disabled) {
   border-color: #e0a92a; box-shadow: inset 0 1px 0 #fff, 0 0 8px 1px rgba(240, 180, 40, 0.45), 0 3px 0 rgba(120, 84, 20, 0.25);
