@@ -165,6 +165,8 @@ export class World {
     this.bounds = { minX: -3, maxX: 3, minY: -3, maxY: 3 };
     this.selected = null;
     this.hovered = null;
+    this.pickedLot = null; // (a lot picked out by its hall, the park's console)
+    this.pickedLots = new Set(); // (lots picked out by the drag box / shift-click, for bulk actions)
     this.groupOfKey = new Map(); // (each chat's group by its session key: world/groups.js)
     this.holding = null; // (a press held on a building, till it lifts: world/lift.js)
     this.lift = null; // (a building lifted, and the selection on its lot with it)

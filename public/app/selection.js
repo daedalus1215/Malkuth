@@ -6,7 +6,7 @@ import { lookup } from './boxes.js';
 import { pins, setActivePanel, unpin, savePins } from './panels.js';
 import { visualState, ack, attentionKind } from './needs.js';
 import { render, setGroup, updateInsets, revealInList } from './chrome.js';
-import { pickOutLot } from './buildings.js';
+import { pickOutLot, setPickedLots } from './buildings.js';
 
 /**
  * Picks out one agent (or none). A group (several picked out at once, by their lot or a box) ends, unless keepGroup:
@@ -20,6 +20,7 @@ function select(id, { keepGroup = false, hall = null } = {}) {
   }
   if (!keepGroup || !id || !store.group?.includes(id)) setGroup(null);
   if (store.lot) pickOutLot();
+  if (store.pickedLots.length) setPickedLots([]);
   store.hall = hall; // picked out by its lot's hall: the console shows the hall
   store.selected = id;
   world.selected = id;

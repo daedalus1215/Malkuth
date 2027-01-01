@@ -103,7 +103,7 @@ const input = {
         if (e.button === 2) this.menuAt(e.clientX, e.clientY);
         else this.click(e.clientX, e.clientY, e.shiftKey);
       } else if (down?.box && this.box) {
-        this.hooks.onSelectBox?.(this.idsInBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1));
+        this.hooks.onSelectBox?.(this.idsInBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1), this.lotsInBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1));
       }
       this.box = null;
       this.roamHold = null;
@@ -173,12 +173,18 @@ const input = {
   },
 
   /** Right-click: a chat's building, its chat menu (if the page has one); an area's sign or centrepiece, its group menu;
-   * else the options for the lot under the pointer. */
+   * a picked lot, the selection menu; else the options for the lot under the pointer. */
   menuAt(sx, sy) {
     const h = this.hitAt(sx, sy) || this.groundHit(sx, sy);
     if (h?.area || h?.areaId) { this.hooks.onAreaMenu?.(h.groupId ?? h.areaId, sx, sy); return; }
-    if (h?.id && this.hooks.onChatMenu?.(h.id, sx, sy)) return;
     const plot = h?.plot || (h?.id && this.ents.get(h.id)?.plot) || null;
+    // A picked lot's menu takes precedence over a chat's: a building of a session done with is what the lot's actions
+    // act on, so a drag over a town (which picks its chats out too) still asks for its lots. A live chat under the
+    // pointer that's picked out keeps its pick-out's menu (chat-list.md §5.6): that one's about the chats.
+    const resting = h?.id && this.ents.get(h.id)?.a?.rested;
+    const chatPicked = h?.id && !resting && (this.selected === h.id || this.group?.has(h.id));
+    if (plot && !chatPicked && this.pickedLots?.has(plot.key) && this.hooks.onLotsMenu?.([...this.pickedLots], sx, sy)) return;
+    if (h?.id && this.hooks.onChatMenu?.(h.id, sx, sy)) return;
     if (h?.item) this.hooks.onItem?.(h.item, sx, sy);
     else if (plot) this.hooks.onPlotMenu?.(plot, sx, sy);
   },
@@ -196,7 +202,7 @@ const input = {
     if (h.area || h.areaId) { if (!this.placing) this.hooks.onAreaMenu?.(h.groupId ?? h.areaId, sx, sy); return; } // (the sign or centrepiece opens its group's menu)
     if (h.id && shift) this.hooks.onToggle?.([h.id]);
     else if (h.id) this.hooks.onSelect?.(h.id);
-    else if (h.plot && shift) this.hooks.onToggle?.(h.plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => e.id)); // (its agents: not those done with)
+    else if (h.plot && shift) this.hooks.onTogglePlot?.(h.plot.key);
     else if (h.item) this.hooks.onItem?.(h.item, sx, sy); // (something you built: its own menu, never a chat)
     else if (h.plot) this.hooks.onSelectPlot?.(h.plot.ents.filter((e) => e.gone == null && !e.a?.rested).map((e) => e.id), h.plot, sx, sy);
   },

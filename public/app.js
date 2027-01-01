@@ -36,8 +36,8 @@ import { bindKeys } from './app/keyboard.js';
 import { postTowns, startBuild } from './app/town.js';
 import { ticketsShown, renderTickets, toggleParkBuild, showItem } from './app/parkitems.js';
 import { ticketIcon } from './app/words.js';
-import { renderBuildPick, selectLot, lotCommand, bindBuildPick } from './app/buildings.js';
-import { showLot, bindLots } from './app/lots.js';
+import { renderBuildPick, selectLot, lotCommand, bindBuildPick, setPickedLots, togglePickedLot } from './app/buildings.js';
+import { showLot, bindLots, showLotsMenu } from './app/lots.js';
 import { connect } from './app/live.js';
 
 const store = {
@@ -46,6 +46,7 @@ const store = {
   byId: new Map(),
   order: [],
   selected: null,
+  pickedLots: [], // lots/blocks picked out by drag box / shift-click, for bulk actions
   first: true,
   acked: load('malkuth.acked', {}), // id -> when you last looked at it
   finished: new Map(), // id -> when we saw it go from busy to idle
@@ -126,6 +127,7 @@ const world = new World($('#world'), {
     answer(id);
   },
   onPlotMenu: (plot, x, y) => showLot(plot, x, y),
+  onLotsMenu: (keys, x, y) => showLotsMenu(keys, x, y),
   onChatMenu: (id, x, y) => onMapMenu(id, x, y), // (a building: its chat's menu; a hall, a landmark, the ground: the lot's)
   onAreaMenu: (id, x, y) => openForGroup(id, x, y), // (an area's sign or centrepiece: its group's menu)
   onSelectPlot: (ids, plot, x, y) => {
@@ -152,10 +154,12 @@ const world = new World($('#world'), {
     if (plot && getTheme().cues) chime('hall', null, plot.key);
     else answer(pick.id);
   },
-  onSelectBox: (ids) => {
-    // a drag: everyone in the box, the one that needs you most to the fore
-    const fore = pickOut(ids);
+  onSelectBox: (ids, lots = []) => {
+    // a drag: everyone in the box (and any lots it covers, for bulk clear), the one that needs you most to the fore
+    const fore = pickOut(ids); // select() clears pickedLots, so set them after
     if (fore) answer(fore);
+    setPickedLots(lots);
+    if (!fore && lots.length) toast(`${lots.length} lot${lots.length === 1 ? '' : 's'} selected · right-click one for what they can be cleared of`);
   },
   onToggle: (ids) => {
     // shift-click: an agent (or a lot's) added to what's picked out, or taken out of it if they're all in it already
@@ -164,6 +168,7 @@ const world = new World($('#world'), {
     const next = all ? now.filter((id) => !ids.includes(id)) : [...now, ...ids.filter((id) => !now.includes(id))];
     if (pickOut(next, store.selected) && !all) answer(ids[0]);
   },
+  onTogglePlot: (key) => { togglePickedLot(key); },
   onHover: (id, x, y, plot, item) => hover(id, x, y, plot, item),
   onZoomPast: (dir, x, y) => zoomScale(dir, x, y), // (the wheel past a zoom limit: Matter's next scale, finer or coarser)
   // something you built (the park's): its own menu, never a chat; one put down

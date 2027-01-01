@@ -6,7 +6,7 @@ import { drawWarning, BUSY, theme, modelColor, drawSprite, MINION_OFF, hoursMinu
 const pieces = {
   drawBuilding(ctx, p) {
     const active = p.ents?.some((e) => e.gone == null && BUSY.has(e.a.vs));
-    const hit = theme.drawBuilding(ctx, p, { active, t: this.t, todayMs: this.today?.[p.key] || 0, lot: this.lotInfo(p.key), picked: this.pickedLot === p.key });
+    const hit = theme.drawBuilding(ctx, p, { active, t: this.t, todayMs: this.today?.[p.key] || 0, lot: this.lotInfo(p.key), picked: this.pickedLot === p.key || !!this.pickedLots?.has(p.key) });
     if (hit) this.hits.push({ plot: p, hall: true, ...hit });
   },
 
