@@ -82,6 +82,18 @@ export function cellsLook() {
     cool: [150, 92, 196], // (a quiet lot's glow: violet)
     warm: [255, 150, 112], // (a busy day's: warm coral)
     patch: (g, p, i) => tissue(g, p.cx, p.cy, p.r + 1, TISSUE, 1, 0, i),
+    history: (ctx, x, y, q, a) => { // (a lot's older sessions, #208: ghost cells — a faint membrane, a speck of nucleus)
+      const rr = 3.2 + 2.4 * q;
+      ctx.globalAlpha = a * 0.3;
+      ctx.strokeStyle = '#e59ac4';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rr, rr * 0.55, 0, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = a * 0.45;
+      ctx.fillStyle = '#ffc2dc';
+      ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+    },
     far: (ctx, x, y, s) => { // (a vesicle: a little ring of membrane)
       ctx.strokeStyle = '#d98fbb';
       ctx.lineWidth = 0.8;

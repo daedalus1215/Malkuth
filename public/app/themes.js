@@ -12,7 +12,7 @@ import { musicEl, setTrack, playMusic } from './music.js';
 import { renderTickets, toggleParkBuild } from './parkitems.js';
 import { pickOutLot } from './buildings.js';
 import { renderLegend } from './views.js';
-import { fewestRested } from './rested.js';
+import { fewestRested, olderRested } from './rested.js';
 
 /** The season, for a theme that has them (the Options' Season section), and the time of day. */
 const seasonPrefs = () => ({ season: store.season, snow: store.snow, daylight: store.daylight, weather: store.weather });
@@ -73,7 +73,11 @@ function mapList() {
   }
   return out.filter(inMap);
 }
-const pushWorld = (drop = false) => world.setAgents(mapList(), { drop });
+const pushWorld = (drop = false) => {
+  const th = getTheme();
+  world.older = th.keepsRested ? olderRested(store.rested, th.restedPerLot, store.selected) : {}; // (each lot's sessions past the few it shows: lotInfo's older)
+  world.setAgents(mapList(), { drop });
+};
 let keptRested = null; // (which of the sessions done with the theme as last dressed showed: switching, the map is told)
 
 /** The theme picker's choices, and what changing it does; the season looked at again each minute. (Once, as the page loads: app.js.) */

@@ -82,7 +82,8 @@ const news = {
     this.wake();
   },
 
-  /** What a theme may want to know about a lot: today's and all-time agent time, its sessions' work, its repo. */
+  /** What a theme may want to know about a lot: today's and all-time agent time, its sessions' work, its repo, and how
+   * many sessions done with it holds past those on the map (older: a theme that shows only a few a lot, #208). */
   lotInfo(key) {
     const g = this.git?.[key];
     return {
@@ -92,6 +93,7 @@ const news = {
       work: this.work?.[key] || [],
       commits: g?.commits || 0,
       changed: g?.changed || 0,
+      older: this.older?.[key] || 0,
     };
   },
 

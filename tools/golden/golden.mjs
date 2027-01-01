@@ -102,6 +102,7 @@ const SHOTS = [
     { name: `matter-${era}`, theme: `matter&era=${era}`, isolated: true, t: at(12) },
     { name: `matter-${era}-close`, theme: `matter&era=${era}`, isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
     { name: `matter-${era}-area`, theme: `matter&era=${era}`, isolated: true, t: at(12), area: true },
+    { name: `matter-${era}-history`, theme: `matter&era=${era}`, isolated: true, t: at(12), history: true }, // (gamma's and delta's older sessions as their medium thickening, #208)
   ]),
   { name: 'matter-dust-far', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.2 } },
 ];
@@ -219,6 +220,7 @@ try {
     stub.area(s.area);
     stub.supply(s.supply);
     stub.railway(s.railway);
+    stub.history(s.history);
     const png = await shoot(browser, stub.port, s);
     const file = path.join(BASE, `${s.name}.png`);
     fs.writeFileSync(path.join(OUT, `${s.name}.png`), png);
@@ -240,6 +242,7 @@ try {
     stub.area(false);
     stub.supply(false);
     stub.railway(false);
+    stub.history(false);
     const log = await cueLog(browser, stub.port, query, isolated);
     const file = path.join(BASE, logName);
     fs.writeFileSync(path.join(OUT, logName), log);

@@ -63,6 +63,11 @@ const restedList = () => [
   rested(P.alpha, 1, 300e3, 3 * H), rested(P.alpha, 2, 45e3, 30 * H),
   rested(P.gamma, 1, 200e3, 5 * H), rested(P.gamma, 2, 120e3, 50 * H), rested(P.gamma, 3, 20e3, 70 * H),
 ];
+/** (For the history shots only, #208: gamma and delta with many more sessions done with, older than those above.) */
+const historyList = () => [
+  ...Array.from({ length: 20 }, (_, i) => rested(P.gamma, 10 + i, 30e3, (80 + 10 * i) * H)),
+  ...Array.from({ length: 60 }, (_, i) => rested(P.delta, 10 + i, 30e3, (80 + 10 * i) * H)),
+];
 
 /** A city item as kept (lib/towns.js isItem). */
 const item = (kind, at, extra = {}) => ({ kind, at, built: NOW - 20 * H, rev: NOW - 20 * H, ...extra });
@@ -119,7 +124,7 @@ function today() {
 
 /** Every event the server's stream opens with, in its order: [[name, data]]. */
 /** What the stream opens with; zones (project → zone, by name) over the fixture's own, for a shot that asks. */
-export function events(zones = null, { area = false, supply = false, railway = false } = {}) {
+export function events(zones = null, { area = false, supply = false, railway = false, history = false } = {}) {
   const railItems = railway
     ? Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`item:m-rail-${i}`, item('asia.meiji:narrowgauge', [1 + i, 22])]))
     : null;
@@ -132,7 +137,7 @@ export function events(zones = null, { area = false, supply = false, railway = f
     ['outposts', { here: '', boxes: [] }],
     ['agents', agents()],
     ['sleepers', []],
-    ['rested', restedList()],
+    ['rested', history ? [...restedList(), ...historyList()] : restedList()],
     ['lots', Object.values(P).map((p) => ({ cwd: p.cwd, project: p.project, lastSeen: NOW - 60e3 }))],
     ['today', today()],
     ['git', {}],

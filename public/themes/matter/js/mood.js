@@ -266,7 +266,8 @@ export function makeMood(fx, opts = {}) {
   /** A lot's glow by its day (the world's plot shadow, each frame, under all that stands): its pool of light cool and
    * faint with little done today, warming to amber and brightening with more (full at 6 h); breathing while any of its
    * motes is at work. Zoomed out, where the motes condense, this is what says where the day's work went. */
-  function drawLotGlow(ctx, p, { todayMs = 0 } = {}) {
+  function drawLotGlow(ctx, p, { todayMs = 0, lot = null } = {}) {
+    if (lot?.older && fx.level !== 'off') drawHistory(ctx, p, lot.older, opts.history || specks);
     const k = Math.min(1, Math.sqrt(todayMs / (6 * 3.6e6))); // (full at 6 h)
     const ents = (p.ents || []).filter((e) => e.gone == null);
     const busy = ents.length ? ents.filter((e) => BUSY_VS.has(e.a.vs || e.a.state)).length / ents.length : 0;
@@ -293,4 +294,38 @@ export function makeMood(fx, opts = {}) {
   }
 
   return { drawGround, drawLow, drawAir, drawLight, beamAt, drawLotGlow };
+}
+
+/**
+ * A lot's history (#208): the sessions it holds past the few on the map, as its medium thickening — mark(ctx, x, y,
+ * r, a) drawn at n places over the lot, seeded by its key (the same each frame), n growing slowly with how many:
+ * 14 for one, about 50 for ten, 90 at most. Faint, under everything that stands there.
+ */
+function drawHistory(ctx, p, older, mark) {
+  const n = Math.min(90, Math.round(14 * Math.log2(1 + older)));
+  let s = 0;
+  for (const ch of String(p.key)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const a0 = ctx.globalAlpha;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const ang = r() * TAU;
+    const d = 4.6 * Math.sqrt(r()); // (even over the lot's round patch)
+    const [x, y] = iso(p.ox + 5 + Math.cos(ang) * d, p.oy + 5 + Math.sin(ang) * d);
+    mark(ctx, x, y, r(), a0 * (1 - 0.6 * (d / 4.6) ** 2));
+  }
+  ctx.restore();
+}
+/** Dust's history: dim specks settled on the lot. */
+function specks(ctx, x, y, q, a) {
+  ctx.globalAlpha = a * (0.1 + 0.08 * q); // (a soft grain round it, then the speck)
+  ctx.fillStyle = '#b8c6ff';
+  ctx.beginPath();
+  ctx.arc(x, y, 2.5 + 1.5 * q, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = a * (0.5 + 0.3 * q);
+  ctx.fillStyle = '#eef2ff';
+  const w = 1.4 + q;
+  ctx.fillRect(x - w / 2, y - w / 2, w, w);
 }
