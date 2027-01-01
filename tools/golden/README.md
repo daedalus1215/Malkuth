@@ -40,6 +40,8 @@ Matter's shots (`matter-*`): each scale fitted, close, with an Area and with its
 which each scale draws as its own counterpart on the same squares), Dust far out, and `matter-glide`: the change from
 Dust to Cells caught halfway (0.8 s of its 1.6 s), motes morphing and the two mediums crossing. The motes move (roam's
 flocking), but on the frozen clock and seeded random numbers, so they land in the same place every run.
+`matter-glide` is taken below the top bar (`below: 60`): changing the scale rebuilds the top bar's chips, and their
+CSS glow, held at its start in every other shot, came out a compositor frame in on about one run in three.
 
 They're drawn in software like the rest, so *Particles: Auto* picks **Light** on purpose: no bloom, fewer particles.
 The Full look needs a GPU, and a GPU's pixels differ from one machine and driver to the next, so it isn't covered
