@@ -250,19 +250,60 @@ export function dayRecord(s) {
   };
 }
 
-/** The Day tab: per project, agent time and the sessions that worked there. */
-export function renderDay(el, sumEl, day, selected, now) {
+/** Wall time of a bucket of day sessions: their working spans merged (overlap counted once); summed active time where a session has no spans. */
+function wallOf(list) {
+  const spans = list.flatMap((s) => s.spans || []);
+  if (!spans.length) return list.reduce((n, s) => n + (s.activeMs || 0), 0);
+  const merged = [];
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else merged.push([a, b]);
+  }
+  return merged.reduce((n, [a, b]) => n + (b - a), 0);
+}
+
+/**
+ * A day cut by Group instead of project: its sessions under their chat's group — the groups the page holds now,
+ * else the group the day read stamped on the session — busiest first, the ungrouped in their own bucket.
+ * [{ group, hue, agentMs, wallMs, sessions }]
+ */
+export function dayGroups(day, groups = []) {
+  const by = new Map();
+  for (const s of day.sessions || []) {
+    const g = s.key ? groups.find((x) => x.members?.includes(s.key)) : null;
+    const name = g?.name || s.group || '';
+    const hue = g?.hue ?? s.groupHue ?? null;
+    const b = by.get(name) || { group: name, hue, agentMs: 0, wallMs: 0, sessions: [] };
+    b.agentMs += s.activeMs || 0;
+    b.sessions.push(s);
+    if (b.hue == null && hue != null) b.hue = hue;
+    by.set(name, b);
+  }
+  for (const b of by.values()) b.wallMs = wallOf(b.sessions);
+  return [...by.values()].sort((a, b) => b.agentMs - a.agentMs || (a.sessions[0]?.first || 0) - (b.sessions[0]?.first || 0));
+}
+
+const groupDot = (hue) => (hue != null ? `<span class="cm-hue" style="--gh:${hue}"></span>` : '');
+
+/** The Day tab: per project (or per group, `by: 'group'`), agent time and the sessions that worked there. */
+export function renderDay(el, sumEl, day, selected, now, { by = 'project', groups = [] } = {}) {
   if (!day) { el.innerHTML = '<li class="empty">Reading your session logs…</li>'; sumEl.innerHTML = ''; return; }
   if (day.error) { el.innerHTML = `<li class="empty">${esc(day.error)}</li>`; sumEl.innerHTML = ''; return; }
   const t = day.totals;
+  const grouped = by === 'group';
+  const sections = grouped ? dayGroups(day, groups) : day.projects;
+  const count = grouped ? sections.length : t.projects;
   sumEl.innerHTML = t.sessions
-    ? `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${t.projects} project${t.projects === 1 ? '' : 's'}`
+    ? `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${count} ${grouped ? 'group' : 'project'}${count === 1 ? '' : 's'}`
     : '';
   if (!t.sessions) { el.innerHTML = '<li class="empty">No agent sessions that day.</li>'; return; }
   const byKey = new Map(day.sessions.map((s) => [s.key, s]));
-  el.innerHTML = day.projects.map((p) => {
-    const head = `<li class="section" title="${esc(p.cwd)}"><span>${esc(p.project)}</span><span class="d-t" title="Agent time (wall ${duration(p.wallMs)})">${duration(p.agentMs)}</span></li>`;
-    return head + p.sessions.map((k) => byKey.get(k)).filter(Boolean).map((s) => {
+  el.innerHTML = sections.map((p) => {
+    const head = grouped
+      ? `<li class="section" title="${esc(p.group ? `Group: ${p.group}` : 'Not in a group')}"><span>${groupDot(p.hue)}${esc(p.group || 'Not in a group')}</span><span class="d-t" title="Agent time (wall ${duration(p.wallMs)})">${duration(p.agentMs)}</span></li>`
+      : `<li class="section" title="${esc(p.cwd)}"><span>${esc(p.project)}</span><span class="d-t" title="Agent time (wall ${duration(p.wallMs)})">${duration(p.agentMs)}</span></li>`;
+    return head + (grouped ? p.sessions : p.sessions.map((k) => byKey.get(k)).filter(Boolean)).map((s) => {
       const prompts = s.turns.filter((x) => x.prompt).length;
       const a = {
         ...dayRecord(s), id: s.liveId || `sleep:${s.key}`, vs: s.liveId ? 'idle' : 'asleep',
@@ -281,13 +322,16 @@ export function renderDay(el, sumEl, day, selected, now) {
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export const shortDay = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
-/** The Day tab's Week view: agent time per project, a bar per day (click one to open that day). */
-export function renderWeek(el, sumEl, week) {
+/** The Day tab's Week view: agent time per project (or per group, `by: 'group'`), a bar per day (click one to open that day). */
+export function renderWeek(el, sumEl, week, { by = 'project' } = {}) {
   if (!week) { el.innerHTML = '<li class="empty">Reading your session logs…</li>'; sumEl.innerHTML = ''; return; }
   if (week.error) { el.innerHTML = `<li class="empty">${esc(week.error)}</li>`; sumEl.innerHTML = ''; return; }
   const t = week.totals;
+  const grouped = by === 'group';
+  const rows = grouped ? (week.groups || []) : week.projects;
+  const count = grouped ? (t.groups ?? rows.length) : t.projects;
   sumEl.innerHTML = `${esc(shortDay(week.start))} – ${esc(shortDay(week.end))}<br>`
-    + `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${t.projects} project${t.projects === 1 ? '' : 's'}`;
+    + `<b>${duration(t.agentMs)}</b> agent time <span title="At least one agent working">· ${duration(t.wallMs)} wall</span> · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${count} ${grouped ? 'group' : 'project'}${count === 1 ? '' : 's'}`;
   if (!t.sessions) { el.innerHTML = '<li class="empty">No agent sessions that week.</li>'; return; }
   const bars = (days, max) => `<div class="w-bars">${week.dates.map((d, i) => {
     const ms = days[d] || 0;
@@ -297,10 +341,14 @@ export function renderWeek(el, sumEl, week) {
       + `<span class="w-col"><i style="height:${max ? Math.round((100 * ms) / max) : 0}%"></i></span><span class="w-dow">${DOW[i]}</span></button>`;
   }).join('')}</div>`;
   const allMax = Math.max(1, ...Object.values(t.days));
-  const projMax = Math.max(1, ...week.projects.flatMap((p) => Object.values(p.days)));
-  el.innerHTML = `<li class="w-proj w-all"><div class="w-head"><span>All projects</span><span class="d-t">${duration(t.agentMs)}</span></div>${bars(t.days, allMax)}</li>`
-    + week.projects.map((p) => `<li class="w-proj" title="${esc(p.cwd)}"><div class="w-head"><span class="w-name">${esc(p.project)}</span>`
-      + `<span class="d-t" title="Wall ${duration(p.wallMs)} · ${p.sessions} session${p.sessions === 1 ? '' : 's'}">${duration(p.agentMs)}</span></div>${bars(p.days, projMax)}</li>`).join('');
+  const projMax = Math.max(1, ...rows.flatMap((p) => Object.values(p.days)));
+  el.innerHTML = `<li class="w-proj w-all"><div class="w-head"><span>${grouped ? 'All groups' : 'All projects'}</span><span class="d-t">${duration(t.agentMs)}</span></div>${bars(t.days, allMax)}</li>`
+    + rows.map((p) => {
+      const label = grouped ? (p.group || 'Not in a group') : p.project;
+      const title = grouped ? label : p.cwd;
+      return `<li class="w-proj" title="${esc(title)}"><div class="w-head"><span class="w-name">${grouped ? groupDot(p.hue) : ''}${esc(label)}</span>`
+        + `<span class="d-t" title="Wall ${duration(p.wallMs)} · ${p.sessions} session${p.sessions === 1 ? '' : 's'}">${duration(p.agentMs)}</span></div>${bars(p.days, projMax)}</li>`;
+    }).join('');
 }
 
 // Minimal, safe markdown: escape first, then code fences, > quotes, tables, inline code, bold, links and headings.

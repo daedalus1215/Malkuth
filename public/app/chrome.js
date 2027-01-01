@@ -157,8 +157,8 @@ function render() {
   renderRail();
   if (store.rtab === 'history') renderHistoryList(now);
   if (store.rtab === 'day') {
-    if (store.dayMode === 'week') renderWeek($('#day-list'), $('#d-sum'), store.week);
-    else renderDay($('#day-list'), $('#d-sum'), store.day, store.selected, Date.now());
+    if (store.dayMode === 'week') renderWeek($('#day-list'), $('#d-sum'), store.week, { by: store.dayBy });
+    else renderDay($('#day-list'), $('#d-sum'), store.day, store.selected, Date.now(), { by: store.dayBy, groups: store.groups });
   }
   markActiveRow(); // (last: every list has been drawn, and the chat the keys go to may have changed)
   renderBanner();

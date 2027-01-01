@@ -33,7 +33,7 @@ The **roster**'s tab of recent sessions: what ran, how each session ended, and t
 _Avoid_: archive (it is recent and resumable), Prompt history (that is what you said)
 
 **Day**:
-The **roster**'s tab of one day of agent work — per project, the agent time and the sessions that worked there, each with how it ended — and the week around it. Reading the day back: where the time went. Its Draft notes button starts the agent that writes your end-of-day notes from the day's **Digest**.
+The **roster**'s tab of one day of agent work — per project or per group (its Group by), the agent time and the sessions that worked there, each with how it ended — and the week around it, cut the same way. Reading the day back: where the time went. Its Draft notes button starts the agent that writes your end-of-day notes from the day's **Digest**.
 _Avoid_: timeline, calendar (it records work, not dates)
 
 **Digest**:
