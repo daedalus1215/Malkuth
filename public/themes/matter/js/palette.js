@@ -1,7 +1,7 @@
 // Matter's words and colours (#170, scaffolding): who's who (each harness's colour, on its motes' halos), what each
-// state looks like (the mote's core), each model's colour (its mote's band), and the medium's. The placeholder sheets
-// wear one dark field for all three scales; each real era (#171–#173) settles its own palette inside the rails of
-// #176 — particles are the idiom, anchors are the law.
+// state looks like (the mote's core), each model's colour (its mote's band), and the medium's. All three scales
+// (#171–#173) wear this one dark field; Cells and Atoms tint it with their own mood (js/cells.js, js/atoms.js),
+// inside the rails of #176 — particles are the idiom, anchors are the law.
 
 // each harness's colour (body, its shade and its light), its glyph and what it's called
 const HARNESS = {
@@ -33,8 +33,8 @@ const TOOL_ICON = {
 // one colour for each model: the band round its mote
 const BANDS = ['#ffd166', '#4fb3ff', '#ff6b52', '#8ada77', '#c08cff', '#ffa14d', '#43e0cd', '#ff8fc2'];
 
-// the medium, by scale: the placeholder lays one dark field for all three (the ground's tiles, from these); each
-// real era lays its own medium inside it (#171–#173). The five the world lays by default (grass, yard, deck, path,
+// the medium: one dark field for all three scales (the ground's tiles, from these); each scale lays its own air
+// over it (js/mood.js, with Cells' and Atoms' moods). The five the world lays by default (grass, yard, deck, path,
 // plaza), and the two a zoned block's ground would take (concrete, apron), as every sheet's ground carries them.
 const GROUND = {
   grass: ['#151a29', '#161c2c', '#141928', '#171d2e'],
