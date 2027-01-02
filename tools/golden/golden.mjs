@@ -106,8 +106,10 @@ const SHOTS = [
     { name: `matter-${era}-pieces`, theme: `matter&era=${era}`, isolated: true, t: at(12), pieces: true }, // (its four pieces placed: Dust's kinds, each scale's counterpart, #210)
   ]),
   { name: 'matter-dust-far', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.2 } },
-  // the glide from Dust to Cells, halfway (0.8 s of its 1.6 s): motes morphing, both mediums crossing (#210)
-  { name: 'matter-glide', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 1.2 }, glideTo: 'cells', glideSteps: 48 },
+  // the glide from Dust to Cells, halfway (0.8 s of its 1.6 s): motes morphing, both mediums crossing (#210). Below the
+  // top bar: the change of scale rebuilds its chips, whose CSS glow (held at its start in every other shot) then now
+  // and then comes out a compositor frame in, a few pixels that aren't the glide's
+  { name: 'matter-glide', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 1.2 }, glideTo: 'cells', glideSteps: 48, below: 60 },
 ];
 
 const opt = args();
@@ -159,7 +161,8 @@ async function shoot(browser, port, s) {
     await tab.ev(`__golden.step(${Number(s.glideSteps)})`);
   } else await tab.ev('__golden.step(60)');
   if (s.extraSteps) await tab.ev(`__golden.step(${Number(s.extraSteps)})`);
-  const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  const clip = s.below ? { clip: { x: 0, y: s.below, width: W, height: H - s.below, scale: 1 } } : {}; // (below: the shot starts under the top bar)
+  const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, ...clip });
   await tab.close();
   return Buffer.from(data, 'base64');
 }
