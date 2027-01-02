@@ -1,9 +1,10 @@
 // Matter's Cells (#172, on the #180 prototype): the town as living tissue, in Dust's glowing language — stylized, not
-// a microscope slide. Over Dust's sheet it changes the look and keeps the rest (roam, Particles, the bloom, threads,
-// moments, tool glyphs):
+// a microscope slide. Over Dust's sheet it changes the look and keeps the rest (Particles, the bloom, moments,
+// tool glyphs):
 // - the medium: dark, warm and wet (plum), its far specks vesicles drifting; no beam
 // - a lot: a patch of packed tissue — soft cells, each with a faint nucleus, thinning to its edge (the cached ground)
-// - an Area: a colony — tissue in its group's hue, pulsing, under its haze
+// - an Area: a colony — tissue in its group's hue, pulsing, under its haze; groupmates joined by membrane bridges
+//   (js/groups.js), vesicles carried along them, and held a little closer by roam
 // - the agent: a cell. Its membrane a soft wobbling blob in its harness's colour; its nucleus glowing in its state's
 //   colour; granules of cytoplasm going round inside, quick at work, still asleep; its model an organelle orbiting in
 //   its band's colour. Waiting on you: a signal runs round its membrane. An error: its membrane blebs.
@@ -103,6 +104,7 @@ export function cellsLook() {
     },
   };
   const groups = {
+    link: 'bridge', // (groupmates joined by membrane bridges: js/groups.js)
     tissue: (ctx, a, { t, hue, dense }) => {
       const [r, g, b] = hslRgb(hue, 0.6, 0.6);
       ctx.save();
@@ -111,6 +113,9 @@ export function cellsLook() {
       ctx.restore();
     },
   };
+
+  // colonies: groupmates held a little closer than Dust's, so their bridges stay short (Atoms' molecules closer still)
+  const roam = { groupCohesion: 2.4, flock: { groupWeight: 5, align: 0.7, alignRadius: 4 } };
 
   function drawSky(ctx, W, H) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -273,7 +278,7 @@ export function cellsLook() {
     drawMote(ctx, x, y, cy, o, { core, halo: h.body, glint: false }, 'over');
   }
 
-  return { mood, groups, drawSky, drawAgent, state: STATE };
+  return { mood, groups, roam, drawSky, drawAgent, state: STATE };
 }
 
 /** An HSL colour (h degrees, s and l 0–1) as [r, g, b]. */
