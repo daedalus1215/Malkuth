@@ -7,7 +7,7 @@ import { $, save } from './util.js';
 import { lookup } from './boxes.js';
 import { showRenamed, canUnread, markUnread, stopEscalations } from './needs.js';
 import { showConsole, revealInList, PIN_MIN, READ_MAX, STACK_MIN, openPanels, updateInsets } from './chrome.js';
-import { select, focusTerminal } from './selection.js';
+import { select, closePanel, focusTerminal } from './selection.js';
 import { chime } from './notify.js';
 import { openLaunch } from './launch.js';
 import { resumeHere, resumeOne, dismiss, demolish } from './sleepers.js';
@@ -411,7 +411,7 @@ function movePin(dir) {
 }
 
 const panelHooks = {
-  onClose: (self) => (self === panel ? select(null) : unpin(self.id)),
+  onClose: (self) => (self === panel ? closePanel() : unpin(self.id)),
   onStopped: (self, message, stopped) => { closeChat(stopped); toast(message); },
   onPin: (self) => (pins.some((p) => p.id === self.id) ? unpin(self.id) : pinCurrent(self.id)),
   onFocus: (id, self) => focusTerminal(id, self),

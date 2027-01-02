@@ -18,6 +18,14 @@ function select(id, { keepGroup = false, hall = null } = {}) {
     document.body.classList.remove('map-focus');
     try { localStorage.setItem('malkuth.layout', 'row'); } catch { /* ignore */ }
   }
+  // already picked: reopen its chat if you closed it; the map pick-out stays (a group, lots)
+  if (id && id === store.selected) {
+    if (!panel.isOpen) {
+      const a = lookup(id);
+      if (a) { panel.open(a); updateInsets(); render(); }
+    }
+    return;
+  }
   if (!keepGroup || !id || !store.group?.includes(id)) setGroup(null);
   if (store.lot) pickOutLot();
   if (store.pickedLots.length) setPickedLots([]);
@@ -50,6 +58,18 @@ function select(id, { keepGroup = false, hall = null } = {}) {
   world.focusOn(id);
   render();
   revealInList(id); // (the Agents list follows the chat you've picked, wherever you picked it)
+}
+
+/**
+ * Shuts the panel you're looking at. The map's pick-out stays: its rings, its lots, the console.
+ * Returns whether it was open.
+ */
+function closePanel() {
+  if (!panel.isOpen) return false;
+  panel.close();
+  updateInsets('smooth');
+  render();
+  return true;
 }
 
 async function focusTerminal(id, from = panel) {
@@ -87,4 +107,4 @@ function nextNeeding() {
   select(needs[(i + 1) % needs.length].id);
 }
 
-export { select, focusTerminal, cycle, nextNeeding };
+export { select, closePanel, focusTerminal, cycle, nextNeeding };

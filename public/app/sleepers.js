@@ -285,7 +285,7 @@ function bindSleepers() {
     if (head?.dataset.group && !e.target.closest('.s-caret')) { frameGroup(head.dataset.group); return; } // (a group's: the map round to its chats; its caret folds)
     if (head) { toggleFold('history', store.historySections, head.dataset.key); return; } // fold or open the section
     const row = e.target.closest('.agent-row');
-    if (row) select(row.dataset.id === store.selected ? null : row.dataset.id);
+    if (row) select(row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id);
   });
 
   // the Day tab: one day's sessions per project or per group (or a week of agent time, cut the same way), and an
@@ -306,7 +306,7 @@ function bindSleepers() {
     const bar = e.target.closest('.w-bar[data-date]');
     if (bar && !bar.disabled) { store.dayDate = bar.dataset.date; setDayMode('day'); return; }
     const row = e.target.closest('.agent-row');
-    if (row) select(row.dataset.id === store.selected ? null : row.dataset.id);
+    if (row) select(row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id);
   });
   $('#d-notes').addEventListener('click', async () => {
     const b = $('#d-notes');

@@ -20,7 +20,7 @@ import { dressLook } from './app/look.js';
 import { pins, makePanelRoot, gripToResize, gripToSplit, dragToDock, flagChat, panelHooks, toast } from './app/panels.js';
 import { bindNeeds } from './app/needs.js';
 import { render, setGroup, picked, pickOut, updateInsets, bindChrome } from './app/chrome.js';
-import { select } from './app/selection.js';
+import { select, closePanel } from './app/selection.js';
 import { hover } from './app/tooltip.js';
 import { unlockAudio, chime, answer } from './app/notify.js';
 import { bindMusic } from './app/music.js';
@@ -222,12 +222,12 @@ const gameConsole = new Console($('#console'), {
     const kind = getTheme().changeRide?.(world.ents.get(id), shift ? -1 : 1);
     if (kind) toast(`Its ride is now the ${kind}`);
   },
-  close: () => select(null),
+  close: () => { if (!closePanel()) select(null); }, // chat first; again lets the map pick-out go
   pick: (id) => {
     select(id, { keepGroup: true });
     answer(id);
   },
-  only: (id) => select(id), // double-clicked in the group: it alone, the group ended
+  only: (id) => { setGroup(null); select(id); }, // double-clicked in the group: it alone, the group ended
   drop: (id) => pickOut(picked().filter((x) => x !== id), store.selected), // shift-clicked: out of the group
   minimap: (ctx, w, h, id) => world.drawMinimap(ctx, w, h, id),
   ground: (x, y) => world.tiles?.get(`${x},${y}`) || null, // (what each square of the map is: a portrait of a corner of it)

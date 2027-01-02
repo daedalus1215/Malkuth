@@ -58,7 +58,7 @@ export function keySections(drag = 'select') {
         [or(k('Tab'), k('J'), k('↓')), 'next agent'],
         [or(k('Shift', 'Tab'), k('K'), k('↑')), 'previous agent'],
         [k('N'), 'next one that needs you'],
-        [k('Esc'), 'deselect'],
+        [k('Esc'), 'deselect (the chat closes first)'],
       ],
     },
     {
@@ -110,7 +110,7 @@ export function keySections(drag = 'select') {
         [or(k(','), k('.')), 'the keys to the chat to the left / right'],
         [or(k('<'), k('>')), 'move the chat a column left / right (a stacked one, out to a column of its own)'],
         [k('E'), 'a pinned chat too: taller, then expanded (Menu: widened beside the others, or alone)'],
-        [k('Esc'), 'close the chat the keys go to (a pinned one is let go)'],
+        [k('Esc'), 'close the chat the keys go to (the map pick-out stays; a pinned one is let go)'],
       ],
     },
     {
