@@ -72,7 +72,7 @@ function tissue(g, cx, cy, reach, rgb, k0, t = 0, seed = 0) {
 
 const TISSUE = [214, 96, 150]; // (a lot's tissue: rose)
 
-/** Cells' look: what matterSheet swaps in over Dust's (placeholder.js). */
+/** Cells' look: what matterSheet swaps in over Dust's (sheet.js). */
 export function cellsLook() {
   const mood = {
     medium: ['#1d0f24', '#160b1d', '#0f0715'],

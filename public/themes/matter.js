@@ -2,12 +2,12 @@
 // town worn as Dust, Cells and Atoms, each a whole sheet through the era machinery (eras.js, docs/specs/eras.md,
 // ADR 0001). The picker's era row becomes a magnification: you do not travel through time, you travel into matter,
 // so the row reads Scale (sheetChoice), not Era. Its own theme with its own dark, glowing chrome (data-theme
-// "matter", its own light-panel rule in style.css — Matter is not City's light panel). The sheets are placeholders
-// until #171–#173 land (matter/placeholder.js); the rails they are built inside are settled in #176: particles are
+// "matter", its own light-panel rule in style.css — Matter is not City's light panel). Its sheets are in
+// matter/sheet.js (#171–#173); the rails they are built inside are settled in #176: particles are
 // the idiom, anchors are the law; the ground is the scale's medium; growth reads in steps; zoomed out, motes
 // condense into their anchor's drift.
 import { eraTheme } from './eras.js';
-import { matterSheet } from './matter/placeholder.js';
+import { matterSheet } from './matter/sheet.js';
 import { levelOf } from './matter/js/gpu.js';
 import { ownKinds } from './matter/js/pieces.js';
 import { addKinds } from './city/js/build.js';

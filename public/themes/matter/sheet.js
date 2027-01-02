@@ -1,11 +1,12 @@
-// Matter's placeholder sheets (#170, scaffolding): one per scale, so the theme stands up — selectable, testable, in
-// its own chrome — before the real era sheets land (#171 Dust, #172 Cells, #173 Atoms). Each placeholder draws the
-// least the seam asks for and keeps the rest, as a sheet keeps what it has no counterpart for (docs/specs/eras.md
-// §3.4): the scale's medium is the ground's tiles (the palette's colours, laid by the world's own fallback), each
-// agent a mote at its anchor — its state's colour at the core, its harness's halo, its model's band — and a tool
-// call's float rises off it while it works. Each lot's headquarters is its core (js/core.js, #204); ways' traffic, the
-// river, zoning and country are left out on purpose, and the rim is the medium's feather into the dark (#202). The rails each real sheet is built inside are settled in #176: particles are the
-// idiom, anchors are the law; the ground is the medium; growth reads in steps; zoomed out, motes condense.
+// Matter's sheets, one per scale (#171 Dust, #172 Cells, #173 Atoms; scaffolded in #170): Dust is drawn here, and
+// Cells and Atoms swap in their own look over it (js/cells.js, js/atoms.js). A sheet keeps what it has no
+// counterpart for (docs/specs/eras.md §3.4): the scale's medium is the ground's tiles (the palette's colours, laid by
+// the world's own fallback, under the mood's air: js/mood.js), each agent a mote at its anchor — its state's colour
+// at the core, its harness's halo, its model's band — and a tool call's float rises off it while it works. Each
+// lot's headquarters is its core (js/core.js, #204); ways' traffic, the river, zoning and country are left out on
+// purpose, and the rim is the medium's feather into the dark (#202). The rails the sheets are built inside are
+// settled in #176: particles are the idiom, anchors are the law; the ground is the medium; growth reads in steps;
+// zoomed out, motes condense.
 import { iso, hash2, clamp, MONO, trunc } from '../../draw.js';
 import { HARNESS, STATE, TOOL_ICON, BANDS, GROUND, FLOAT } from './js/palette.js';
 import { tickMote, drawMote, motePlaying, drawArrival, drawFloat, colourOf, bobOf, rgba } from './js/motes.js';
@@ -29,7 +30,7 @@ const BUSY_VS = new Set(['thinking', 'tool', 'responding']);
  * point, white at its heart, in its state's colour (faded from the last: js/motes.js); its harness's light the haze
  * round it; its model a thin arc orbiting it, as a ring seen edge-on, quicker at work; it bobs, slowly, its pool of
  * light on the ground under it widening as it rises (drawPool). New, it condenses out of dust; gone, it disperses.
- * In the beam (beam: 0–1, js/mood.js) it brightens. Particles Off: the plain rings, as the placeholder had them. */
+ * In the beam (beam: 0–1, js/mood.js) it brightens. Particles Off: the plain rings. */
 function drawAgent(ctx, x, y, o, level = 'full', beam = 0) {
   const a0 = ctx.globalAlpha;
   const h = HARNESS[o.harness] || HARNESS.omp;
@@ -95,7 +96,7 @@ function drawAgent(ctx, x, y, o, level = 'full', beam = 0) {
   drawMote(ctx, x, y, cy, { ...o, beam }, { core, halo: h.body }, 'over');
 }
 
-/** Particles Off: the placeholder's rings, plain — halo, band, core — with no gradient, glow or motion. */
+/** Particles Off: the plain rings — halo, band, core — with no gradient, glow or motion. */
 function drawPlain(ctx, x, cy, o, h, core, s) {
   const a0 = ctx.globalAlpha;
   ctx.save();
@@ -295,7 +296,7 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
 }
 
 /**
- * A placeholder sheet: the whole contract, the least drawing. id and label name the scale, hint its line in the
+ * A scale's sheet: the whole contract. id and label name the scale, hint its line in the
  * Options' Scale row, favicon the theme's mark (one for all three, until an era brings its own).
  */
 export function matterSheet({ id, label, hint, favicon, look = null }) {

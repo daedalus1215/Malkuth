@@ -69,7 +69,7 @@ function lattice(g, cx, cy, reach, rgb, k0, t = 0) {
 
 const CRYSTAL = [96, 170, 255]; // (a lot's lattice: cool blue)
 
-/** Atoms' look: what matterSheet swaps in over Dust's (placeholder.js). */
+/** Atoms' look: what matterSheet swaps in over Dust's (sheet.js). */
 export function atomsLook() {
   const mood = {
     medium: ['#0b1324', '#070d1a', '#04070f'],
