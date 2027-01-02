@@ -91,7 +91,7 @@ export function atomsLook() {
     },
   };
   const groups = {
-    bond: true,
+    link: 'bond',
     tissue: (ctx, a, { t, hue, dense }) => {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
