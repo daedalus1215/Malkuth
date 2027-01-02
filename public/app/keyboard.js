@@ -8,7 +8,8 @@ import { lookup } from './boxes.js';
 import { activePanel, toast, unpin, pinCurrent, stepActive, movePin } from './panels.js';
 import { markUnread } from './needs.js';
 import { picked, pickOut, updateInsets } from './chrome.js';
-import { select, cycle, nextNeeding, focusTerminal } from './selection.js';
+import { select, closePanel, cycle, nextNeeding, focusTerminal } from './selection.js';
+import { escapeClose } from './close-action.js';
 import { openOptions, stepBox, flipLook } from './options.js';
 import { openLaunch } from './launch.js';
 import { setRosterTab } from './sleepers.js';
@@ -151,7 +152,7 @@ function bindKeys() {
       if (closeDrawer()) return;
       // a building lifted: Esc drops it back, silently (§7.5); placing a site: Esc just stops that; then a map view,
       // back to the normal map; then the park's build menu; then a hall picked out (its menu first, if that's open);
-      // map-focus: back to row (§5.5); otherwise the chat the keys go to closes
+      // map-focus: back to row (§5.5); otherwise the chat the keys go to closes (the map pick-out stays until a second Esc)
       if (!world.cancelLift() && !world.cancelPlacing() && !endMapView() && !(store.parkBuild && toggleParkBuild(false))) {
         if (store.layout === 'map') {
           store.layout = 'row';
@@ -162,8 +163,13 @@ function bindKeys() {
         }
         const ap = activePanel();
         if (store.lot && !store.selected) { if (lotPop.hidden) pickOutLot(); }
-        else if (!ap || ap === panel) select(null);
-        else unpin(ap.id);
+        else {
+          // the chat the keys go to closes; the map pick-out stays until a second Esc (a pinned one is let go)
+          const act = escapeClose(ap, { main: panel, mainOpen: panel.isOpen });
+          if (act === 'unpin') unpin(ap.id);
+          else if (act === 'close') closePanel();
+          else select(null);
+        }
       }
     }
     else if (k === 'Tab' || k === 'j' || k === 'ArrowDown') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }

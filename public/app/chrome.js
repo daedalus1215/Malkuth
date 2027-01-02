@@ -576,7 +576,7 @@ function bindChrome() {
     const row = e.target.closest('.agent-row');
     if (!row) return;
     if (e.shiftKey) { togglePin(row.dataset.id); return; } // pin it (or let it go) without opening it
-    const id = row.dataset.id === store.selected ? null : row.dataset.id;
+    const id = row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id;
     select(id);
     answer(id);
   });

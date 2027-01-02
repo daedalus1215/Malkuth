@@ -90,7 +90,7 @@ const CONSOLE = {
     { slot: 8, id: 'resume', panel: 'rb-resume', icon: icon('▶️', '#4aa84a'), label: 'Reopen', about: 'Picks its conversation back up, in a new tmux session.' },
     { slot: 9, id: 'rename', panel: 'p-rename', icon: icon('🏷️', '#d0507a'), label: 'Rename', key: 'F2', about: 'Gives its ride a name of your own, kept across restarts and resumes.' },
     { slot: 10, id: 'ride', icon: icon('🎠', '#2aa39a'), label: 'Change ride', about: 'Swaps its ride for the next attraction in the park (Shift-click: the one before). Kept across restarts.', when: (a) => !a.asleep },
-    { slot: 11, id: 'close', icon: icon('✖️', '#6b7389'), label: 'Close', key: 'Esc', about: 'Lets it go.' },
+    { slot: 11, id: 'close', icon: icon('✖️', '#6b7389'), label: 'Close', key: 'Esc', about: 'Closes its chat. The map pick-out stays; again to let it go.' },
   ],
 };
 // An area picked out by its hall: what you can do there, in the places a chat's card has the like (l: the console's
