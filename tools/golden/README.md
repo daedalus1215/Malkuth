@@ -50,7 +50,7 @@ same fonts a pixel differently. On another machine, re-baseline first, in its ow
 
 ## Matter
 
-Matter's shots (`matter-*`): each scale fitted, close, with an Area and with its four pieces placed (Dust's kinds,
+Matter's shots (`matter-*`): each scale fitted, close, with an Area and with its eight pieces placed (Dust's kinds,
 which each scale draws as its own counterpart on the same squares), Dust far out, and `matter-glide`: the change from
 Dust to Cells caught halfway (0.8 s of its 1.6 s), motes morphing and the two mediums crossing. The motes move (roam's
 flocking), but on the frozen clock and seeded random numbers, so they land in the same place every run.

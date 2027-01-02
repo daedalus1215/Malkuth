@@ -259,7 +259,7 @@ function drawDecor(ctx, d, t) {
   ctx.restore();
 }
 
-// ---------- what you build (#179: each scale its own four pieces, on City's build machinery: js/pieces.js; where they settle: js/site.js) ----------
+// ---------- what you build (#179: each scale its own eight pieces, on City's build machinery: js/pieces.js; where they settle: js/site.js) ----------
 
 /** What's built, as this scale draws it, for the world to draw among the rest: [{ d, draw(ctx, t) -> hit }]. */
 function matterItems() {
@@ -322,7 +322,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     fx,
     id,
     label,
-    ...tablesOf(scale), // (its four pieces: kinds, their counterparts at the other two scales (direct), what each does)
+    ...tablesOf(scale), // (its eight pieces: kinds, their counterparts at the other two scales (direct), what each does)
     /** Each time it's put on: its pieces drawn as this scale has them, and what's built shown again that way. */
     wear() {
       useItemArt(pieceArt, { streetFootbridges: false });
@@ -429,7 +429,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       // each lot's core (#204): a knot of light, a nucleus, a heavy nucleus. No sign painted on: a hover brings the lot's card, with its name
       headquarters: { drawBuilding: blend(id, 'drawBuilding', raw.drawBuilding), drawSign: noop },
       responders: { lively: () => gliding(id) != null || stirring() }, // (a glide between scales, or a piece warming or cooling: drawn smoothly meanwhile)
-      // what you build (Build, B): its four pieces, on City's build rules, kept with the town as its city
+      // what you build (Build, B): its eight pieces, on City's build rules, kept with the town as its city
       build: {
         builtIn: 'city',
         catalog: () => catalogOf(scale, tickets().have),
