@@ -20,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { launch, args } from '../profile/browser.mjs';
 import { start } from './stub.mjs';
 import { freeze } from './freeze.mjs';
+import { recordChars } from './chars.mjs';
+import { pinFonts, covered } from './fonts.mjs';
 import { NOW, agents } from './fixture.mjs';
 import { decode, encode, compare } from './png.mjs';
 
@@ -122,6 +124,8 @@ fs.mkdirSync(OUT, { recursive: true });
 async function frozenTab(browser, url, t, kept = null, { seed = 1, isolated = false } = {}) {
   const tab = await browser.page(undefined, { isolated });
   await tab.call('Page.addScriptToEvaluateOnNewDocument', { source: freeze(t, seed) });
+  await tab.call('Page.addScriptToEvaluateOnNewDocument', { source: recordChars }); // (which characters it draws: chars.mjs)
+  await tab.call('Page.addScriptToEvaluateOnNewDocument', { source: PINNED }); // (its fonts our own, not the system's: fonts.mjs)
   if (kept) await tab.call('Page.addScriptToEvaluateOnNewDocument', { source: `for (const [k, v] of Object.entries(${JSON.stringify(kept)})) localStorage.setItem(k, JSON.stringify(v));` }); // (a setting, as kept)
   await tab.call('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await tab.call('Animation.enable');
@@ -163,6 +167,7 @@ async function shoot(browser, port, s) {
   if (s.extraSteps) await tab.ev(`__golden.step(${Number(s.extraSteps)})`);
   const clip = s.below ? { clip: { x: 0, y: s.below, width: W, height: H - s.below, scale: 1 } } : {}; // (below: the shot starts under the top bar)
   const { data } = await tab.call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, ...clip });
+  drew(s.name, await tab.ev('__chars.list()'));
   await tab.close();
   return Buffer.from(data, 'base64');
 }
@@ -212,11 +217,17 @@ async function cueLog(browser, port, query = '?theme=city', isolated = false) {
     await tab.ev('__golden.step(600)'); // (ten seconds: the chime, and a responder's siren as it drives into view)
   }
   const log = (await tab.ev('__golden.log.join("\\n")')) + '\n';
+  drew(query, await tab.ev('__chars.list()'));
   if (isolated) await tab.close(); // (with its own browser; the others stay open, as they always have)
   return log;
 }
 
 // ---------- run ----------
+
+const PINNED = pinFonts();
+const DREW = new Map(); // character -> the first shot that drew it
+/** The characters shot name drew, taken in. */
+function drew(name, list) { for (const ch of list) if (!DREW.has(ch)) DREW.set(ch, name); }
 
 const stub = await start(0);
 const browser = await launch({ width: W, height: H, gpu: false });
@@ -270,5 +281,14 @@ try {
   await browser.close();
   await stub.close();
 }
+if (opt.chars) { // (--chars FILE: every character drawn, one a line with its code point and the first shot that drew it)
+  const rows = [...DREW].sort(([a], [b]) => a.codePointAt(0) - b.codePointAt(0)).map(([ch, name]) => `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}\t${ch}\t${name}`);
+  fs.writeFileSync(opt.chars, rows.join('\n') + '\n');
+  console.log(`${rows.length} characters drawn: ${opt.chars}`);
+}
+const COVERED = covered();
+const IGNORED = new Set(['\uFE0F', '\u200D']); // (an emoji's presentation selector and joiner: no glyph of their own)
+const uncovered = [...DREW].filter(([ch]) => !COVERED.has(ch) && !IGNORED.has(ch) && ch.codePointAt(0) > 0x20);
+if (uncovered.length) failed.push(`characters the pinned fonts don't cover (add them to tools/golden/fonts/chars.txt, run fonts/build.sh, retake): ${uncovered.map(([ch, n]) => `${ch} U+${ch.codePointAt(0).toString(16).toUpperCase()} (${n})`).join(', ')}`);
 if (failed.length) { console.log(`\nDRIFT:\n  ${failed.join('\n  ')}`); process.exit(1); }
 console.log(opt.update ? '\nbaselines written' : `\nno drift (drawn in ${OUT})`);
