@@ -452,7 +452,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       cues: {},
       // (the ground: one dark medium, each lot a pool of light.) Sky and ground keep still between layings: the world
       // keeps them as one picture while the camera's still — but not while gliding, when they're drawn every frame
-      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); stirFrom(w, BUSY_VS); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
+      ways: { decorAt, drawDecor, drawLamp: noop, drawCenter: noop, drawGround: blend(id, 'drawGround', raw.drawGround, 'cover'), backdropKey: (w) => { wear(id); stirFrom(w, BUSY_VS, fx.level); return gliding(id) != null ? null : `${id}|${w.groundGen}`; } },
       traffic: { parkItems: matterItems }, // (what you've built, each at its depth)
       // left out on purpose (#202): a channel, zoned land and countryside have no counterpart at these scales, and
       // traffic would be more motion competing with the motes', which carry the meaning. The rim is the medium's
