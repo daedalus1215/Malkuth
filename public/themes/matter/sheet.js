@@ -15,11 +15,11 @@ import { makeGroups } from './js/groups.js';
 import { cellsLook } from './js/cells.js';
 import { atomsLook } from './js/atoms.js';
 import { register, blend, morph, wear, gliding } from './js/glide.js';
-import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
+import { tablesOf, catalogOf, pieceArt, drawPiece, drawLinks, stirFrom, stirring } from './js/pieces.js';
 import { siteAt } from './js/site.js';
 import { makeCore } from './js/core.js';
 import { VOICES } from './js/sound.js';
-import { ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
+import { STORE, ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -267,7 +267,7 @@ function matterItems() {
   for (const [id, it] of ITEMS) {
     if (!it.art?.startsWith('matter.')) continue;
     const n = sizeOf(it.kind);
-    out.push({ d: it.at[0] + it.at[1] + n, draw: (ctx, t) => { const hit = drawPiece(ctx, it.art, it.at, t); return hit ? { ...hit, item: itemInfo(id) } : null; } });
+    out.push({ d: it.at[0] + it.at[1] + n, draw: (ctx, t) => { const hit = drawPiece(ctx, it.art, it.at, t, { born: STORE.sinceOf(it) }); return hit ? { ...hit, item: itemInfo(id) } : null; } });
   }
   return out;
 }
@@ -291,7 +291,7 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.globalAlpha *= ok ? 0.75 : 0.4;
-  drawPiece(ctx, kind, spot, performance.now() / 1000);
+  drawPiece(ctx, kind, spot, performance.now() / 1000, { ghost: true });
   ctx.restore();
 }
 
@@ -313,7 +313,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     drawArea: groups.drawArea,
     drawSky: L?.drawSky || drawSky,
     drawLow: mood.drawLow,
-    drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); },
+    drawAir: (ctx) => { drawLinks(ctx, performance.now() / 1000); groups.drawThreads(ctx); mood.drawAir(ctx); }, // (the pieces' links: js/pieces.js)
     drawGround: mood.drawGround,
   };
   const scale = id.slice(id.indexOf('.') + 1); // (dust, cells or atoms)

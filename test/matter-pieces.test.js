@@ -64,3 +64,48 @@ test('matter pieces: an agent near a piece that finishes or errs bursts it, for 
     performance.now = real;
   }
 });
+
+// a canvas context that takes every call and draws nothing (node has no canvas)
+function fakeCtx() {
+  const grad = { addColorStop() {} };
+  const target = { globalAlpha: 1, createRadialGradient: () => grad, createLinearGradient: () => grad, calls: [] };
+  return new Proxy(target, {
+    get: (o, k) => (k in o ? o[k] : (...a) => { o.calls.push([k, a]); }),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+}
+
+test('matter pieces: drawn bigger than their art; a new one puts itself together (the map kept going), an old one or the ghost doesn\'t', async () => {
+  const { drawPiece, showing } = await import('../public/themes/matter/js/pieces.js');
+  const real = Date.now;
+  try {
+    Date.now = () => 1e12;
+    stirFrom({ ents: new Map() }, new Set(), 'full');
+    const old = drawPiece(fakeCtx(), 'matter.dust:lens', [0, 0], 1, { born: 1e12 - 60e3 });
+    assert.ok(old && old.x1 - old.x0 > 64 * 1.25, `bigger than its square: ${old.x1 - old.x0}px wide`);
+    assert.equal(showing(), false, 'an old piece keeps nothing awake');
+    const ghost = drawPiece(fakeCtx(), 'matter.dust:lens', [0, 0], 1, { born: 1e12, ghost: true });
+    assert.ok(ghost);
+    assert.equal(showing(), false, 'nor does the ghost while placing');
+    const fresh = drawPiece(fakeCtx(), 'matter.dust:lens', [0, 0], 1, { born: 1e12 - 300 });
+    assert.ok(fresh.x1 - fresh.x0 < old.x1 - old.x0, 'just built: still small, growing');
+    assert.equal(showing(), true, 'the map keeps going while it puts itself together');
+    Date.now = () => 1e12 + 5000;
+    assert.equal(showing(), false, 'and rests once it has');
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('matter pieces: an agent near a piece draws it out; one far off doesn\'t', async () => {
+  const { drawPiece } = await import('../public/themes/matter/js/pieces.js');
+  const far = fakeCtx();
+  stirFrom({ ents: new Map([['a', { gx: 40, gy: 40, pos: [40, 40], a: { vs: 'idle' } }]]) }, new Set(), 'full');
+  drawPiece(far, 'matter.atoms:coil', [0, 0], 1);
+  const nearBy = fakeCtx();
+  stirFrom({ ents: new Map([['a', { gx: 2, gy: 3, pos: [2, 3], a: { vs: 'idle' } }]]) }, new Set(), 'full');
+  drawPiece(nearBy, 'matter.atoms:coil', [0, 0], 1);
+  const leans = (c) => c.calls.some(([k, a]) => k === 'transform' && a[2] !== 0);
+  assert.equal(leans(far), false, 'far off: it stands straight');
+  assert.equal(leans(nearBy), true, 'near: it leans toward it (and reaches out to it)');
+});

@@ -6,11 +6,12 @@
 // the town's agents at work, the brighter and quicker it goes (stir, from the world each frame). Each is a set piece:
 // big, in layers, with its own particles; and it bursts when an agent near it finishes or errs — a flash, a shockwave,
 // sparks flung out (red and shaking for an error). Particles Light: half the particles; Off: held still, no bursts.
-import { clamp } from '../../../draw.js';
+import { clamp, iso } from '../../../draw.js';
 import { mid, lit, flourish, WARM, SIGNAL, CYAN } from './art/kit.js';
 import { DUST } from './art/dust.js';
 import { CELLS } from './art/cells.js';
 import { ATOMS } from './art/atoms.js';
+import { drawLinks as linkUp, drawTether, drawAssembly } from './art/alive.js';
 
 // the slots: size (squares a side) and price, the same at every scale; each scale's piece in the slot
 const SLOTS = [
@@ -88,6 +89,7 @@ let SEEN = new Map(); // (each agent's state last frame)
 const BURSTS = []; // (agents that just finished or erred: { x, y (squares), err, at (s) })
 const BURST = 1.6; // (s: how long a piece's burst lasts)
 const NEAR = 9; // (squares: how near an agent must be to burst a piece)
+let AGENTS = []; // (where the agents are this frame, in squares: [x, y])
 /**
  * The world as this frame starts: its agents at work, out of all of them, eased so a piece warms and cools; and which
  * of them just finished (busy to not) or erred, where, so a piece near one bursts. level: Particles (Off: no bursts).
@@ -96,11 +98,13 @@ export function stirFrom(w, busy, level = 'full') {
   LEVEL = level;
   const now = performance.now() / 1000;
   const seen = new Map();
+  const agents = [];
   let n = 0;
   let on = 0;
   for (const [id, e] of w?.ents?.entries?.() || []) {
     if (e.gone != null || e.gx == null) continue;
     n++;
+    agents.push(e.pos || [e.gx, e.gy]);
     const vs = e.a?.vs || e.a?.state;
     if (busy.has(vs)) on++;
     const was = SEEN.get(id);
@@ -113,6 +117,7 @@ export function stirFrom(w, busy, level = 'full') {
     }
   }
   SEEN = seen;
+  AGENTS = agents;
   while (BURSTS.length && (now - BURSTS[0].at > BURST || BURSTS.length > 24)) BURSTS.shift();
   WANT = n ? clamp(0.25 + 0.75 * (on / Math.min(n, 6)), 0, 1) : 0; // (six at work is all the stir there is)
   const dt = clamp(now - (LAST || now), 0, 0.5);
@@ -120,32 +125,85 @@ export function stirFrom(w, busy, level = 'full') {
   STIR += (WANT - STIR) * (1 - Math.exp(-dt * 1.5));
 }
 /** Whether a piece is still warming or cooling (the frame kept going meanwhile). */
-export const stirring = () => Math.abs(WANT - STIR) > 0.02 || BURSTS.length > 0;
+export const stirring = () => Math.abs(WANT - STIR) > 0.02 || BURSTS.length > 0 || showing();
+/** Whether a piece just built is still putting itself together. */
+export const showing = () => Date.now() < SHOWING;
 
 // ---------- the art: each scale's, in js/art/ ----------
 
 const ART = { ...DUST, ...CELLS, ...ATOMS };
 
-/** One of the pieces drawn (kind: 'matter.<scale>:<own>'), its corner at, n squares a side: its hit box, or null. */
-export function drawPiece(ctx, kind, at, t) {
+// ---------- each piece drawn: bigger, leaning to an agent near it, putting itself together when built ----------
+
+const BIG = 1.3; // (every piece drawn this much larger than its art, round its base)
+const REACH = 5; // (squares: how near an agent must come to draw a piece out)
+const SHOW = 2.4; // (s: a new piece putting itself together)
+let SHOWING = 0; // (Date.now() until which a piece is still putting itself together)
+let NOTED = []; // (this frame's pieces, for their links: { x, y (focus, on the screen), scale, b })
+
+/**
+ * One of the pieces drawn (kind: 'matter.<scale>:<own>'), its corner at: its hit box, or null. opts.born: when it was
+ * built (Date.now(), the build store's), so a new one puts itself together; opts.ghost: the faint one while placing
+ * (no bursts, no agents, no links).
+ */
+export function drawPiece(ctx, kind, at, t, { born = null, ghost = false } = {}) {
   const own = kind.slice(kind.indexOf(':') + 1);
   const f = ART[own];
   if (!f) return null;
   const a0 = ctx.globalAlpha;
   const n = SIZE[own];
+  const scale = SCALE[own];
   const off = LEVEL === 'off';
-  const b = off ? null : burstNear(at, n, performance.now() / 1000);
+  const b = off || ghost ? null : burstNear(at, n, performance.now() / 1000);
   const s = b ? Math.min(1, STIR + 0.7 * (1 - b.k)) : STIR; // (a burst stirs it up, then lets it settle)
   const o = { q: LEVEL === 'light' ? 0.5 : 1, b };
-  ctx.save();
-  const hit = f(ctx, at, off ? 0 : t, s, a0, o); // (Particles Off: held still)
-  if (b && hit) {
-    const tall = mid(at, n)[1] - n * 16 - hit.y0;
-    lit(ctx, () => flourish(ctx, at, n, tall, b, TINT[SCALE[own]], o.q, a0));
+  const [bx, by] = mid(at, n);
+  // an agent near it: it leans toward it, and reaches out to it
+  let near = null;
+  if (!off && !ghost) {
+    const cx = at[0] + n / 2;
+    const cy = at[1] + n / 2;
+    for (const [ax, ay] of AGENTS) {
+      const d = Math.hypot(ax - cx, ay - cy) - n / 2;
+      if (d < REACH && (!near || d < near.d)) near = { d, at: iso(ax, ay) };
+    }
   }
+  const k = near ? clamp(1 - near.d / REACH, 0, 1) : 0;
+  const lean = near ? clamp((near.at[0] - bx) / 120, -1, 1) * 0.2 * k : 0;
+  // just built: it grows into place
+  const age = born == null || off || ghost ? Infinity : (Date.now() - born) / 1000;
+  const p = age >= 0 && age < SHOW ? age / SHOW : 1;
+  if (p < 1) SHOWING = Math.max(SHOWING, Date.now() + (SHOW - age) * 1000);
+  const grow = p < 1 ? 0.15 + 0.85 * easeBack(clamp((p - 0.35) / 0.6, 0, 1)) : 1;
+  const K = BIG * grow;
+  ctx.save();
+  ctx.transform(1, 0, -lean, 1, lean * by, 0); // (leaning: its top toward the agent, its base where it stands)
+  ctx.translate(bx, by);
+  ctx.scale(K, K);
+  ctx.translate(-bx, -by);
+  if (p < 1) ctx.globalAlpha = a0 * clamp((p - 0.3) / 0.4, 0, 1);
+  const hit = f(ctx, at, off ? 0 : t, s, ctx.globalAlpha, o); // (Particles Off: held still)
+  const tall = hit ? by - n * 16 - hit.y0 : 20;
+  if (b && hit) lit(ctx, () => flourish(ctx, at, n, tall, b, TINT[scale], o.q, a0));
   ctx.restore();
-  return hit;
+  if (!hit) return null;
+  // where its focus is on the screen, as drawn (grown, leaning)
+  const fy = by - tall * 0.45 * K;
+  const fx = bx + lean * (by - fy);
+  if (p < 1) drawAssembly(ctx, scale, fx, fy, bx, by, n, p, a0);
+  if (near && k > 0) drawTether(ctx, scale, fx, fy, near.at[0], near.at[1] - 9, k, t, a0);
+  if (!ghost && NOTED.length < 200) NOTED.push({ x: fx, y: fy, scale, b });
+  return { x0: bx + (hit.x0 - bx) * K, y0: by + (hit.y0 - by) * K, x1: bx + (hit.x1 - bx) * K, y1: by + (hit.y1 - by) * K };
 }
+
+/** Over everything, once a frame: the links between this frame's pieces (each scale's with its own), then forgotten. */
+export function drawLinks(ctx, t) {
+  const list = NOTED;
+  NOTED = [];
+  if (list.length > 1) linkUp(ctx, list, t, LEVEL !== 'off', LEVEL === 'light' ? 0.5 : 1);
+}
+
+const easeBack = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2; // (overshoots a little, then settles)
 
 // each piece's size and scale, and each scale's colour for a burst
 const SIZE = Object.fromEntries(SLOTS.flatMap((S) => SCALES.map((sc) => [S[sc][0], S.size])));
