@@ -328,6 +328,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       reshow();
     },
     era: { label, hint },
+    keeps: { railway: false, supply: false }, // (no track, trains or power grid at these scales; what City built of them kept, undrawn: Town flow sets them on wear, #181)
     favicon,
     words: look === 'atoms' ? {
       brand: 'Malkuth',
