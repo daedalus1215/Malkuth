@@ -119,7 +119,7 @@ function unpin(id) {
 function closeChat(a) {
   if (!a) return;
   const ids = new Set([a.id, a.key && `sleep:${a.key}`].filter(Boolean));
-  if (ids.has(panel.id)) select(null);
+  if (ids.has(panel.id) || ids.has(store.selected)) select(null);
   for (const p of [...pins]) if (ids.has(p.id)) unpin(p.id);
 }
 

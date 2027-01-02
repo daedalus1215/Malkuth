@@ -198,7 +198,7 @@ function onAgents(list) {
   if (store.selected && !store.selected.startsWith('sleep:')) {
     const a = store.byId.get(store.selected);
     const gone = prevById.get(store.selected);
-    if (a) panel.update(a, now);
+    if (a) { if (panel.isOpen) panel.update(a, now); }
     else if (gone?.key) {
       // It exited while you were looking: keep the panel, now reading from disk, with a Resume button.
       select(exitedRecord(gone).id);

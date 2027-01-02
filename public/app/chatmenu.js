@@ -122,7 +122,7 @@ const copy = async (text, what) => {
 };
 
 /** The chat with id, picked (and its panel open) for an item that's the panel's to do. */
-const show = (id) => { if (store.selected !== id) select(id); };
+const show = (id) => select(id);
 
 async function stopAll(list) {
   if (!list.length) return;

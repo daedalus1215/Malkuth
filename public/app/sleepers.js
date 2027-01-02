@@ -9,7 +9,7 @@ import { pushWorld } from './themes.js';
 import { pins, savePins, toast } from './panels.js';
 import { render, toggleFold, setHistoryAxis } from './chrome.js';
 import { axisOptions, HISTORY_AXES } from './sections.js';
-import { select } from './selection.js';
+import { select, rowTarget } from './selection.js';
 import { openLaunch } from './launch.js';
 import { frameGroup } from './groups.js';
 
@@ -24,7 +24,7 @@ function onSleepers(list) {
   store.sleepers = list.map((r) => ({ ...r, vs: 'asleep' }));
   for (const r of store.sleepers) store.records.set(r.id, r);
   pushWorld();
-  if (store.selected && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
+  if (store.selected && panel.isOpen && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
   const sleeping = pins.filter((p) => p.id.startsWith('sleep:') && lookup(p.id));
   for (const p of sleeping) p.update(lookup(p.id), Date.now());
   if (sleeping.length) savePins(); // (its title, now the list has it)
@@ -46,7 +46,7 @@ function onRested(list) {
   store.rested = list.map((r) => ({ ...r, vs: 'rested' }));
   for (const r of store.rested) store.records.set(r.id, r);
   pushWorld();
-  if (store.selected && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
+  if (store.selected && panel.isOpen && lookup(store.selected)) panel.update(lookup(store.selected), Date.now());
   render(); // (a lot's card, and its halls' counts, follow: a building taken down is one less standing)
 }
 
@@ -285,7 +285,7 @@ function bindSleepers() {
     if (head?.dataset.group && !e.target.closest('.s-caret')) { frameGroup(head.dataset.group); return; } // (a group's: the map round to its chats; its caret folds)
     if (head) { toggleFold('history', store.historySections, head.dataset.key); return; } // fold or open the section
     const row = e.target.closest('.agent-row');
-    if (row) select(row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id);
+    if (row) select(rowTarget(row.dataset.id));
   });
 
   // the Day tab: one day's sessions per project or per group (or a week of agent time, cut the same way), and an
@@ -306,7 +306,7 @@ function bindSleepers() {
     const bar = e.target.closest('.w-bar[data-date]');
     if (bar && !bar.disabled) { store.dayDate = bar.dataset.date; setDayMode('day'); return; }
     const row = e.target.closest('.agent-row');
-    if (row) select(row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id);
+    if (row) select(rowTarget(row.dataset.id));
   });
   $('#d-notes').addEventListener('click', async () => {
     const b = $('#d-notes');

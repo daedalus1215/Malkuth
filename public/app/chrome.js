@@ -9,7 +9,7 @@ import { boxNames, boxLabel, boxState, pickedBox, inList, renderRail, lookup, pi
 import { agentSections, historySections, layout, isFolded, toggleFold as flipFold, axisOptions, AGENT_AXES, HISTORY_AXES } from './sections.js';
 import { pins, markPinnedRows, markActiveRow, markActive, togglePin, dockColumns } from './panels.js';
 import { heights } from './dock.js';
-import { select } from './selection.js';
+import { select, rowTarget } from './selection.js';
 import { unlockAudio, chime, answer } from './notify.js';
 import { renderBanner } from './sleepers.js';
 import { pickOutLot, lotCard, setPickedLots } from './buildings.js';
@@ -576,7 +576,7 @@ function bindChrome() {
     const row = e.target.closest('.agent-row');
     if (!row) return;
     if (e.shiftKey) { togglePin(row.dataset.id); return; } // pin it (or let it go) without opening it
-    const id = row.dataset.id === store.selected && panel.isOpen ? null : row.dataset.id;
+    const id = rowTarget(row.dataset.id);
     select(id);
     answer(id);
   });

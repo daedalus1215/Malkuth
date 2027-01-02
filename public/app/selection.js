@@ -10,7 +10,8 @@ import { pickOutLot, setPickedLots } from './buildings.js';
 
 /**
  * Picks out one agent (or none). A group (several picked out at once, by their lot or a box) ends, unless keepGroup:
- * picking one of its own from the console's grid keeps it.
+ * picking one of its own from the console's grid keeps it. Re-picking the already-selected chat reopens its panel if
+ * it was shut, and leaves the map pick-out (the group, lots) alone.
  */
 function select(id, { keepGroup = false, hall = null } = {}) {
   if (id && store.layout === 'map') {
@@ -22,7 +23,7 @@ function select(id, { keepGroup = false, hall = null } = {}) {
   if (id && id === store.selected) {
     if (!panel.isOpen) {
       const a = lookup(id);
-      if (a) { panel.open(a); updateInsets(); render(); }
+      if (a) reopenPanel(a);
     }
     return;
   }
@@ -72,6 +73,23 @@ function closePanel() {
   return true;
 }
 
+/** Reopens the selected chat's panel and takes the keys, without letting the map pick-out go. */
+function reopenPanel(a) {
+  panel.open(a);
+  setActivePanel(panel);
+  if (!a.asleep) {
+    ack(a.id);
+    a.vs = visualState(a);
+  }
+  updateInsets();
+  world.focusOn(a.id);
+  render();
+  revealInList(a.id);
+}
+
+/** A roster row's click: the selected chat, open, toggles off; otherwise pick it (reopens if it was shut). */
+const rowTarget = (id) => id === store.selected && panel.isOpen ? null : id;
+
 async function focusTerminal(id, from = panel) {
   const t = from || panel;
   // a session that's ended: the terminal it left open, if it did
@@ -107,4 +125,4 @@ function nextNeeding() {
   select(needs[(i + 1) % needs.length].id);
 }
 
-export { select, closePanel, focusTerminal, cycle, nextNeeding };
+export { select, closePanel, rowTarget, focusTerminal, cycle, nextNeeding };
