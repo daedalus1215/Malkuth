@@ -15,11 +15,11 @@ import { makeGroups } from './js/groups.js';
 import { cellsLook } from './js/cells.js';
 import { atomsLook } from './js/atoms.js';
 import { register, blend, morph, wear, gliding } from './js/glide.js';
-import { tablesOf, catalogOf, pieceArt, drawPiece, stirFrom, stirring } from './js/pieces.js';
+import { tablesOf, catalogOf, pieceArt, drawPiece, drawLinks, stirFrom, stirring } from './js/pieces.js';
 import { siteAt } from './js/site.js';
 import { makeCore } from './js/core.js';
 import { VOICES } from './js/sound.js';
-import { ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
+import { STORE, ITEMS, tickets, cantBuild, placeItem, removeItem, turnItem, turns, itemInfo, showItems, hiddenItems, removeHidden, lotClear, useItemArt, reshow, sizeOf, ruleOf } from '../city/js/build.js';
 
 const TAU = Math.PI * 2;
 const noop = () => {};
@@ -259,7 +259,7 @@ function drawDecor(ctx, d, t) {
   ctx.restore();
 }
 
-// ---------- what you build (#179: each scale its own four pieces, on City's build machinery: js/pieces.js; where they settle: js/site.js) ----------
+// ---------- what you build (#179: each scale its own eight pieces, on City's build machinery: js/pieces.js; where they settle: js/site.js) ----------
 
 /** What's built, as this scale draws it, for the world to draw among the rest: [{ d, draw(ctx, t) -> hit }]. */
 function matterItems() {
@@ -267,7 +267,7 @@ function matterItems() {
   for (const [id, it] of ITEMS) {
     if (!it.art?.startsWith('matter.')) continue;
     const n = sizeOf(it.kind);
-    out.push({ d: it.at[0] + it.at[1] + n, draw: (ctx, t) => { const hit = drawPiece(ctx, it.art, it.at, t); return hit ? { ...hit, item: itemInfo(id) } : null; } });
+    out.push({ d: it.at[0] + it.at[1] + n, draw: (ctx, t) => { const hit = drawPiece(ctx, it.art, it.at, t, { born: STORE.sinceOf(it) }); return hit ? { ...hit, item: itemInfo(id) } : null; } });
   }
   return out;
 }
@@ -291,7 +291,7 @@ function drawGhost(ctx, e, spot, ok, o = {}) {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.globalAlpha *= ok ? 0.75 : 0.4;
-  drawPiece(ctx, kind, spot, performance.now() / 1000);
+  drawPiece(ctx, kind, spot, performance.now() / 1000, { ghost: true });
   ctx.restore();
 }
 
@@ -313,7 +313,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     drawArea: groups.drawArea,
     drawSky: L?.drawSky || drawSky,
     drawLow: mood.drawLow,
-    drawAir: (ctx) => { groups.drawThreads(ctx); mood.drawAir(ctx); },
+    drawAir: (ctx) => { drawLinks(ctx, performance.now() / 1000); groups.drawThreads(ctx); mood.drawAir(ctx); }, // (the pieces' links: js/pieces.js)
     drawGround: mood.drawGround,
   };
   const scale = id.slice(id.indexOf('.') + 1); // (dust, cells or atoms)
@@ -322,7 +322,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
     fx,
     id,
     label,
-    ...tablesOf(scale), // (its four pieces: kinds, their counterparts at the other two scales (direct), what each does)
+    ...tablesOf(scale), // (its eight pieces: kinds, their counterparts at the other two scales (direct), what each does)
     /** Each time it's put on: its pieces drawn as this scale has them, and what's built shown again that way. */
     wear() {
       useItemArt(pieceArt, { streetFootbridges: false });
@@ -429,7 +429,7 @@ export function matterSheet({ id, label, hint, favicon, look = null }) {
       // each lot's core (#204): a knot of light, a nucleus, a heavy nucleus. No sign painted on: a hover brings the lot's card, with its name
       headquarters: { drawBuilding: blend(id, 'drawBuilding', raw.drawBuilding), drawSign: noop },
       responders: { lively: () => gliding(id) != null || stirring() }, // (a glide between scales, or a piece warming or cooling: drawn smoothly meanwhile)
-      // what you build (Build, B): its four pieces, on City's build rules, kept with the town as its city
+      // what you build (Build, B): its eight pieces, on City's build rules, kept with the town as its city
       build: {
         builtIn: 'city',
         catalog: () => catalogOf(scale, tickets().have),

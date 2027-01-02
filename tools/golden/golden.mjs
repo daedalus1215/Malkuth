@@ -105,7 +105,7 @@ const SHOTS = [
     { name: `matter-${era}-close`, theme: `matter&era=${era}`, isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 2 } },
     { name: `matter-${era}-area`, theme: `matter&era=${era}`, isolated: true, t: at(12), area: true },
     { name: `matter-${era}-history`, theme: `matter&era=${era}`, isolated: true, t: at(12), history: true }, // (gamma's and delta's older sessions as their medium thickening, #208)
-    { name: `matter-${era}-pieces`, theme: `matter&era=${era}`, isolated: true, t: at(12), pieces: true }, // (its four pieces placed: Dust's kinds, each scale's counterpart, #210)
+    { name: `matter-${era}-pieces`, theme: `matter&era=${era}`, isolated: true, t: at(12), pieces: true }, // (its eight pieces placed: Dust's kinds, each scale's counterpart, #210)
   ]),
   { name: 'matter-dust-far', theme: 'matter&era=dust', isolated: true, t: at(12), look: { agent: 'claude:alpha-1', z: 0.2 } },
   // the glide from Dust to Cells, halfway (0.8 s of its 1.6 s): motes morphing, both mediums crossing (#210). Below the

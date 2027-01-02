@@ -132,9 +132,11 @@ export function events(zones = null, { area = false, supply = false, railway = f
     'item:r-head': item('nuclear', [26, 20]), 'item:r-p1': item('pylon', [24, 20]), 'item:r-p2': item('pylon', [22, 20]),
     'item:r-p3': item('pylon', [20, 20]), 'item:r-p4': item('pylon', [18, 20]), 'item:r-p5': item('pylon', [16, 20]),
   } : null;
-  const pieceItems = pieces ? { // (Matter's four pieces, placed as Dust's: each scale draws its own counterpart on the same squares)
+  const pieceItems = pieces ? { // (Matter's eight pieces, placed as Dust's: each scale draws its own counterpart on the same squares)
     'item:m-prism': item('matter.dust:prism', [12, 4]), 'item:m-lens': item('matter.dust:lens', [12, 8]),
     'item:m-eddy': item('matter.dust:eddy', [-3, 4]), 'item:m-shaft': item('matter.dust:shaft', [-4, 8]),
+    'item:m-shard': item('matter.dust:shard', [14, 6]), 'item:m-aurora': item('matter.dust:aurora', [-7, 2]),
+    'item:m-comet': item('matter.dust:comet', [8, 12]), 'item:m-galaxy': item('matter.dust:galaxy', [-9, 11]),
   } : null;
   const extra = railItems || supplyItems || pieceItems ? { ...(supplyItems || {}), ...(railItems || {}), ...(pieceItems || {}) } : null;
   return [
