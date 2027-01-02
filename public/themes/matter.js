@@ -53,7 +53,7 @@ export default eraTheme({
     { id: 'atoms', sheet: ATOMS, hint: 'what everything is made of' },
   ],
   defaultEra: 'dust',
-  register: (era) => addKinds(ownKinds(era)), // (each scale's four pieces, with no City piece: City's build rules take them — matter/js/pieces.js)
+  register: (era) => addKinds(ownKinds(era)), // (each scale's eight pieces, with no City piece: City's build rules take them — matter/js/pieces.js)
   own: () => ({
     // the Options row's word: these eras are scales, not periods (#174)
     sheetChoice: { label: 'Scale', aria: 'Scale: how far into the matter the town is drawn' },
